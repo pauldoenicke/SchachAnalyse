@@ -149,10 +149,10 @@ input[type=color]{width:60px;height:44px;border:0;background:none;padding:0}
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const PGN='1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8#';
-// Bewertung vor jedem Zug aus Sicht von Weiß (Centipawns, "M" = Matt in n) und bester Zug
+// Evaluation before every move from White's point of view (centipawns, "M" = mate in n) and best move
 const EV=[19,22,21,13,55,47,98,95,140,153,146,168,208,202,231,198,319,200,354,351,521,539,516,539,628,938,594,628,3642,4466,'M2','M1','M1','M0'];
 const BEST='e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 d4e5 b8c6 d1f3 d6e5 f3b3 d8f6 f3b3 d8e7 b1c3 c7c6 c1e3 b8a6 c3b5 e7b4 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7d6 b5d7 e6d7 b3b8 d7b8 d1d8'.split(' ');
-// Name, Farbe und Symbol je Zugklasse, identisch mit assets/icons/classification
+// Name, color and symbol per move classification, identical to assets/icons/classification
 const C={brilliant:['Brillant','#1b8f87','<g transform="translate(-2.0 1.2) scale(.9)"><path d="M10.3 5.4h3.4l-.6 8.2h-2.2z" stroke-width=".8"/><circle cx="12" cy="17.2" r="1.75" stroke="none"/></g><g transform="translate(4.4 1.2) scale(.9)"><path d="M10.3 5.4h3.4l-.6 8.2h-2.2z" stroke-width=".8"/><circle cx="12" cy="17.2" r="1.75" stroke="none"/></g>'],
 great:['Großartig','#4a7fb5','<path d="M10.3 5.4h3.4l-.6 8.2h-2.2z" stroke-width=".8"/><circle cx="12" cy="17.2" r="1.75" stroke="none"/>'],
 best:['Bester Zug','#5f8f2f','<path d="M12.00 5.9L13.76 10.07L18.28 10.46L14.85 13.43L15.88 17.84L12.00 15.5L8.12 17.84L9.15 13.43L5.72 10.46L10.24 10.07z" stroke-width="1"/>'],
@@ -183,7 +183,7 @@ const icon=c=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx
 const DE={N:'S',B:'L',R:'T',Q:'D',K:'K'},san=s=>s.replace(/[NBRQK]/g,c=>DE[c]);
 function setDemo(){fin=true;flip=false;const g=new Chess();g.load_pgn(PGN);H=g.history({verbose:true});start=null;demo=true;demoLen=33;names=['Paul Morphy','Herzog & Graf'];cur=19;sel=null;arrow=false}
 let marks=new Map(),arrows=new Map();
-// Pfeil von Feld zu Feld, Springerzüge als Winkel
+// Arrow from square to square, knight moves as an angle
 const arr=(m,col)=>{const pt=q=>{let x=q.charCodeAt(0)-97,y=8-q[1];if(flip){x=7-x;y=7-y}return[x+.5,y+.5]},a=pt(m.slice(0,2)),d=pt(m.slice(2,4)),dx=Math.abs(d[0]-a[0]),dy=Math.abs(d[1]-a[1]),k=dx*dy==2?(dx>dy?[d[0],a[1]]:[a[0],d[1]]):null,
  dir=(p,q)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]);return[(q[0]-p[0])/L,(q[1]-p[1])/L]},o=dir(a,k||d),u=dir(k||a,d),e=[d[0]-u[0]*.38,d[1]-u[1]*.38];
  return`<g opacity=".82"><path d="M${a[0]+o[0]*.3} ${a[1]+o[1]*.3}${k?'L'+k.join(' '):''}L${e.join(' ')}" fill="none" stroke="${col}" stroke-width=".2"/><path d="M${d.join(' ')}L${e[0]-u[1]*.26} ${e[1]+u[0]*.26}L${e[0]+u[1]*.26} ${e[1]-u[0]*.26}z" fill="${col}"/></g>`};
@@ -219,7 +219,7 @@ function graph(){const s=$('graph'),W=s.clientWidth,Hh=78;const off=!demo||demoL
  s.innerHTML=`<path d="${p}L${W} ${Hh}z" fill="#fff"/><line x1="0" x2="${W}" y1="39" y2="39" stroke="#8a8680"/>${H.slice(0,33).map((_,i)=>{const c=cls(i);return['brilliant','great','inaccuracy','mistake','miss','blunder'].includes(c)?`<circle cx="${x(i+1)}" cy="${Math.max(6,y(i+1))}" r="4.500" fill="${C[c][1]}" stroke="#fff"/>`:''}).join('')}${cur<=33?`<line x1="${x(cur)}" x2="${x(cur)}" y1="0" y2="${Hh}" stroke="${S.acc}" stroke-width="2.500"/>`:''}`}
 const clear=()=>{const n=marks.size+arrows.size;marks.clear();arrows.clear();return n};
 const go=n=>{clear();cur=Math.max(0,Math.min(H.length,n));sel=null;arrow=false;draw()};
-// Partie gegen einen Freund: Bis zum Ende bleibt alles gesperrt, was bewertet oder eine andere Partie lädt
+// Game against a friend: until the end, everything that evaluates or loads another game stays locked
 const room=k=>{for(const x of['lobby','wait','live','done'])$('r-'+x).hidden=x!=k};
 const lock=()=>{for(const b of['n-ana','n-imp','c0','c1','c2','c3','key'])$(b).disabled=live};
 let me='w';const turn=()=>$('r-turn').textContent=game(H.length).turn()==me?`Du bist am Zug. Klicke eine ${me=='w'?'weiße':'schwarze'} Figur an.`:'Alex ist am Zug.';
@@ -238,7 +238,7 @@ $('graph').onclick=e=>locked()||go(Math.round(e.offsetX/$('graph').clientWidth*3
 $('c0').onclick=()=>go(0);$('c1').onclick=()=>go(cur-1);$('c2').onclick=()=>go(cur+1);$('c3').onclick=()=>go(H.length);$('flip').onclick=()=>{flip=!flip;draw()};
 $('show').onclick=()=>{arrow=!arrow;draw()};
 $('key').onclick=()=>{for(let k=1;k<=H.length;k++){const i=(cur-1+k)%H.length;if(['brilliant','great','inaccuracy','mistake','miss','blunder'].includes(cls(i)))return go(i+1)}go(cur+1)};
-// Menü der Desktop-App: Name, Kürzel, Aktion. Auf macOS liegt es in der Systemleiste.
+// Menu of the desktop app: name, shortcut, action. On macOS it lives in the system bar.
 const mac=/Mac/.test(navigator.platform),mod=mac?'⌘':'Strg+',press=i=>()=>$(i).click();
 const MENU={Datei:[['PGN öffnen …',mod+'O',()=>$('file').click()],['Text oder Link einfügen …',mod+'L',press('n-imp')]],
 Partie:[['Zum Anfang','Pos1',press('c0')],['Zug zurück','←',press('c1')],['Zug vor','→',press('c2')],['Zum Ende','Ende',press('c3')],['Schlüsselzug','K',press('key')],['Besseren Zug zeigen','B',press('show')]],
@@ -253,7 +253,7 @@ const KEYS={ArrowLeft:'c1',ArrowRight:'c2',Home:'c0',End:'c3',f:'flip',k:'key',b
 addEventListener('keydown',e=>{if(e.key=='Escape')return shut();const k=e.key.length==1?e.key.toLowerCase():e.key;
  if((mac?e.metaKey:e.ctrlKey)&&!e.shiftKey&&!e.altKey&&MOD[k]){e.preventDefault();return MOD[k]()}
  if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(KEYS[k]){e.preventDefault();$(KEYS[k]).click()}});
-// Datei öffnen oder ins Fenster ziehen
+// Open a file or drag it into the window
 const read=f=>f&&!live&&f.text().then(t=>{$('inp').value=t;$('kind').textContent=KN[kind(t)];view('imp');$('load').click()});
 $('open').onclick=()=>$('file').click();$('file').onchange=e=>{read(e.target.files[0]);e.target.value=''};
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
