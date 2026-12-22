@@ -1,6 +1,6 @@
 # Übergabe
 
-Für eine neue Sitzung, die den bisherigen Chat nicht kennt. Regeln stehen in [CLAUDE.md](../CLAUDE.md), Architektur und Arbeitspakete im [Plan](plan.md), die Prüfliste in den [UI-Regeln](ui-regeln.md). Hier steht, was dort nicht hingehört. Stand: 22.12.2026.
+Für eine neue Sitzung, die den bisherigen Chat nicht kennt. Regeln stehen in [CLAUDE.md](CLAUDE.md), Architektur und Arbeitspakete im [Plan](plan.md), die Prüfliste in den [UI-Regeln](ui-regeln.md). Hier steht, was dort nicht hingehört. Stand: 22.12.2026.
 
 ## Wo wir stehen
 
@@ -20,7 +20,7 @@ Erledigt: CI für Pull Requests, Repo-Einstellungen (nur Squash-Merge, Commit-Te
 
 ## Was der Nutzer will
 
-- Antworten auf Deutsch. Commits, PR-Titel und Kommentare im Code auf Englisch.
+- Antworten auf Deutsch. Commits, PR-Titel und Kommentare im Code auf Englisch, ebenso README und `docs/`. Dort steht nur Build, Architektur und Code, nichts Persönliches und nichts über Claude. Das liegt in `.claude/`.
 - Aufbau und Bedienung orientieren sich an gängigen Schachportalen, vor allem Chess.com. Figuren, Icons und Name sind eigene Arbeit, dazu kommt der Import eigener Figurenordner.
 - Alles anpassbar: Brett, Figuren, Farben, Hell und Dunkel.
 - Native Desktop-App für macOS, Linux und Windows, dazu dieselbe Oberfläche im Browser. Responsiv.
@@ -36,12 +36,12 @@ Erledigt: CI für Pull Requests, Repo-Einstellungen (nur Squash-Merge, Commit-Te
 
 ## Entwurf
 
-Es gibt genau ein Artifact, und seine vollständige Quelle ist `docs/entwurf/index.html`. Beide sind identisch, zum Weiterarbeiten reicht also die Datei.
+Es gibt genau ein Artifact, und seine vollständige Quelle ist `.claude/entwurf/index.html`. Beide sind identisch, zum Weiterarbeiten reicht also die Datei.
 
 - **Artifact:** <https://claude.ai/artifact/1jDFqjEvUx3qacof11qV3p>, Titel „SchachAnalyse Entwurf“. Es ist privat und nur mit dem Claude-Konto des Nutzers zu öffnen.
 - **Ändern:** zuerst die Datei im Repo, dann dasselbe Artifact aus dieser Datei aktualisieren, kein zweites anlegen. Geht das mit dem dortigen Konto nicht, aus der Datei ein neues Artifact erstellen und den Link hier ersetzen.
 
-`docs/entwurf/index.html` im Browser öffnen, ein Build ist nicht nötig. `chess.js` und die Schrift kommen vom CDN.
+`.claude/entwurf/index.html` im Browser öffnen, ein Build ist nicht nötig. `chess.js` und die Schrift kommen vom CDN.
 
 - **Echt:** Zugregeln, PGN und FEN laden, Klassen und Genauigkeit der Beispielpartie, Highlights, Themes, Menü, Tastenkürzel, Sperre während der Partie.
 - **Simuliert:** Raum und Freund „Alex“ (Zufallszüge), Uhren. Die Präsentation zeigt immer die Beispielpartie.
@@ -104,9 +104,9 @@ Ein unabhängiger Agent ohne Vorwissen hat beide Branches am 22.12.2026 geprüft
 ## Start-Prompt für eine neue Sitzung
 
 ```text
-Du übernimmst SchachAnalyse. Lies zuerst CLAUDE.md, docs/uebergabe.md, docs/plan.md und docs/ui-regeln.md. Liegen die drei letzten noch nicht auf main, findest du sie auf dem Branch docs/plan-entwurf.
+Du übernimmst SchachAnalyse. Lies zuerst .claude/CLAUDE.md, .claude/uebergabe.md, .claude/plan.md und .claude/ui-regeln.md. Liegen die drei letzten noch nicht auf main, findest du sie auf dem Branch docs/plan-entwurf.
 
-Arbeite die Liste „Offene Themen“ in docs/uebergabe.md der Reihe nach ab. Prüfe vorher, was davon schon erledigt ist. Mach selbstständig weiter, bis du etwas von mir brauchst.
+Arbeite die Liste „Offene Themen“ in .claude/uebergabe.md der Reihe nach ab. Prüfe vorher, was davon schon erledigt ist. Mach selbstständig weiter, bis du etwas von mir brauchst.
 
 Frag mich ausdrücklich, bevor du etwas nach main mergst, das Ruleset importierst, Repo-Einstellungen änderst oder mit App-Code beginnst. Bei der App bist du Orchestrator: Je Paket setzt ein Subagent um, du prüfst Diff und Tests.
 

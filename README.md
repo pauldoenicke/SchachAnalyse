@@ -1,41 +1,35 @@
 # SchachAnalyse
 
-Schachpartien mit Stockfish analysieren, mit Coach-Erklärungen und gemeinsam mit Freunden. Für macOS, Linux, Windows, Android, iPhone und den Browser.
+A native chess analysis app built with Qt 6, C++20 and QML. One code base for Linux, Windows, macOS, Android, iOS and the browser.
 
-**Status:** in Entwicklung, noch ohne Schachfunktionen und ohne Release. Siehe [Plan](docs/plan.md), [UI-Regeln](docs/ui-regeln.md) und [Entwurf](docs/entwurf/index.html).
+**Status:** early development. The app currently opens an empty window. Chess features follow module by module.
 
-## Mitarbeiten
+## Quick start
 
-Änderungen kommen über Feature-Branches und Pull Requests nach `main`. Die Regeln stehen in [CLAUDE.md](CLAUDE.md).
-
-Nach dem Klonen einmal die Prüfung vor dem Push einschalten und für dieses Repo die eigene noreply-Adresse von GitHub als `user.email` setzen:
-
-```bash
-git config core.hooksPath .githooks
-```
-
-## Bauen und Testen
-
-Nötig sind Qt 6.12, CMake ab 3.25, Ninja und ein C++20-Compiler, unter Windows MinGW-w64 15.1.
+Requirements: Qt 6.12, CMake 3.25 or newer, Ninja and a C++20 compiler (MinGW-w64 15.1 on Windows).
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+```
+
+```bash
 cmake --build build
+```
+
+```bash
 ctest --test-dir build --output-on-failure
 ```
 
-Pakete für alle Systeme baut GitHub über den Workflow „Release“, nur von Hand und nur von `main`.
+On Linux the app is then at `build/app/SchachAnalyse`.
 
-## Mit Claude Code weiterarbeiten
+## Documentation
 
-Den geklonten Ordner in Claude Code öffnen und schreiben: „Lies CLAUDE.md und docs/plan.md und mach beim nächsten offenen Arbeitspaket weiter.“
+- [Building](docs/building.md): requirements, all platforms, packages, continuous integration
+- [Architecture](docs/architecture.md): modules, dependencies, platform differences, third-party components
+- [Code guide](docs/code.md): source files, tests, scripts and conventions
 
-## Einmalige GitHub-Einstellungen
+## License
 
-1. **Eigenes Konto, vor dem ersten Merge:** unter [Settings → Emails](https://github.com/settings/emails) „Keep my email addresses private“ einschalten. Sonst kann GitHub beim Squash-Merge die echte Adresse eintragen, und der Push-Hook sieht diesen Commit nicht.
-2. **Settings → Rules → Rulesets → Import a ruleset:** `.github/rulesets/main.json` wählen. Bei privaten Repos setzt GitHub Rulesets erst ab GitHub Pro durch.
-3. **Settings → General → Pull Requests:** nur Squash-Merge erlauben, als Commit-Text „Pull request title“ wählen und Branches nach dem Merge löschen lassen.
+[GPL-3.0-or-later](LICENSE). License texts of all bundled components are in [licenses/](licenses).
 
-## Lizenz
-
-[GPL-3.0-or-later](LICENSE): Version 3 der GNU General Public License oder nach Wahl jede spätere Version. SchachAnalyse ist nicht mit Chess.com verbunden.
+SchachAnalyse is not affiliated with Chess.com.

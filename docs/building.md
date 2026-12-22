@@ -1,0 +1,120 @@
+# Building
+
+## Requirements
+
+| Tool | Version | Notes |
+|---|---|---|
+| Qt | 6.12 or newer | Qt Quick, plus Qt Test for the tests. The packages use 6.12.1 |
+| CMake | 3.25 or newer | The AppImage needs CPack 4.2 or newer |
+| Compiler | C++20 | MinGW-w64 15.1 on Windows, see below |
+| Ninja | any | Not needed for iOS, which uses Xcode |
+
+**Windows:** The build stops with any compiler other than MinGW. The MSVC runtime is proprietary and must not be part of a GPL package.
+
+## Desktop
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+```
+
+```bash
+cmake --build build
+```
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+If CMake does not find Qt, add `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<kit>`.
+
+| CMake option | Default | Meaning |
+|---|---|---|
+| `APP_VERSION` | `0.0.0` | Version of the app and its packages, set by the release workflow |
+
+## Android, iOS and browser
+
+These targets are cross-compiled. Use the `qt-cmake` of the target kit and pass the Qt of the build machine as `QT_HOST_PATH`.
+
+| Target | Qt kit | Also required | Runs on |
+|---|---|---|---|
+| Android | `android_arm64_v8a` | NDK 30.0.16248370, platform `android-37.0`, JDK 21 | Android 10 or newer, arm64 |
+| iOS | `ios_device` | macOS with Xcode | iPhone and iPad |
+| Browser | `wasm_singlethread` | Emscripten 5.0.5 | Browsers with WebAssembly |
+
+Android:
+
+```bash
+<Qt>/android_arm64_v8a/bin/qt-cmake -S . -B build-android -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DQT_HOST_PATH=<Qt>/gcc_64 -DANDROID_SDK_ROOT=<SDK> -DANDROID_NDK_ROOT=<NDK> \
+  -DQT_ANDROID_DEPLOYMENT_TYPE=Debug
+cmake --build build-android --target apk
+```
+
+Without `QT_ANDROID_DEPLOYMENT_TYPE=Debug` the APK stays unsigned and Android refuses to install it.
+
+iOS, without a signature:
+
+```bash
+<Qt for iOS>/bin/qt-cmake -S . -B build-ios -G Xcode -DQT_HOST_PATH=<Qt>/macos
+cmake --build build-ios --config Release --target SchachAnalyse -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
+```
+
+Browser:
+
+```bash
+<Qt>/wasm_singlethread/bin/qt-cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DQT_HOST_PATH=<Qt>/gcc_64
+cmake --build build-web
+cmake --install build-web --prefix web
+```
+
+Serve the `web/` folder with any web server. The single-threaded Qt needs no COOP or COEP headers.
+
+## Packages
+
+| Platform | File | Created by |
+|---|---|---|
+| Linux | `.AppImage`, x86_64, glibc 2.39 or newer | CPack |
+| Windows | `.exe` installer, x64 | CPack with Inno Setup |
+| macOS | `.dmg`, universal (Intel and Apple silicon) | CPack |
+| Android | `.apk`, arm64 | Qt and Gradle |
+| iOS | `.ipa`, unsigned | Xcode, zipped by the workflow |
+| Browser | `.zip` | CMake install, zipped by the workflow |
+
+For the desktop, run CPack after the build:
+
+```bash
+cpack --config build/CPackConfig.cmake -C Release -B dist
+```
+
+On Linux CPack also needs `appimagetool` and `patchelf`. For a universal macOS app, configure with `-DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"`.
+
+A Qt from the Linux distribution (prefix `/usr`) is not bundled. Use the Qt from qt.io for packages that should run elsewhere.
+
+## Continuous integration
+
+| Workflow | Runs | Does |
+|---|---|---|
+| `ci.yml` | on pull requests | Searches for credentials, checks the scripts, builds and tests on Linux |
+| `pr-regeln.yml` | on pull requests | Checks the branch name and the title |
+| `release.yml` | manually, only from `main` | Builds all packages through `build.yml` and optionally publishes a release |
+
+Pull requests never build packages. Branches are named `feature/…`, `fix/…`, `chore/…` or `docs/…`.
+
+Titles of pull requests follow [Conventional Commits](https://www.conventionalcommits.org). They become the commit message and determine the next version:
+
+| Title | Next version |
+|---|---|
+| `feat:` | minor |
+| `fix:`, `perf:` | patch |
+| with `!`, before 1.0.0 | minor |
+| with `!`, from 1.0.0 on | major |
+| anything else | no release |
+
+A published release needs these repository secrets to sign the APK: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Keystore and key share one password.
+
+Optional check before every push for credentials and for commit addresses other than GitHub's noreply addresses:
+
+```bash
+git config core.hooksPath .githooks
+```

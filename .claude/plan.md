@@ -188,7 +188,7 @@ Je Paket ein Subagent und ein Feature-Branch.
 | 11 | Desktop-Integration: Menüs, Tastenkürzel, Dateien, Fensterzustand | 4, 5 | UI-Regeln D1 bis D5 auf drei Systemen | offen |
 | 12 | Pakete mit Icons und Lizenzen, Web-Ausgabe | 1–11, 13 | Installation auf sauberem System, Android-Handy und iPhone, Update über die Vorversion | offen |
 | 13 | Handy-Integration: Teilen und Öffnen, Zurück-Geste, Hintergrund, Wiederherstellen, Anleitung zur Installation der `.ipa` | 4, 5, 6, 9 | UI-Regeln H1 bis H7 auf einem Android-Handy und einem iPhone | offen |
-| 14 | Dokumentation: vollständiges README mit Bildern, dazu Anleitung und Entwicklerdoku unter `docs/` | 1–13 | Ein Agent ohne Vorwissen richtet das Projekt allein nach der Doku ein, baut und testet es | offen |
+| 14 | Dokumentation abschließen: README mit Bildern, `docs/building.md`, `docs/architecture.md` und `docs/code.md` vollständig, alles auf Englisch | 1–13 | Ein Agent ohne Vorwissen richtet das Projekt allein nach der Doku ein, baut und testet es | offen |
 
 Nach Paket 1 können 2 und 3 parallel laufen, nach Paket 2 dann 4 und 5. Paket 13 kommt vor Paket 12, Paket 14 zuletzt.
 
