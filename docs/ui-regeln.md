@@ -27,9 +27,9 @@ Jede UI-Änderung wird gegen diese Liste geprüft. Eine Regel ist erfüllt, verl
 
 | Nr. | Regel | Prüfung |
 |---|---|---|
-| B1 | Kontrast mindestens 4,5:1 für Text und 3:1 für Icons und große Schrift, in Hell und Dunkel | Kontrast messen |
+| B1 | Kontrast mindestens 4,5:1 für Text und 3:1 für Icons und große Schrift, in Hell und Dunkel. Ausnahme: Brettkoordinaten, denn sie folgen den Brettfarben, sind abschaltbar und jedes Feld hat einen zugänglichen Namen | Kontrast messen |
 | B2 | Bedeutung hängt nie nur an der Farbe, sondern auch an Symbol oder Text | Graustufen-Screenshot |
-| B3 | Bedienflächen sind mindestens 44 × 44 px groß, in Zugliste und Menüs auf dem Desktop mindestens 32 px hoch | Größe messen |
+| B3 | Bedienflächen sind mindestens 44 × 44 px groß, in Zugliste und Menüs auf dem Desktop mindestens 32 px hoch. Ausnahme: Brettfelder, sie nutzen die ganze Breite | Größe messen |
 | B4 | Alles ist per Tastatur erreichbar, der Fokus ist sichtbar, Pfeiltasten blättern durch die Züge | Bedienung ohne Maus |
 | B5 | Züge gehen per Klick und per Ziehen, legale Felder werden markiert | Bedientest |
 | B6 | Animationen dauern höchstens 250 ms und entfallen bei reduzierter Bewegung | Systemeinstellung umschalten |
@@ -63,3 +63,5 @@ Jede UI-Änderung wird gegen diese Liste geprüft. Eine Regel ist erfüllt, verl
 | T2 | Coach-Texte haben höchstens drei Sätze und nennen den Grund, nicht nur die Klasse | Sichtprüfung |
 | T3 | Leer, lädt, offline und Fehler sind gestaltet. Fehlertexte sagen, was man tun kann | Jeden Zustand auslösen |
 | T4 | Im Präsentationsmodus ist jederzeit sichtbar, wer führt und ob das eigene Brett folgt | Test mit zwei Instanzen |
+| T5 | Während einer Partie gegen einen Freund ist nichts sichtbar oder erreichbar, das die Stellung bewertet, auch nicht per Menü, Tastenkürzel oder Datei | Partie mit zwei Instanzen, alle Wege probieren |
+| T6 | Coach und Präsentation erscheinen nur bei beendeten Partien. Sonst steht dort, warum sie fehlen | Beendete Partie, offene PGN und FEN laden |
