@@ -7,6 +7,7 @@
 option(BUNDLE_STOCKFISH "Download Stockfish and include it in the packages" ON)
 set(STOCKFISH_WEB_TEST "" CACHE STRING
   "Browser variants of Stockfish to test with Node.js: lite, full or \"lite;full\"")
+option(STOCKFISH_EMBEDDED_TEST "On Linux, also build and test Stockfish as a library, as on iOS" ON)
 set(STOCKFISH_DOWNLOADS "${PROJECT_BINARY_DIR}/downloads" CACHE PATH
   "Folder for the downloaded archives, can be shared by several builds")
 
@@ -102,7 +103,7 @@ get_filename_component(dir_of_program "${STOCKFISH_PROGRAM}" DIRECTORY)
 file(MAKE_DIRECTORY "${dir_of_program}")
 file(CREATE_LINK "${official}" "${STOCKFISH_PROGRAM}" COPY_ON_ERROR)
 
-if(IOS OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(IOS OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND STOCKFISH_EMBEDDED_TEST))
   set(STOCKFISH_SOURCE "${dir}/stockfish")
   set(STOCKFISH_NET_FILE "${dir}/${STOCKFISH_NET}")
   if(NOT EXISTS "${STOCKFISH_NET_FILE}")

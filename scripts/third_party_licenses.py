@@ -50,6 +50,12 @@ EXTRA = [
      f"Source code: https://github.com/nmrugg/stockfish.js/tree/v{VERSIONS['STOCKFISH_WEB_VERSION']}",
      GITHUB + STOCKFISH + "Copying.txt"),
     ("incbin, in Stockfish\nLicense: Unlicense", GITHUB + STOCKFISH + "src/incbin/UNLICENCE"),
+    # Android: same version as in cmake/AndroidOpenSsl.cmake. The AppImage contains the one of Ubuntu 24.04.
+    ("OpenSSL 3.5.10 (only Android) and 3.0.13 (only Linux)\nLicense: Apache License 2.0\n"
+     "Copyright (C) The OpenSSL Project Authors\n"
+     "Source code: https://github.com/openssl/openssl/releases/tag/openssl-3.5.10\n"
+     "Source code: https://launchpad.net/ubuntu/noble/+source/openssl",
+     GITHUB + "openssl/openssl/openssl-3.5.10/LICENSE.txt"),
     # Statically linked into the official programs, "strings" shows the compiler versions.
     ("GCC 15.2.0, libgcc and libstdc++, in Stockfish (only Linux and Windows)\n"
      "License: GNU General Public License 3 or later (see LICENSE) with GCC Runtime Library Exception 3.1\n"

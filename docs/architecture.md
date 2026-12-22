@@ -9,6 +9,7 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 | `app/` | Application: QML user interface in `qml/`, C++ in `src/` |
 | `core/` | Chess logic: positions, moves, games, FEN and PGN. Plain C++ without Qt |
 | `engine/` | Chess engine: interface `Engine` and one implementation per kind of platform |
+| `sources/` | Where games come from: Chess.com, links, PGN and FEN |
 | `tests/` | Tests, structured like the modules |
 | `packaging/` | One folder per platform with everything that is only needed for packages |
 | `cmake/` | Shared CMake modules |
@@ -20,7 +21,11 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 flowchart LR
   main[main.cpp] --> ui[SchachAnalyseUi]
   main --> engine[SchachAnalyseEngine]
+  main --> sources[SchachAnalyseSources]
   engineTests[tests/engine] --> engine
+  sourcesTests[tests/sources] --> sources
+  sources --> core
+  sources --> network[Qt Network]
   engine --> qtCore[Qt Core]
   tests[tests/app] --> ui
   ui --> qt[Qt Quick, Qt Svg]
@@ -110,6 +115,53 @@ The app only knows the interface `Engine`. Positions are passed as FEN plus move
 
 The official Android program is aligned to 4 KB memory pages. It is not expected to start on devices with 16 KB pages.
 
+### Sources of games
+
+`GameSource` is the only way games get into the app. `open()` takes whatever somebody types or pastes and recognizes a Chess.com username, a link to a game, PGN or FEN. Results arrive as signals, errors as `SourceError` with a code.
+
+| Folder | Contents |
+|---|---|
+| `sources/input/` | Recognizes the input, reads PGN and FEN |
+| `sources/chesscom/` | Requests to Chess.com, cache, parsing, search for a linked game |
+| `sources/search/` | `GameSearch`, the list of all games of a player, and its filter |
+
+**Player search:** Chess.com offers one archive per month. `GameSearch` is a list model that starts with the newest month and loads older ones when the view reaches the end.
+
+- One step loads months until 50 more games match, but at most 12 months. Then the state is `Paused`, and only `loadMore()` continues.
+- Dates in the filter decide which months are loaded at all. Chess.com sorts games into months by Pacific time, so one day is added on both sides.
+- Rows are only added at the end. Months that are already loaded are reused after the filter changes.
+- Variants such as Chess960 are listed but cannot be opened.
+- The list only keeps what it shows. To open a game, `GameSource` reads its month again, usually from the cache.
+
+**Linked game:** The public API cannot be asked for a single game.
+
+1. An unofficial request to `www.chess.com/callback/` names players and end of the game. The game is then in the archive of that month.
+2. If this request is not available, the state is `WaitingForUsername`. If the link contains a name, it is tried first. With the name of a player, a bisection over the months finds a live game, because their numbers increase with time. That does not apply to daily games, which can take months, or to links with a UUID, so these are only searched in the newest 24 months.
+
+**Requests** to Chess.com are strictly sequential:
+
+- Only `https://api.chess.com` and `https://www.chess.com` are allowed, also for redirects.
+- Answers are limited to 64 MiB. Everything in them is checked before use.
+- The User-Agent contains only name and version of the app. Cookies are neither stored nor sent.
+- After status 429 the client waits as long as the server asks for, but at most two minutes. Failures of the server are retried twice.
+- Answers are cached on disk, at most 100 MB, and confirmed with their ETag. Months that ended more than three days ago are used for 30 days without asking.
+- If the server cannot be reached, cached answers are used and marked as offline.
+
+**Running games** must not be analyzed. The archives only contain games that have ended. A linked game that is still running is refused, and so is PGN from Chess.com without a certain result. A bare position does not reveal where it comes from.
+
+**Browser:** Qt sends requests with `XMLHttpRequest`. The API allows this for every website, but only without additional headers, so the browser sends its own User-Agent and uses its own cache. `Retry-After` is not visible there, the client then waits ten seconds. The unofficial request is not allowed, so links always need a username.
+
+### Encryption
+
+Qt Network loads the library for https at runtime.
+
+| Platform | Library |
+|---|---|
+| Linux | OpenSSL 3, copied into the AppImage from the build machine, because newer systems no longer have it |
+| Android | OpenSSL, built from source by `cmake/AndroidOpenSsl.cmake`, because neither Qt nor Android provides it |
+| Windows, macOS, iOS | Part of the system: Schannel, Secure Transport |
+| Browser | Part of the browser |
+
 ## Rules
 
 - Chess logic, engine, network and user interface are separate modules. Dependencies only point from `app/` to the other modules, never back.
@@ -141,6 +193,7 @@ New dependencies need a license that is compatible with GPL-3.0.
 | [chess-library](https://github.com/Disservin/chess-library) 0.9.13 | MIT | all platforms |
 | Stockfish 19 with incbin | GPL-3.0-or-later, Unlicense | all platforms |
 | Stockfish.js 19.0.2 | GPL-3.0 | browser |
+| [OpenSSL](https://openssl-library.org) 3.5.10, on Linux 3.0.13 from Ubuntu 24.04 | Apache-2.0 | Android, Linux |
 | Android Bionic, in Stockfish | BSD and other free licenses | Android |
 | androidx, Kotlin, JSpecify, Guava | Apache-2.0, Boost code in Kotlin BSL-1.0 | Android |
 | LLVM runtime | Apache-2.0 with LLVM exception | Android, browser |

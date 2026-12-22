@@ -109,6 +109,7 @@ Ein Eingabefeld erkennt Benutzername, Partie-Link, PGN oder FEN.
 - Der Callback sendet keinen CORS-Header. Im Browser fragt die App bei Links deshalb nach dem Benutzernamen, ebenso auf Desktop und Handy, wenn der Callback ausfällt.
 - Laufende Partien von Chess.com werden abgelehnt. Der Callback nennt das im Feld `isFinished`, die Archive enthalten nur beendete Partien.
 - Links zu Daily-Partien sind noch ungeprüft.
+- **Suche nach Benutzername** (Wunsch des Nutzers): `https://api.chess.com/pub/player/{name}/games/archives` listet alle Monate. Die App zeigt die Partien, neueste zuerst, und lädt ältere Monate nach. Filter: Gegner, Ergebnis, Farbe, Bedenkzeit, Datum. Suche und Filter liegen in `sources/`, die Ansicht dazu in `app/`.
 - Anfragen nacheinander, mit ETag-Cache und Wartezeit nach 429.
 
 ## Bewertung
@@ -181,7 +182,7 @@ Je Paket ein Subagent und ein Feature-Branch.
 | 2 | `core/`: Züge, PGN, FEN | 1 | Perft-Tests, echte Partien | umgesetzt |
 | 3 | `engine/` Desktop, Android, iOS und Browser | 1 | Bekannte Matts, Abbruch, Absturz, auf iOS zusätzlich Speicher und Laufzeit am Gerät | umgesetzt, auf Geräten offen |
 | 4 | `app/`: Brett mit Highlights, Zugliste, Themes, responsives Layout, Touch-Bedienung | 2 | UI-Regeln samt H1 bis H5, Partie durchklickbar | umgesetzt, auf Geräten offen |
-| 5 | `sources/`: PubAPI, Links, PGN/FEN | 2 | Tests mit gespeicherten Antworten | offen |
+| 5 | `sources/`: PubAPI, Links, PGN/FEN | 2 | Tests mit gespeicherten Antworten | umgesetzt, Ansicht der Suche offen |
 | 6 | Bewertung, Genauigkeit, Graph | 2, 3, 4 | Abweichung zur Accuracy der PubAPI messen | offen |
 | 7 | Coach | 6 | Je Motiv eine Teststellung | offen |
 | 8 | Stockfish-Aktualisierung | 3 | Falscher Hash, offline, Rückfall | offen |

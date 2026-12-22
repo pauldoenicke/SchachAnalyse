@@ -104,6 +104,41 @@ engine->analyze({.fen = fen, .moves = {"e2e4"}}, {.depth = 20});
 
 To switch the variant, delete the engine and create a new one.
 
+## Sources of games (`sources/`)
+
+| File | Purpose |
+|---|---|
+| `game_source.h`, `game_source.cpp` | `GameSource`: one input for everything, owns the search and all requests |
+| `source_error.h` | `SourceError` with a code for the user interface |
+| `game_summary.h` | `GameSummary`: one game in an archive. Its enums are flags for the filter |
+| `loaded_game.h` | `LoadedGame` and `LoadResult`: games ready to be shown and what could not be read |
+| `input/input.*` | `readInput()` decides what a text is |
+| `input/chesscom_link.*`, `input/username.*` | Forms of links and usernames |
+| `input/text_games.*` | Turns PGN, FEN and archived games into `LoadResult`, refuses running games |
+| `chesscom/http_client.*` | Sequential requests with retries, limits, cache and allowed servers |
+| `chesscom/response_cache.*` | Answers on disk |
+| `chesscom/chesscom_api.*` | One function per request, returns parsed answers |
+| `chesscom/archive_parser.*`, `chesscom/game_info_parser.*` | Read the JSON of the public API and of the unofficial request |
+| `chesscom/archive_month.h` | Month of an archive |
+| `chesscom/game_finder.*` | Finds the game behind a link |
+| `search/game_search.*` | `GameSearch`: list model with the games of a player |
+| `search/game_filter.*` | `GameFilter` |
+
+Typical use:
+
+```cpp
+GameSource source;
+connect(&source, &GameSource::loaded, this, &Window::showGames);
+connect(&source, &GameSource::failed, this, &Window::showError);
+connect(&source, &GameSource::searchStarted, this, &Window::showSearch); // source.search() is the model
+source.open(text);
+source.openSearchResult(row); // a row of the model
+```
+
+`GameSearch` works directly as the model of a `ListView`. The roles are `opponent`, `color`, `outcome`, `reason`, `playerRating`, `opponentRating`, `playerAccuracy`, `opponentAccuracy`, `timeClass`, `baseSeconds`, `incrementSeconds`, `secondsPerMove`, `rated`, `endTime`, `link` and `variant`. Names come from strangers, so QML has to show them with `textFormat: Text.PlainText`.
+
+A game that Chess.com aborted, for example at the end of a tournament, has no result. It can be opened, but `core::Game::isFinished()` is false.
+
 ## CMake (`cmake/`)
 
 | File | Purpose |
@@ -114,6 +149,7 @@ To switch the variant, delete the engine and create a new one.
 | `AppleBundle.cmake` | App bundle for macOS and iOS |
 | `StockfishVersion.cmake` | Version and checksums of Stockfish, the only place to change them |
 | `Stockfish.cmake` | Downloads and verifies Stockfish |
+| `AndroidOpenSsl.cmake` | Builds OpenSSL for Android |
 | `LicenseTexts.cmake` | List of the license texts for every package |
 
 ## Tests (`tests/`)
@@ -140,9 +176,17 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `engine/tst_stockfish.cpp` | Real Stockfish: mates, scores, variations, stopping. Runs as process, embedded library and browser variant with Node.js |
 | `engine/tst_embedded_engine.cpp` | Damaged network, limits and destruction during a search |
 | `engine/tst_create_engine.cpp` | Choice of the variant, location of the bundled program |
+| `sources/input/` | All forms of input, PGN and FEN, running games |
+| `sources/chesscom/` | Answers of Chess.com, cache, retries, redirects and limits |
+| `sources/search/tst_game_search.cpp` | Loading of months, filter, failures, change of the player, offline |
+| `sources/tst_game_source.cpp` | Links with and without the unofficial request, change and cancellation |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them.
+
+The tests in `sources/` use a local HTTP server (`test_server.h`) and invented games (`fake_archive.h`). They never contact Chess.com.
+
+The test code itself is compiled without optimization, which saves more time than it costs.
 
 The tests with the real Stockfish are reported as skipped if the build does not include it.
 
