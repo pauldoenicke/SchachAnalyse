@@ -7,6 +7,7 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 | Folder | Contents |
 |---|---|
 | `app/` | Application: QML user interface in `qml/`, C++ in `src/` |
+| `core/` | Chess logic: positions, moves, games, FEN and PGN. Plain C++ without Qt |
 | `engine/` | Chess engine: interface `Engine` and one implementation per kind of platform |
 | `tests/` | Tests, structured like the modules |
 | `packaging/` | One folder per platform with everything that is only needed for packages |
@@ -20,14 +21,33 @@ flowchart LR
   main[main.cpp] --> ui[SchachAnalyseUi]
   main --> engine[SchachAnalyseEngine]
   engineTests[tests/engine] --> engine
-  engine --> core[Qt Core]
+  engine --> qtCore[Qt Core]
   tests[tests/app] --> ui
   ui --> qt[Qt Quick]
+  coreTests[tests/core] --> core[SchachCore]
+  core --> chess[chess-library]
 ```
 
 `SchachAnalyseUi` is a static library with the QML module `SchachAnalyse`. The executable only adds `main()`. Because of this, the tests load exactly the same window as the app.
 
-## Engine
+### Chess logic
+
+`SchachCore` is a static library in the namespace `core`. Code includes its headers as `core/<folder>/<file>.h`.
+
+- **Position:** `Position` is immutable and always valid. It can only come from the starting position, from `readFen()` or from a legal move.
+- **Game:** `Game` is a tree of moves. The main line holds the played moves, all other moves are analysis. `Game::isFinished()` only considers the result and the played moves.
+- **Errors:** Reading functions report errors as enums, never as exceptions or texts. PGN issues also contain the game, line and column.
+- **PGN from strangers:** `readPgn()` needs linear time and no recursion. It accepts at most 32 MiB and 500,000 games, moves, headers and issues combined.
+- **chess-library:** Move generation comes from [chess-library](https://github.com/Disservin/chess-library). CMake downloads the header of a fixed commit and verifies its SHA-256 checksum, so the first configuration needs a network connection. Only `core/rules/position.cpp` includes it.
+
+Limits:
+
+- Only standard chess. Chess960 and other variants are rejected.
+- PGN must be UTF-8.
+- Dead positions are only detected by material, not by locked pawns.
+- Positions that no move can lead to are rejected if the library could not handle them, for example a check by two knights.
+
+### Engine
 
 The app only knows the interface `Engine`. Positions are passed as FEN plus moves in UCI notation, so `engine/` does not depend on the chess logic. All calls return immediately, results arrive as signals.
 
@@ -80,6 +100,7 @@ New dependencies need a license that is compatible with GPL-3.0.
 | Component | License | Used on |
 |---|---|---|
 | Qt | LGPL-3.0, Qt for WebAssembly GPL-3.0 | all platforms |
+| [chess-library](https://github.com/Disservin/chess-library) 0.9.13 | MIT | all platforms |
 | Stockfish 19 with incbin | GPL-3.0-or-later, Unlicense | all platforms |
 | Stockfish.js 19.0.2 | GPL-3.0 | browser |
 | Android Bionic, in Stockfish | BSD and other free licenses | Android |

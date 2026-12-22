@@ -14,9 +14,10 @@ include(Stockfish)
 
 find_package(Qt6 6.12 REQUIRED COMPONENTS Quick)
 qt_standard_project_setup(REQUIRES 6.12)
-# The QML modules has the same name as the app. In the same folder it would clash with the binary.
+# The QML module has the same name as the app. In the same folder it would clash with the binary.
 set(QT_QML_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/qml")
 
+add_subdirectory(core)
 add_subdirectory(engine)
 add_subdirectory(app)
 target_link_libraries(SchachAnalyse PRIVATE SchachAnalyseEngine)

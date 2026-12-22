@@ -39,6 +39,9 @@ Copyright (C) The Guava Authors"""
 
 # Parts that are not listed in the qt_attribution.json files. The URLs point to fixed versions.
 EXTRA = [
+    # Same commit as in core/CMakeLists.txt.
+    ("chess-library 0.9.13\nLicense: MIT\nSource code: https://github.com/Disservin/chess-library",
+     GITHUB + "Disservin/chess-library/19b1ba5988df79135383892bd9c5131a7d2ce7b8/LICENSE"),
     (f"Stockfish {VERSIONS['STOCKFISH_VERSION']}\nLicense: GNU General Public License 3 or later\n"
      "Copyright (C) 2004-2026 The Stockfish developers\n"
      f"Source code: https://github.com/official-stockfish/Stockfish/tree/sf_{VERSIONS['STOCKFISH_VERSION']}",

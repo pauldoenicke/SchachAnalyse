@@ -178,7 +178,7 @@ Je Paket ein Subagent und ein Feature-Branch.
 | Nr. | Paket | Braucht | Prüfung | Stand |
 |---|---|---|---|---|
 | 1 | CMake-Gerüst, leeres Fenster, `APP_VERSION`, CPack, `cmake --install` für den Browser, Android- und iOS-Build in `build.yml`, Signierung der Release-APK | – | Linux-Tests im PR grün. Paketbau auf `main` grün für alle sechs Ziele, APK startet im Emulator, `.ipa` auf dem iPhone des Nutzers | in Arbeit |
-| 2 | `core/`: Züge, PGN, FEN | 1 | Perft-Tests, echte Partien | offen |
+| 2 | `core/`: Züge, PGN, FEN | 1 | Perft-Tests, echte Partien | umgesetzt |
 | 3 | `engine/` Desktop, Android, iOS und Browser | 1 | Bekannte Matts, Abbruch, Absturz, auf iOS zusätzlich Speicher und Laufzeit am Gerät | umgesetzt, auf Geräten offen |
 | 4 | `app/`: Brett mit Highlights, Zugliste, Themes, responsives Layout, Touch-Bedienung | 2 | UI-Regeln samt H1 bis H5, Partie durchklickbar | offen |
 | 5 | `sources/`: PubAPI, Links, PGN/FEN | 2 | Tests mit gespeicherten Antworten | offen |
