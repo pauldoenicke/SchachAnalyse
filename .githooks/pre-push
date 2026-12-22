@@ -4,36 +4,36 @@
 set -uo pipefail
 
 remote=$1
-geheim='ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|gh[ousr]_[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10}|sk-[A-Za-z0-9_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY'
-zuweisung='(password|passwort|secret|token|api[_-]?key)["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"'[:space:]]{8,}["'"'"']'
-fehler=0
+secrets='ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|gh[ousr]_[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10}|sk-[A-Za-z0-9_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY'
+assignment='(password|passwort|secret|token|api[_-]?key)["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"'[:space:]]{8,}["'"'"']'
+error=0
 
-melde() {
-  echo "Push gestoppt: $1" >&2
-  fehler=1
+report() {
+  echo "Push stopped: $1" >&2
+  error=1
 }
 
-while read -r _ lokal _ _; do
-  [[ $lokal =~ ^0+$ ]] && continue # Branch is being deleted
+while read -r _ local_sha _ _; do
+  [[ $local_sha =~ ^0+$ ]] && continue # Branch is being deleted
   while read -r commit; do
-    kurz=${commit:0:7}
-    while read -r adresse; do
-      case $adresse in
+    short=${commit:0:7}
+    while read -r address; do
+      case $address in
         *@users.noreply.github.com | noreply@github.com) ;;
-        *) melde "Commit $kurz enthält eine Adresse, die keine GitHub-noreply-Adresse ist." ;;
+        *) report "Commit $short contains an address that is not a GitHub noreply address." ;;
       esac
     done < <(git show -s --format='%ae%n%ce' "$commit" | sort -u)
 
-    dateien=$(git show --format= --name-only --diff-filter=AMR "$commit" |
+    files=$(git show --format= --name-only --diff-filter=AMR "$commit" |
       grep -E '(^|/)\.env(\..*)?$|\.(pem|key|p12|pfx|keystore|jks|mobileprovision)$')
-    [[ -n $dateien ]] && melde "Commit $kurz enthält eine Datei für Zugangsdaten: $dateien"
+    [[ -n $files ]] && report "Commit $short contains a file for credentials: $files"
 
     # The finding itself is not printed so that it does not end up in logs.
-    neu=$(git show --format= -U0 "$commit" | grep '^+')
-    if grep -qE -e "$geheim" <<<"$neu" || grep -qiE -e "$zuweisung" <<<"$neu"; then
-      melde "Commit $kurz enthält vermutlich Zugangsdaten."
+    added=$(git show --format= -U0 "$commit" | grep '^+')
+    if grep -qE -e "$secrets" <<<"$added" || grep -qiE -e "$assignment" <<<"$added"; then
+      report "Commit $short probably contains credentials."
     fi
-  done < <(git rev-list "$lokal" --not --remotes="$remote")
+  done < <(git rev-list "$local_sha" --not --remotes="$remote")
 done
 
-exit $fehler
+exit $error

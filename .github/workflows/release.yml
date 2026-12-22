@@ -1,12 +1,9 @@
 name: Release
 
+# Builds the packages for all platforms and publishes them as a new version. For test packages
+# use build.yml.
 on:
   workflow_dispatch:
-    inputs:
-      veroeffentlichen:
-        description: Publish as a new version (otherwise only build packages for testing)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -15,63 +12,56 @@ concurrency:
   group: release
 
 jobs:
-  vorbereiten:
+  prepare:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Nur von main
+      - name: Only from main
         if: github.ref != 'refs/heads/main'
         run: |
-          echo "::error::Pakete entstehen nur aus main. Bitte den Workflow mit dem Branch main starten."
+          echo "::error::Releases are only built from main. Please start the workflow with the branch main."
           exit 1
-      - name: Schlüssel für Android vorhanden?
-        if: inputs.veroeffentlichen
+      - name: Is the key for Android available?
         run: |
-          fehlt=()
-          [ "$KEYSTORE" = true ] || fehlt+=(ANDROID_KEYSTORE_BASE64)
-          [ "$PASSWORT" = true ] || fehlt+=(ANDROID_KEYSTORE_PASSWORD)
-          [ "$ALIAS" = true ] || fehlt+=(ANDROID_KEY_ALIAS)
-          if [ ${#fehlt[@]} -gt 0 ]; then
-            echo "::error::Ohne Signatur kein Release. Es fehlen die Repository-Secrets: ${fehlt[*]}"
+          missing=()
+          [ "$KEYSTORE" = true ] || missing+=(ANDROID_KEYSTORE_BASE64)
+          [ "$PASSWORD" = true ] || missing+=(ANDROID_KEYSTORE_PASSWORD)
+          [ "$ALIAS" = true ] || missing+=(ANDROID_KEY_ALIAS)
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::No release without a signature. Missing repository secrets: ${missing[*]}"
             exit 1
           fi
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-          PASSWORT: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
           ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Version bestimmen
+      - name: Determine the version
         id: version
         run: |
-          version=0.0.0
-          if [ "$VEROEFFENTLICHEN" = true ]; then
-            version=$(.github/scripts/next-version.sh)
-            if [ -z "$version" ]; then
-              echo "::error::Seit dem letzten Release gibt es kein feat, fix oder perf, also nichts zu veröffentlichen."
-              exit 1
-            fi
+          version=$(.github/scripts/next-version.sh)
+          if [ -z "$version" ]; then
+            echo "::error::There is no feat, fix or perf since the last release, so there is nothing to publish."
+            exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-        env:
-          VEROEFFENTLICHEN: ${{ inputs.veroeffentlichen }}
 
   build:
-    needs: vorbereiten
+    needs: prepare
     uses: ./.github/workflows/build.yml
     with:
-      version: ${{ needs.vorbereiten.outputs.version }}
-      signieren: ${{ inputs.veroeffentlichen }}
+      version: ${{ needs.prepare.outputs.version }}
+      sign: true
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
 
   release:
-    needs: [vorbereiten, build]
-    if: inputs.veroeffentlichen
+    needs: [prepare, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -80,11 +70,11 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Release mit Prüfsummen veröffentlichen
+      - name: Publish the release with checksums
         run: |
           (cd dist && sha256sum -- * > SHA256SUMS)
           gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "SchachAnalyse $VERSION" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.vorbereiten.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}

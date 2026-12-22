@@ -4,6 +4,6 @@
 class QQmlApplicationEngine;
 
 // Sets name, version and ID of the running application.
-void benenneAnwendung();
+void setApplicationInfo();
 
-void ladeFenster(QQmlApplicationEngine &engine);
+void loadWindow(QQmlApplicationEngine &engine);

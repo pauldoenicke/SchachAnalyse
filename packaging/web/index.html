@@ -10,12 +10,12 @@
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
     #app { height: 100%; }
-    #laden { height: 100%; display: grid; place-content: center; justify-items: center; }
+    #loading { height: 100%; display: grid; place-content: center; justify-items: center; }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <main id="laden">
+  <main id="loading">
     <img src="app.svg" alt="" width="128" height="128">
     <p id="status" role="status">SchachAnalyse wird geladen …</p>
     <noscript>Bitte JavaScript einschalten und die Seite neu laden.</noscript>
@@ -26,25 +26,25 @@
   <script src="qtloader.js"></script>
   <script>
     const app = document.getElementById("app");
-    const laden = document.getElementById("laden");
+    const loading = document.getElementById("loading");
 
-    function zeige(element, text) {
+    function show(element, text) {
       app.hidden = element !== app;
-      laden.hidden = element !== laden;
+      loading.hidden = element !== loading;
       if (text) document.getElementById("status").textContent = text;
     }
 
     // API description: https://doc.qt.io/qt-6/wasm.html#using-qtloader
     qtLoad({
       qt: {
-        onLoaded: () => zeige(app),
-        onExit: () => zeige(laden, "SchachAnalyse wurde beendet. Zum Neustart die Seite neu laden."),
+        onLoaded: () => show(app),
+        onExit: () => show(loading, "SchachAnalyse wurde beendet. Zum Neustart die Seite neu laden."),
         entryFunction: window.SchachAnalyse_entry,
         containerElements: [app],
       },
-    }).catch((fehler) => {
-      console.error(fehler);
-      zeige(laden, "SchachAnalyse konnte nicht starten. Bitte die Seite neu laden oder einen aktuellen Browser verwenden.");
+    }).catch((error) => {
+      console.error(error);
+      show(loading, "SchachAnalyse konnte nicht starten. Bitte die Seite neu laden oder einen aktuellen Browser verwenden.");
     });
   </script>
 </body>

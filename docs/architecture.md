@@ -32,7 +32,7 @@ flowchart LR
 
 ## Platforms
 
-`app/CMakeLists.txt` determines the platform and includes `packaging/<platform>/paket.cmake`. Everything specific to a package is in that file: icons, identifiers, bundled libraries and the CPack generator.
+`app/CMakeLists.txt` determines the platform and includes `packaging/<platform>/package.cmake`. Everything specific to a package is in that file: icons, identifiers, bundled libraries and the CPack generator.
 
 | Platform | Difference |
 |---|---|
@@ -60,4 +60,4 @@ New dependencies need a license that is compatible with GPL-3.0.
 | libgcc, libstdc++ 15.1.0 | GPL-3.0-or-later with GCC Runtime Library Exception 3.1 | Windows |
 | MinGW-w64 runtime 12 with winpthreads | MIT, BSD, public domain parts | Windows |
 
-The icons are original work under GPL-3.0-or-later. `licenses/drittanbieter.txt` contains the full texts and links to source code.
+The icons are original work under GPL-3.0-or-later. `licenses/third-party.txt` contains the full texts and links to source code.

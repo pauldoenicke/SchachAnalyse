@@ -2,7 +2,7 @@
 # Qt 6.12 requires 3.25. The AppImage needs CPack 4.2 or newer.
 cmake_minimum_required(VERSION 3.25)
 
-set(APP_VERSION "0.0.0" CACHE STRING "Version der App, setzt der Release-Workflow")
+set(APP_VERSION "0.0.0" CACHE STRING "Version of the app, set by the release workflow")
 project(SchachAnalyse VERSION ${APP_VERSION} LANGUAGES CXX)
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 
@@ -13,7 +13,7 @@ include(Compiler)
 
 find_package(Qt6 6.12 REQUIRED COMPONENTS Quick)
 qt_standard_project_setup(REQUIRES 6.12)
-# The QML module has the same name as the app. In the same folder it would clash with the binary.
+# The QML modules has the same name as the app. In the same folder it would clash with the binary.
 set(QT_QML_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/qml")
 
 add_subdirectory(app)

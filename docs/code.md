@@ -5,7 +5,7 @@
 | File | Purpose |
 |---|---|
 | `src/main.cpp` | Starts the application and exits with code 1 if the window cannot be created |
-| `src/anwendung.h`, `src/anwendung.cpp` | `benenneAnwendung()` sets name, version and ID, `ladeFenster()` loads the main window |
+| `src/application.h`, `src/application.cpp` | `setApplicationInfo()` sets name, version and ID, `loadWindow()` loads the main window |
 | `qml/Main.qml` | Main window, follows the light and dark mode of the system |
 
 `APP_VERSION` and `APP_ID` come from the top-level `CMakeLists.txt` as compile definitions.
@@ -15,16 +15,16 @@
 | File | Purpose |
 |---|---|
 | `Compiler.cmake` | Language standard and warnings |
-| `QtMitliefern.cmake` | Installs the required parts of Qt next to the app |
+| `BundleQt.cmake` | Installs the required parts of Qt next to the app |
 | `Installer.cmake` | Settings shared by all CPack packages |
 | `AppleBundle.cmake` | App bundle for macOS and iOS |
-| `Lizenztexte.cmake` | List of the license texts for every package |
+| `LicenseTexts.cmake` | List of the license texts for every package |
 
 ## Tests (`tests/`)
 
 | Test | Checks |
 |---|---|
-| `app/tst_fenster.cpp` | The version is correct and the window loads and renders without QML errors |
+| `app/tst_window.cpp` | The version is correct and the window loads and renders without QML errors |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
 C++ tests use Qt Test and run through CTest. They need no screen, because they use the `offscreen` platform and the software renderer. The script test runs separately:
@@ -37,8 +37,9 @@ tests/scripts/next-version-test.sh
 
 | Script | Purpose | Run again |
 |---|---|---|
-| `scripts/drittanbieter.py <Qt version>` | Collects third-party license texts into `licenses/drittanbieter.txt` | after changing the Qt version or the modules in use |
-| `scripts/rasterformate.py` | Generates the platform icons in `packaging/` from `assets/icons/app.svg`, needs `rsvg-convert` and `magick` | after changing the icon |
+| `scripts/check.sh` | Checks the scripts, builds the app and runs all tests | before every push |
+| `scripts/third_party_licenses.py <Qt version>` | Collects third-party license texts into `licenses/third-party.txt` | after changing the Qt version or the modules in use |
+| `scripts/raster_icons.py` | Generates the platform icons in `packaging/` from `assets/icons/app.svg`, needs `rsvg-convert` and `magick` | after changing the icon |
 | `.github/scripts/next-version.sh` | Prints the next version, empty if there is nothing to release | – |
 
 ## Conventions

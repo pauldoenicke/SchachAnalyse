@@ -3,9 +3,9 @@
 Schachanalyse mit Qt 6 und C++20 für macOS, Linux, Windows, Android, iPhone und den Browser. Lizenz: GPL-3.0-or-later.
 
 - Plan, Architektur und Arbeitspakete: [plan.md](plan.md)
-- Neue Sitzung? Zuerst die Übergabe lesen: [uebergabe.md](uebergabe.md)
-- UI-Regeln, gegen die geprüft wird: [ui-regeln.md](ui-regeln.md)
-- Klickbarer Entwurf: [entwurf/index.html](entwurf/index.html)
+- Neue Sitzung? Zuerst die Übergabe lesen: [handover.md](handover.md)
+- UI-Regeln, gegen die geprüft wird: [ui-rules.md](ui-rules.md)
+- Klickbarer Entwurf: [design/index.html](design/index.html)
 
 ## Arbeitsweise
 
@@ -18,16 +18,16 @@ Schachanalyse mit Qt 6 und C++20 für macOS, Linux, Windows, Android, iPhone und
 - Die Hauptsitzung liest jeden Diff und lässt die Tests selbst laufen, bevor ein Paket als fertig gilt.
 - **Tests für das Wichtige:** Jedes Paket bringt automatische Tests für seine Kernfunktionen mit, samt Fehlerfällen. Was getestet sein muss, steht im Plan unter „Tests“. Jeder behobene Fehler bekommt einen Test, der ihn vorher zeigt. Tests für Nebensächliches sind nicht nötig.
 - **Doku:** README und `docs/` enthalten nur Build, Architektur und Beschreibung des Codes, auf Englisch. Persönliches, Planung und alles zur Arbeit mit Claude gehört nach `.claude/`. Jedes Paket ergänzt `docs/architecture.md` und `docs/code.md` um seine Teile.
-- Nach jedem Paket den Stand in `.claude/plan.md` und `.claude/uebergabe.md` nachtragen, damit eine neue Sitzung dort weitermachen kann.
+- Nach jedem Paket den Stand in `.claude/plan.md` und `.claude/handover.md` nachtragen, damit eine neue Sitzung dort weitermachen kann.
 
 ## Feature-Branches
 
 - Nie direkt auf `main` arbeiten oder pushen. Einzige Ausnahme ist der allererste Commit des Repos.
 - Vor jedem Push prüft `.githooks/pre-push` Absenderadressen und Zugangsdaten. In jedem neuen Klon zuerst `git config core.hooksPath .githooks` setzen. Die Prüfung nie mit `--no-verify` umgehen, sondern den Fund beheben.
 - Pro Arbeitspaket ein Branch von aktuellem `main`: `feature/…`, `fix/…`, `chore/…` oder `docs/…`, in Kleinbuchstaben.
-- Nach `main` geht es nur per Pull Request mit Squash-Merge, wenn `ci-ok` und `pr-regeln` grün sind.
+- Nach `main` geht es nur per Pull Request mit Squash-Merge, wenn `ci-ok` grün ist.
 - Der PR-Titel ist ein Conventional Commit und bestimmt das Release: `feat:` erhöht Minor, `fix:` und `perf:` erhöhen Patch, `!` steht für eine inkompatible Änderung. Andere Typen lösen kein Release aus.
-- **Commits und Kommentare im Code sind auf Englisch.** Das gilt auch für PR-Titel, denn sie werden beim Squash-Merge zur Commit-Nachricht. README und `docs/` sind ebenfalls auf Englisch, sichtbare Texte der App auf Deutsch.
+- **Commits, Kommentare und alle Namen sind auf Englisch**, also auch Dateien, Funktionen, Variablen, Workflow-Schritte und Meldungen von Skripten. Das gilt auch für PR-Titel, denn sie werden beim Squash-Merge zur Commit-Nachricht. README und `docs/` sind ebenfalls auf Englisch, sichtbare Texte der App auf Deutsch.
 - Auf Feature-Branches der App-Pakete darf die Hauptsitzung committen, pushen und Pull Requests anlegen. Jeder Merge braucht ein ausdrückliches OK des Nutzers.
 - **Absenderadresse bei jedem Merge prüfen:** Vorher fragen, ob im GitHub-Konto „Keep my email addresses private“ an ist, falls das nicht bestätigt ist. Beim Merge die noreply-Adresse vorgeben: `gh pr merge <Nr> --squash --author-email <noreply-Adresse>`. Direkt danach `git fetch` und `git log origin/main -1 --format='%ae %ce'`: Autor muss die noreply-Adresse des Nutzers sein, Committer `noreply@github.com`. Steht dort eine andere Adresse, nichts weiter mergen und den Nutzer sofort informieren.
 
@@ -53,10 +53,11 @@ Das Repo wird später öffentlich, samt vollständiger Historie. Jeder Commit wi
 ## Produktregeln
 
 - Jede Funktion läuft auf dem Desktop, auf dem Handy und im Browser. Unterschiede liegen nur hinter den Schnittstellen `Engine` und `GameSource`.
-- **Handy von Anfang an:** Jede Oberfläche wird auch für das Handy entworfen und geprüft, nicht nachträglich angepasst. Es gelten die Regeln H1 bis H7 in `.claude/ui-regeln.md`. Alles, was Rechtsklick, Hover oder Tastatur braucht, hat einen gleichwertigen Weg per Touch.
+- **Handy von Anfang an:** Jede Oberfläche wird auch für das Handy entworfen und geprüft, nicht nachträglich angepasst. Es gelten die Regeln H1 bis H7 in `.claude/ui-rules.md`. Alles, was Rechtsklick, Hover oder Tastatur braucht, hat einen gleichwertigen Weg per Touch.
 - **Verteilung:** Installierbare Pakete gibt es nur über GitHub Releases, zur privaten Installation. Nichts wird in einem App-Store veröffentlicht.
-- **Kompilieren:** Im Pull Request übersetzt und testet die CI nur unter Linux, ohne Paket. Alle App-Pakete (`.exe`, `.dmg`, `.AppImage`, `.apk`, `.ipa`, Browser) entstehen nur, wenn der Nutzer den Workflow „Release“ auslöst oder ausdrücklich beauftragt, und nur von `main`.
-- Jede UI-Änderung wird gegen `.claude/ui-regeln.md` geprüft. Das Ergebnis mit Screenshots steht im PR.
+- **CI-Minuten sparen:** Der Nutzer hat nur das kostenlose Kontingent. Alles, was lokal geht, läuft lokal. Vor dem Push muss `scripts/check.sh` grün sein, dann wird einmal gepusht statt in vielen Schritten. Pakete baut die Pipeline erst, wenn die App steht. Vorher lokal bauen, was unter Linux geht: AppImage, Android und Browser. Plattformfehler werden gesammelt behoben.
+- **Kompilieren:** Im Pull Request übersetzt und testet die CI nur unter Linux, ohne Paket. Alle App-Pakete (`.exe`, `.dmg`, `.AppImage`, `.apk`, `.ipa`, Browser) entstehen nur, wenn der Nutzer den Workflow „Build packages“ (je System einzeln wählbar) oder „Release“ (veröffentlicht) auslöst oder ausdrücklich beauftragt, und nur von `main`.
+- Jede UI-Änderung wird gegen `.claude/ui-rules.md` geprüft. Das Ergebnis mit Screenshots steht im PR.
 - Keine Grafiken, Figuren, Sounds, Texte oder Marken von Chess.com ins Repo. Eigene Dateien oder solche mit GPL-kompatibler Lizenz samt Quellenangabe verwenden.
 - Bei einer Partie gegen einen Freund ist die Analyse erst nach dem Ende verfügbar. Bis dahin sind Engine, Bewertungsbalken, Coach und das Laden anderer Partien in beiden Apps gesperrt.
 - Den Teach-Modus (Coach und Präsentation) gibt es nur für beendete Partien. Offene Partien und reine FEN-Stellungen bekommen nur die Engine-Bewertung.

@@ -3,7 +3,7 @@
 # Tests .github/scripts/next-version.sh in its own repos in the temp folder.
 set -euo pipefail
 
-skript=$(cd "$(dirname "$0")/../.." && pwd)/.github/scripts/next-version.sh
+script=$(cd "$(dirname "$0")/../.." && pwd)/.github/scripts/next-version.sh
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 
@@ -11,40 +11,40 @@ trap 'rm -rf "$temp"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
-fehler=0
+error=0
 
-# pruefe <case> <expected version> <step>... A step "tag:v1.0.0" sets a tag,
+# check <case> <expected version> <step>... A step "tag:v1.0.0" sets a tag,
 # anything else is the title of a commit.
-pruefe() {
-  local fall=$1 erwartet=$2 repo ergebnis schritt
+check() {
+  local name=$1 expected=$2 repo result step
   shift 2
   repo=$(mktemp -d -p "$temp")
   git -C "$repo" init -q
-  for schritt in "$@"; do
-    case $schritt in
-      tag:*) git -C "$repo" tag "${schritt#tag:}" ;;
-      *) git -C "$repo" commit -q --allow-empty -m "$schritt" ;;
+  for step in "$@"; do
+    case $step in
+      tag:*) git -C "$repo" tag "${step#tag:}" ;;
+      *) git -C "$repo" commit -q --allow-empty -m "$step" ;;
     esac
   done
-  ergebnis=$(cd "$repo" && "$skript") || ergebnis="Abbruch mit $?"
-  if [[ $ergebnis == "$erwartet" ]]; then
-    echo "ok: $fall"
+  result=$(cd "$repo" && "$script") || result="exit code $?"
+  if [[ $result == "$expected" ]]; then
+    echo "ok: $name"
   else
-    echo "FEHLER: $fall: erwartet '$erwartet', bekommen '$ergebnis'"
-    fehler=1
+    echo "FAILED: $name: expected '$expected', got '$result'"
+    error=1
   fi
 }
 
-pruefe "erstes feat" 0.1.0 "feat: a"
-pruefe "nur docs ohne Tag" "" "docs: a"
-pruefe "nur docs seit dem Tag" "" "feat: a" tag:v0.1.0 "docs: b"
-pruefe "nichts seit dem Tag" "" "feat: a" tag:v0.1.0
-pruefe "fix" 0.1.1 "feat: a" tag:v0.1.0 "fix: b"
-pruefe "perf mit Bereich" 0.1.1 "feat: a" tag:v0.1.0 "perf(brett): b"
-pruefe "feat schlägt fix" 0.2.0 "feat: a" tag:v0.1.1 "feat: b" "fix: c"
-pruefe "inkompatibel vor 1.0.0" 0.3.0 "feat: a" tag:v0.2.4 "feat!: b"
-pruefe "inkompatibel nach 1.0.0" 2.0.0 "feat: a" tag:v1.4.2 "fix(api)!: b"
-pruefe "Vorabversion zählt nicht" 0.1.1 "feat: a" tag:v0.1.0 "fix: b" tag:v0.2.0-rc1
-pruefe "1.10 ist neuer als 1.9" 1.10.1 "feat: a" tag:v1.9.0 tag:v1.10.0 "fix: b"
+check "first feat" 0.1.0 "feat: a"
+check "only docs without a tag" "" "docs: a"
+check "only docs since the tag" "" "feat: a" tag:v0.1.0 "docs: b"
+check "nothing since the tag" "" "feat: a" tag:v0.1.0
+check "fix" 0.1.1 "feat: a" tag:v0.1.0 "fix: b"
+check "perf with scope" 0.1.1 "feat: a" tag:v0.1.0 "perf(board): b"
+check "feat beats fix" 0.2.0 "feat: a" tag:v0.1.1 "feat: b" "fix: c"
+check "breaking before 1.0.0" 0.3.0 "feat: a" tag:v0.2.4 "feat!: b"
+check "breaking after 1.0.0" 2.0.0 "feat: a" tag:v1.4.2 "fix(api)!: b"
+check "pre-release does not count" 0.1.1 "feat: a" tag:v0.1.0 "fix: b" tag:v0.2.0-rc1
+check "1.10 is newer than 1.9" 1.10.1 "feat: a" tag:v1.9.0 tag:v1.10.0 "fix: b"
 
-exit $fehler
+exit $error

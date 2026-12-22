@@ -1,6 +1,6 @@
 # Plan
 
-**Stand:** Umsetzung am 22.12.2026 freigegeben, Paket 1 ist in Arbeit. Alles Weitere zum Stand in der [Übergabe](uebergabe.md).
+**Stand:** Umsetzung am 22.12.2026 freigegeben, Paket 1 ist in Arbeit. Alles Weitere zum Stand in der [Übergabe](handover.md).
 
 ## Ziel
 
@@ -79,7 +79,7 @@ Die Desktop-App ist eine eigene native Qt-Anwendung, keine Webseite in einem Fen
 
 ## Handy
 
-Die Handy-Versionen sind dieselbe Qt-App mit demselben QML. Das Layout folgt im Hochformat L3 und im Querformat H2, die Bedienung H1 bis H7 aus den [UI-Regeln](ui-regeln.md).
+Die Handy-Versionen sind dieselbe Qt-App mit demselben QML. Das Layout folgt im Hochformat L3 und im Querformat H2, die Bedienung H1 bis H7 aus den [UI-Regeln](ui-rules.md).
 
 **Android**
 
@@ -212,7 +212,6 @@ Alle laufen in CTest, in jedem PR unter Linux, ohne Internet und ohne echte Wart
 **Inhalt der Dokumentation (Paket 14)**
 
 - **README:** was die App kann, Bilder, Download und Installation je System (auch `.apk` und `.ipa` ohne Store), Schnellstart, Lizenz.
-- **Anleitung:** Partien importieren, Analyse und Zugklassen, Coach, Raumcode und Präsentation, Anpassen, Tastenkürzel, häufige Probleme.
 - **Entwicklerdoku:** Aufbau des Repos, Bauen und Testen je System, Schnittstellen `Engine` und `GameSource`, Raumserver betreiben, CI, Versionen und Releases, Mitarbeiten.
 
 Jedes Paket hält seinen Teil schon in Stichpunkten fest, damit am Ende nichts aus dem Gedächtnis geschrieben wird. Beschrieben wird nur, was die App wirklich kann.
@@ -226,8 +225,8 @@ Jedes Paket hält seinen Teil schon in Stichpunkten fest, damit am Ende nichts a
 
 ## CI und Release
 
-- `ci.yml` übersetzt und testet jeden PR unter Linux, ohne Paket. Fehler, die nur andere Systeme betreffen, zeigen sich erst beim Paketbau auf `main`.
-- `release.yml` startet nur von Hand und nur von `main`. Ohne „veröffentlichen“ baut es alle Pakete zum Testen, mit „veröffentlichen“ bestimmt es zusätzlich die nächste Version und legt Tag, Release und Prüfsummen an.
+- `ci.yml` hat nur einen Job, weil GitHub jeden Job auf volle Minuten aufrundet. Er übersetzt und testet jeden PR unter Linux, ohne Paket, mit `scripts/check.sh`. Dasselbe Skript läuft vorher lokal. Fehler, die nur andere Systeme betreffen, zeigen sich erst beim Paketbau auf `main`.
+- `build.yml` („Build packages“) startet nur von Hand und nur von `main`, je System einzeln wählbar, und baut Pakete zum Testen. `release.yml` baut alle Systeme, bestimmt die nächste Version und legt Tag, Release und Prüfsummen an.
 - Für die Pakete fehlen auf den GitHub-Rechnern laut Image-Listen NSIS (Windows, Inno Setup ist vorhanden) und `appimagetool` (Linux). Paket 1 legt das Werkzeug fest und installiert es in `build.yml`.
 - Paket 1 ergänzt in `build.yml` einen Job für Android. Zum Release wird die APK mit dem Schlüssel des Nutzers signiert, sonst nur mit einer Debug-Signatur. `release.yml` muss die Secrets ausdrücklich an `build.yml` weitergeben. Auf den Runnern sind NDK 27 und JDK 17 voreingestellt, r30 und 21 also gezielt wählen.
 - Paket 1 ergänzt außerdem einen Job für iOS auf `macos-latest`, der eine unsignierte `.ipa` baut. `install-qt-action@v4` kann Qt 6.12 für iOS noch nicht laden, weil die Archive neu aufgeteilt sind. Bis aqtinstall ein neues Release hat, `arch: ios_device` wählen und `aqtsource` auf den Commit `8e4ea78` von `miurahr/aqtinstall` festlegen.

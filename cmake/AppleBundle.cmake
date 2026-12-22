@@ -9,5 +9,5 @@ set_target_properties(SchachAnalyse PROPERTIES
 )
 
 # Add to the bundle before signing, afterwards the signature would be invalid.
-target_sources(SchachAnalyse PRIVATE ${LIZENZTEXTE})
-set_source_files_properties(${LIZENZTEXTE} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/lizenzen)
+target_sources(SchachAnalyse PRIVATE ${LICENSE_TEXTS})
+set_source_files_properties(${LICENSE_TEXTS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/licenses)

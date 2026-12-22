@@ -1,26 +1,26 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 if(NOT MINGW)
-  message(FATAL_ERROR "Unter Windows bitte mit MinGW bauen: "
-    "Die Laufzeit von MSVC dürfte einem GPL-Paket nicht beiliegen.")
+  message(FATAL_ERROR "Please build with MinGW on Windows: "
+    "A GPL package must not include the MSVC runtime.")
 endif()
 
 set_target_properties(SchachAnalyse PROPERTIES WIN32_EXECUTABLE TRUE)
 target_sources(SchachAnalyse PRIVATE "${CMAKE_CURRENT_LIST_DIR}/app.rc")
 
 install(TARGETS SchachAnalyse)
-install(FILES ${LIZENZTEXTE} DESTINATION lizenzen)
+install(FILES ${LICENSE_TEXTS} DESTINATION licenses)
 # windeployqt adds the MinGW runtime on its own.
 # Qt Quick renders with Direct3D 11 here. That needs neither Mesa (opengl32sw.dll) nor the
 # shader compiler for Direct3D 12. Qt loads d3dcompiler_47.dll only from the system, which
 # has included it since Windows 8.1.
-set(QT_MITLIEFERN_OPTIONEN
+set(BUNDLE_QT_OPTIONS
   DEPLOY_TOOL_OPTIONS --no-opengl-sw --no-system-dxc-compiler --no-system-d3d-compiler
 )
-include(QtMitliefern)
+include(BundleQt)
 
 set(CPACK_GENERATOR INNOSETUP)
-set(PAKET_ZIEL windows-x64)
+set(PACKAGE_TARGET windows-x64)
 # The installer recognizes the previous version by this. By default it contains the version number.
 set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY ${APP_ID})
 set(CPACK_PACKAGE_INSTALL_DIRECTORY ${PROJECT_NAME})

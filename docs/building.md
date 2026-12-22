@@ -95,11 +95,25 @@ A Qt from the Linux distribution (prefix `/usr`) is not bundled. Use the Qt from
 
 | Workflow | Runs | Does |
 |---|---|---|
-| `ci.yml` | on pull requests | Searches for credentials, checks the scripts, builds and tests on Linux |
-| `pr-regeln.yml` | on pull requests | Checks the branch name and the title |
-| `release.yml` | manually, only from `main` | Builds all packages through `build.yml` and optionally publishes a release |
+| `ci.yml` | on pull requests that are not drafts | Checks branch name and title, searches for credentials, runs `scripts/check.sh` unless only documentation changed |
+| `build.yml` | manually, only from `main` | Builds test packages for the selected platform, kept for three days |
+| `release.yml` | manually, only from `main` | Builds the packages for all platforms and publishes them as a new version |
 
-Pull requests never build packages. Branches are named `feature/…`, `fix/…`, `chore/…` or `docs/…`.
+Run the same checks locally before pushing. Arguments are passed on to CMake:
+
+```bash
+scripts/check.sh
+```
+
+Pull requests never build packages. To start a build, open **Actions → Build packages → Run workflow** and select a platform, or use the command line:
+
+```bash
+gh workflow run build.yml -f platform=linux
+```
+
+Platforms are `linux`, `windows`, `macos`, `android`, `ios`, `web` and `all`.
+
+Branches are named `feature/…`, `fix/…`, `chore/…` or `docs/…`.
 
 Titles of pull requests follow [Conventional Commits](https://www.conventionalcommits.org). They become the commit message and determine the next version:
 
