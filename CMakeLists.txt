@@ -12,7 +12,7 @@ set(APP_ID io.github.pauldoenicke.schachanalyse)
 include(Compiler)
 include(Stockfish)
 
-find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick QuickControls2 Svg)
 qt_standard_project_setup(REQUIRES 6.12)
 # The QML module has the same name as the app. In the same folder it would clash with the binary.
 set(QT_QML_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/qml")

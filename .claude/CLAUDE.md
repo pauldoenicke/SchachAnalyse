@@ -1,64 +1,64 @@
 # SchachAnalyse
 
-Schachanalyse mit Qt 6 und C++20 für macOS, Linux, Windows, Android, iPhone und den Browser. Lizenz: GPL-3.0-or-later.
+Chess analysis with Qt 6 and C++20 for macOS, Linux, Windows, Android, iPhone and the browser. License: GPL-3.0-or-later.
 
-- Plan, Architektur und Arbeitspakete: [plan.md](plan.md)
-- Neue Sitzung? Zuerst die Übergabe lesen: [handover.md](handover.md)
-- UI-Regeln, gegen die geprüft wird: [ui-rules.md](ui-rules.md)
-- Klickbarer Entwurf: [design/index.html](design/index.html)
+- Plan, architecture and work packages: [plan.md](plan.md)
+- New session? Read the handover first: [handover.md](handover.md)
+- UI rules that every change is checked against: [ui-rules.md](ui-rules.md)
+- Clickable mockup: [design/index.html](design/index.html)
 
-## Arbeitsweise
+## Way of working
 
-- **Startfreigabe:** Der Nutzer hat die Umsetzung am 22.12.2026 freigegeben. Bei fachlichen Unklarheiten fragen und an der Stelle nicht weitermachen.
-- **Orchestrator:** Die Hauptsitzung plant, verteilt und prüft. App-Code schreiben Subagents, je Arbeitspaket aus `.claude/plan.md` einer. Der Auftrag nennt Dateien, Schnittstellen, Grenzen und die Prüfung des Pakets.
-- Auch umfangreiches Lesen, Recherche und die unabhängige Prüfung eines Diffs gehen an Subagents. Sie melden nur Ergebnis, Belege und offene Punkte, damit die Hauptsitzung den Überblick behält. Kleine Änderungen und einzelne Befehle macht sie selbst.
-- Wer ein Paket umgesetzt hat, prüft es nicht selbst: Vor jedem PR mit App-Code liest ein zweiter Subagent ohne Vorwissen den Diff.
-- Merges, Einstellungen, Freigaben und Rückfragen an den Nutzer bleiben immer bei der Hauptsitzung.
-- Subagents laufen nur parallel, wenn ihre Pakete keine gemeinsamen Dateien ändern und nicht voneinander abhängen.
-- Die Hauptsitzung liest jeden Diff und lässt die Tests selbst laufen, bevor ein Paket als fertig gilt.
-- **Tests für das Wichtige:** Jedes Paket bringt automatische Tests für seine Kernfunktionen mit, samt Fehlerfällen. Was getestet sein muss, steht im Plan unter „Tests“. Jeder behobene Fehler bekommt einen Test, der ihn vorher zeigt. Tests für Nebensächliches sind nicht nötig.
-- **Doku:** README und `docs/` enthalten nur Build, Architektur und Beschreibung des Codes, auf Englisch. Persönliches, Planung und alles zur Arbeit mit Claude gehört nach `.claude/`. Jedes Paket ergänzt `docs/architecture.md` und `docs/code.md` um seine Teile.
-- Nach jedem Paket den Stand in `.claude/plan.md` und `.claude/handover.md` nachtragen, damit eine neue Sitzung dort weitermachen kann.
+- **Go-ahead:** The user approved the implementation on 2026-12-22. If something about the subject matter is unclear, ask and do not continue at that point.
+- **Orchestrator:** The main session plans, assigns and reviews. Subagents write the app code, one per work package from `.claude/plan.md`. The assignment names files, interfaces, limits and the check for the work package.
+- Extensive reading, research and the independent review of a diff also go to subagents. They report only the result, evidence and open points, so that the main session keeps the overview. It does small changes and single commands itself.
+- Whoever implemented a work package does not review it: before every PR with app code, a second subagent without prior knowledge reads the diff.
+- Merges, settings, approvals and questions to the user always stay with the main session.
+- Subagents run in parallel only if their work packages change no common files and do not depend on each other.
+- The main session reads every diff and runs the tests itself before a work package counts as done.
+- **Tests for what matters:** Every work package brings automatic tests for its core functions, including error cases. What must be tested is listed in the plan under "Tests". Every fixed bug gets a test that shows it beforehand. Tests for minor things are not needed.
+- **Docs:** README and `docs/` contain only the build, the architecture and a description of the code. Personal matters, planning and everything about working with Claude belong in `.claude/`. Every work package adds its parts to `docs/architecture.md` and `docs/code.md`.
+- After every work package, update the status in `.claude/plan.md` and `.claude/handover.md`, so that a new session can continue from there.
 
-## Feature-Branches
+## Feature branches
 
-- Nie direkt auf `main` arbeiten oder pushen. Einzige Ausnahme ist der allererste Commit des Repos.
-- Vor jedem Push prüft `.githooks/pre-push` Absenderadressen und Zugangsdaten. In jedem neuen Klon zuerst `git config core.hooksPath .githooks` setzen. Die Prüfung nie mit `--no-verify` umgehen, sondern den Fund beheben.
-- Pro Arbeitspaket ein Branch von aktuellem `main`: `feature/…`, `fix/…`, `chore/…` oder `docs/…`, in Kleinbuchstaben.
-- Nach `main` geht es nur per Pull Request mit Squash-Merge, wenn `ci-ok` grün ist.
-- Der PR-Titel ist ein Conventional Commit und bestimmt das Release: `feat:` erhöht Minor, `fix:` und `perf:` erhöhen Patch, `!` steht für eine inkompatible Änderung. Andere Typen lösen kein Release aus.
-- **Commits, Kommentare und alle Namen sind auf Englisch**, also auch Dateien, Funktionen, Variablen, Workflow-Schritte und Meldungen von Skripten. Das gilt auch für PR-Titel, denn sie werden beim Squash-Merge zur Commit-Nachricht. README und `docs/` sind ebenfalls auf Englisch, sichtbare Texte der App auf Deutsch.
-- Auf Feature-Branches der App-Pakete darf die Hauptsitzung committen, pushen und Pull Requests anlegen. Jeder Merge braucht ein ausdrückliches OK des Nutzers.
-- **Absenderadresse bei jedem Merge prüfen:** Vorher fragen, ob im GitHub-Konto „Keep my email addresses private“ an ist, falls das nicht bestätigt ist. Beim Merge die noreply-Adresse vorgeben: `gh pr merge <Nr> --squash --author-email <noreply-Adresse>`. Direkt danach `git fetch` und `git log origin/main -1 --format='%ae %ce'`: Autor muss die noreply-Adresse des Nutzers sein, Committer `noreply@github.com`. Steht dort eine andere Adresse, nichts weiter mergen und den Nutzer sofort informieren.
+- Never work or push directly on `main`. The only exception is the very first commit of the repo.
+- Before every push, `.githooks/pre-push` checks sender addresses and credentials. In every new clone, first set `git config core.hooksPath .githooks`. Never bypass the check with `--no-verify`, fix the finding instead.
+- One branch per work package, from the current `main`: `feature/…`, `fix/…`, `chore/…` or `docs/…`, in lowercase.
+- Changes go to `main` only by pull request with squash merge, when `ci-ok` is green.
+- The PR title is a Conventional Commit and determines the release: `feat:` raises minor, `fix:` and `perf:` raise patch, `!` marks an incompatible change. Other types trigger no release.
+- **Commits, pull request titles and descriptions, comments, names, README, `docs/` and `.claude/` are in English.** Names include files, functions, variables, workflow steps and messages of scripts. This applies to PR titles too, because they become the commit message at the squash merge. Visible texts of the app are in German. Answers to the user in the chat are always in German.
+- On feature branches of the app work packages, the main session may commit, push and create pull requests. Every merge needs an explicit OK from the user.
+- **Check the sender address at every merge:** If it is not confirmed, first ask whether "Keep my email addresses private" is on in the GitHub account. At the merge, set the noreply address: `gh pr merge <no.> --squash --author-email <noreply address>`. Right after that, run `git fetch` and `git log origin/main -1 --format='%ae %ce'`: the author must be the user's noreply address, the committer `noreply@github.com`. If any other address appears, merge nothing more and inform the user immediately.
 
-## Open Source
+## Open source
 
-Das Repo wird später öffentlich, samt vollständiger Historie. Jeder Commit wird so geschrieben, als wäre es das schon.
+The repo will become public later, with its full history. Every commit is written as if it already were.
 
-- Keine Zugangsdaten ins Repo: keine Passwörter, Tokens, API-Schlüssel, Zertifikate, privaten Schlüssel oder `.env`-Dateien, auch nicht in Tests, Beispielen oder Logs. Sie liegen in GitHub Secrets oder lokal außerhalb des Repos.
-- Commits nur mit der noreply-Adresse von GitHub. Vor dem ersten Commit in einem neuen Klon `git config user.email` prüfen und für dieses Repo setzen.
-- Keine persönlichen Daten: keine privaten Adressen, lokalen Pfade oder Namen von Mitspielern. Testpartien sind historisch oder erfunden.
-- Die App selbst braucht keine geheimen Schlüssel. Alles, was in der App steckt, gilt als öffentlich, auch die Adresse des Raumservers.
-- Ein versehentlich eingecheckter Schlüssel gilt als bekannt: zuerst sperren und ersetzen, dann entfernen.
-- Neue Abhängigkeiten nur mit GPL-3.0-kompatibler Lizenz. Lizenz und Quelle kommen in die Tabelle in `docs/architecture.md`.
+- No credentials in the repo: no passwords, tokens, API keys, certificates, private keys or `.env` files, not even in tests, examples or logs. They live in GitHub Secrets or locally outside the repo.
+- Commits only with the GitHub noreply address. Before the first commit in a new clone, check `git config user.email` and set it for this repo.
+- No personal data: no private addresses, local paths or names of fellow players. Test games are historical or invented.
+- The app itself needs no secret keys. Everything that is inside the app counts as public, including the address of the room server.
+- A key that was committed by mistake counts as known: first revoke and replace it, then remove it.
+- New dependencies only with a GPL-3.0-compatible license. License and source go into the table in `docs/architecture.md`.
 
-## Ordner und Dateien
+## Folders and files
 
-- Die Ordnerstruktur steht im Plan unter „Aufbau“. Neue Ordner auf oberster Ebene nur, wenn der Plan sie nennt.
-- Hat ein Modul mehrere Themen, bekommt jedes einen Unterordner, zum Beispiel `core/notation/` für PGN und FEN. Einzelne Dateien brauchen keinen eigenen Unterordner.
-- Eine Aufgabe je Datei, benannt nach dem, was drinsteht. Keine Sammeldateien wie `utils` oder `helpers`.
-- Schachlogik, Engine, Netzwerk und Oberfläche bleiben getrennt. QML zeigt an und nimmt Eingaben entgegen, gerechnet wird in C++.
-- Wird eine Datei unübersichtlich, nach Aufgaben teilen, nicht nach Zeilenzahl.
+- The folder structure is in the plan under "Structure". New top-level folders only if the plan names them.
+- If a module has several topics, each gets a subfolder, for example `core/notation/` for PGN and FEN. Single files do not need a subfolder of their own.
+- One task per file, named after what is in it. No catch-all files such as `utils` or `helpers`.
+- Chess logic, engine, network and user interface stay separate. QML displays and takes input, the calculation is done in C++.
+- If a file becomes hard to read, split it by task, not by line count.
 
-## Produktregeln
+## Product rules
 
-- Jede Funktion läuft auf dem Desktop, auf dem Handy und im Browser. Unterschiede liegen nur hinter den Schnittstellen `Engine` und `GameSource`.
-- **Handy von Anfang an:** Jede Oberfläche wird auch für das Handy entworfen und geprüft, nicht nachträglich angepasst. Es gelten die Regeln H1 bis H7 in `.claude/ui-rules.md`. Alles, was Rechtsklick, Hover oder Tastatur braucht, hat einen gleichwertigen Weg per Touch.
-- **Verteilung:** Installierbare Pakete gibt es nur über GitHub Releases, zur privaten Installation. Nichts wird in einem App-Store veröffentlicht.
-- **CI-Minuten sparen:** Der Nutzer hat nur das kostenlose Kontingent. Alles, was lokal geht, läuft lokal. Vor dem Push muss `scripts/check.sh` grün sein, dann wird einmal gepusht statt in vielen Schritten. Pakete baut die Pipeline erst, wenn die App steht. Vorher lokal bauen, was unter Linux geht: AppImage, Android und Browser. Plattformfehler werden gesammelt behoben.
-- **Kompilieren:** Im Pull Request übersetzt und testet die CI nur unter Linux, ohne Paket. Alle App-Pakete (`.exe`, `.dmg`, `.AppImage`, `.apk`, `.ipa`, Browser) entstehen nur, wenn der Nutzer den Workflow „Build packages“ (je System einzeln wählbar) oder „Release“ (veröffentlicht) auslöst oder ausdrücklich beauftragt, und nur von `main`.
-- Jede UI-Änderung wird gegen `.claude/ui-rules.md` geprüft. Das Ergebnis mit Screenshots steht im PR.
-- Keine Grafiken, Figuren, Sounds, Texte oder Marken von Chess.com ins Repo. Eigene Dateien oder solche mit GPL-kompatibler Lizenz samt Quellenangabe verwenden.
-- Bei einer Partie gegen einen Freund ist die Analyse erst nach dem Ende verfügbar. Bis dahin sind Engine, Bewertungsbalken, Coach und das Laden anderer Partien in beiden Apps gesperrt.
-- Den Teach-Modus (Coach und Präsentation) gibt es nur für beendete Partien. Offene Partien und reine FEN-Stellungen bekommen nur die Engine-Bewertung.
-- Anfragen an Chess.com laufen nacheinander und mit Cache.
+- Every function works on the desktop, on the phone and in the browser. Differences lie only behind the interfaces `Engine` and `GameSource`.
+- **Phone from the start:** Every user interface is also designed and checked for the phone, not adapted afterwards. The rules H1 to H7 in `.claude/ui-rules.md` apply. Everything that needs right click, hover or keyboard has an equivalent way by touch.
+- **Distribution:** Installable packages exist only through GitHub Releases, for private installation. Nothing is published in an app store.
+- **Save CI minutes:** The user has only the free quota. Everything that can run locally runs locally. Before the push, `scripts/check.sh` must be green, then one push is made instead of many steps. The pipeline builds packages only when the app is ready. Until then, build locally what works under Linux: AppImage, Android and browser. Platform errors are collected and fixed together. Limit parallel compilers (`CMAKE_BUILD_PARALLEL_LEVEL`), several builds at once can use up all memory.
+- **Compiling:** In a pull request, the CI only compiles and tests under Linux, without a package. All app packages (`.exe`, `.dmg`, `.AppImage`, `.apk`, `.ipa`, browser) are built only when the user starts the workflow "Build packages" (each system selectable separately) or "Release" (publishes) or explicitly orders it, and only from `main`.
+- Every UI change is checked against `.claude/ui-rules.md`. The result with screenshots goes into the PR.
+- No graphics, pieces, sounds, texts or trademarks from Chess.com in the repo. Use own files or files with a GPL-compatible license, with a source reference.
+- In a game against a friend, the analysis is available only after the end. Until then, the engine, evaluation bar, coach and loading other games are locked in both apps.
+- The teach mode (coach and presentation) exists only for finished games. Open games and plain FEN positions get only the engine evaluation.
+- Requests to Chess.com run one after another and with a cache.

@@ -159,7 +159,7 @@ void TestPgn::lichessStudy()
 [SetUp "1"]
 
 { Bauernendspiel [%csl Ge4][%cal Ge2e4] }
-1. Kd2 $1 { Der König geht voran. } (1. e4 $6 { Zu früh. }) 1... Ke7 *
+1. Kd2 $1 { The king leads the way. } (1. e4 $6 { Too early. }) 1... Ke7 *
 )");
     QCOMPARE(game.node(Game::kStart).annotation.comment, std::string("Bauernendspiel [%csl Ge4][%cal Ge2e4]"));
     QCOMPARE(mainLineOf(game), std::string("e1d2 e8e7"));
@@ -232,7 +232,7 @@ void TestPgn::novelty()
 void TestPgn::comments()
 {
     const Game game = onlyGame("{ vorab } 1. e4 {eins} {zwei} ; drei} vier\n"
-                               "% Diese Zeile gehört nicht zur Partie 1. a3 {\n"
+                               "% This line is not part of the game 1. a3 {\n"
                                "({ statt } 1. d4 { mehrere\nZeilen }) (; nur Text\n) 1... e5 { (1... c5) [x] $1 1-0 } *");
     QCOMPARE(game.node(Game::kStart).annotation.comment, std::string("vorab"));
     const Game::Node &e4 = game.node(game.mainLine()[1]);
@@ -419,7 +419,7 @@ void TestPgn::roundTrip_data()
     QTest::newRow("Lichess") << QByteArray(kLichess);
     QTest::newRow("deep variations") << QByteArray(
         "1. e4 e5 (1... c5 2. Nf3 (2. c3 d5 (2... Nf6 {ruhig} 3. e5 $1) 3. exd5) 2... d6 (2... e6)) 2. Nf3 Nc6 "
-        "({oder} 2... d6 {Philidor} 3. d4) (2... Nf6) 3. Bb5 (3. Bc4 Bc5 (3... Nf6)) (3. d4) 3... a6 *");
+        "({or} 2... d6 {Philidor} 3. d4) (2... Nf6) 3. Bb5 (3. Bc4 Bc5 (3... Nf6)) (3. d4) 3... a6 *");
     QTest::newRow("same move in variations") << QByteArray(
         "1. e4 (1. d4 d5) ({noch mal} 1. d4 Nf6 (1... Nf6 {x} 2. c4) 2. Nf3) 1... e5 (1... e5 2. Nc3) (1... e5 2. d4) 2. Nf3 *");
     QTest::newRow("variations with a common start") << QByteArray(

@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include "application.h"
+#include "game/game_session.h"
+#include "load/game_loader.h"
+#include "settings/appearance.h"
+
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSettings>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <memory>
+
+// The main window as the app loads it, with access to the objects behind it.
+class AppWindow
+{
+public:
+    AppWindow()
+    {
+        QObject::connect(&engine_, &QQmlEngine::warnings, &engine_, [this](const QList<QQmlError> &warnings) {
+            for (const QQmlError &warning : warnings)
+                errors_ << warning.toString();
+        });
+        loadWindow(engine_);
+        if (!engine_.rootObjects().isEmpty())
+            window_ = qobject_cast<QQuickWindow *>(engine_.rootObjects().constFirst());
+    }
+
+    // Shows the window in the given size and gives it the keyboard focus.
+    bool open(const QSize &size = {1360, 860})
+    {
+        if (!window_)
+            return false;
+        resize(size);
+        window_->requestActivate();
+        return QTest::qWaitForWindowActive(window_);
+    }
+
+    QStringList errors() const { return errors_; }
+    QQuickWindow *window() { return window_; }
+
+    template<typename T>
+    T *singleton(const char *name) { return engine_.singletonInstance<T *>("SchachAnalyse", name); }
+    GameSession *session() { return singleton<GameSession>("GameSession"); }
+    GameLoader *loader() { return singleton<GameLoader>("GameLoader"); }
+    Appearance *appearance() { return singleton<Appearance>("Appearance"); }
+
+    void resize(const QSize &size)
+    {
+        window_->setMinimumSize({});
+        window_->resize(size);
+        // The new size arrives as an event.
+        QCoreApplication::processEvents();
+        // Some errors only occur when drawing. Layouts settle then, too.
+        window_->grabWindow();
+    }
+
+    // First visible item of this QML or C++ type
+    QQuickItem *item(const QString &type) { return find(window_->contentItem(), [&](QQuickItem *item) {
+        const QString name = QString::fromLatin1(item->metaObject()->className());
+        return name == type || name.startsWith(type + QStringLiteral("_QML"));
+    }); }
+    // First visible item with this text, for example a button
+    QQuickItem *itemWithText(const QString &text) { return find(window_->contentItem(), [&](QQuickItem *item) {
+        return item->property("text").toString() == text && item->isEnabled();
+    }); }
+
+    // Button of the shown move
+    QQuickItem *current(QQuickItem *root) { return find(root, [](QQuickItem *item) { return item->property("current").toBool(); }); }
+
+    static QRectF area(QQuickItem *item) { return item->mapRectToScene(QRectF(0, 0, item->width(), item->height())); }
+    static QPoint center(QQuickItem *item) { return area(item).center().toPoint(); }
+
+    // New game without the question about unsaved moves
+    void startOver()
+    {
+        session()->markSaved();
+        session()->newGame();
+    }
+
+    // name such as e4
+    QPoint square(const char *name)
+    {
+        QQuickItem *board = item(QStringLiteral("Board"));
+        const double size = board->property("squareSize").toDouble();
+        int column = name[0] - 'a';
+        int row = '8' - name[1];
+        if (board->property("flipped").toBool()) {
+            column = 7 - column;
+            row = 7 - row;
+        }
+        return board->mapToScene({(column + 0.5) * size, (row + 0.5) * size}).toPoint();
+    }
+
+    void click(const char *name, Qt::MouseButton button = Qt::LeftButton, Qt::KeyboardModifiers modifiers = {})
+    {
+        QTest::mouseClick(window_, button, modifiers, square(name));
+    }
+    void click(QQuickItem *item) { QTest::mouseClick(window_, Qt::LeftButton, {}, center(item)); }
+
+    void drag(const char *from, const char *to, Qt::MouseButton button = Qt::LeftButton, Qt::KeyboardModifiers modifiers = {})
+    {
+        QTest::mousePress(window_, button, modifiers, square(from));
+        QTest::mouseMove(window_, (square(from) + square(to)) / 2);
+        QTest::mouseMove(window_, square(to));
+        QTest::mouseRelease(window_, button, modifiers, square(to));
+    }
+
+    // Position without the counters
+    QString board() { return QString::fromStdString(session()->board()->position().fen()).section(u' ', 0, 0); }
+
+private:
+    template<typename Condition>
+    static QQuickItem *find(QQuickItem *root, const Condition &matches)
+    {
+        if (!root->isVisible())
+            return nullptr;
+        if (matches(root))
+            return root;
+        for (QQuickItem *child : root->childItems()) {
+            if (QQuickItem *found = find(child, matches))
+                return found;
+        }
+        return nullptr;
+    }
+
+    QStringList errors_;
+    QQmlApplicationEngine engine_;
+    QQuickWindow *window_ = nullptr;
+};
+
+// Keeps settings and desktop of the person who runs this untouched. Call it before creating the application.
+inline void isolateFromDesktop(const QTemporaryDir &home)
+{
+    qputenv("XDG_CONFIG_HOME", home.path().toUtf8());
+    qputenv("XDG_DATA_HOME", home.path().toUtf8());
+    // No windows on the screen, even if the environment asks for a different platform
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    // No dialogs of the desktop either, they would appear in spite of that.
+    qunsetenv("QT_QPA_PLATFORMTHEME");
+    QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+}
+
+// Like QTEST_MAIN, but isolated
+template<typename Test>
+int runAppTest(int argc, char **argv)
+{
+    const QTemporaryDir home;
+    isolateFromDesktop(home);
+    QGuiApplication app(argc, argv);
+    setApplicationInfo();
+    Test test;
+    return QTest::qExec(&test, argc, argv);
+}

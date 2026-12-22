@@ -1,116 +1,119 @@
-# Übergabe
+# Handover
 
-Für eine neue Sitzung, die den bisherigen Chat nicht kennt. Regeln stehen in [CLAUDE.md](CLAUDE.md), Architektur und Arbeitspakete im [Plan](plan.md), die Prüfliste in den [UI-Regeln](ui-rules.md). Hier steht, was dort nicht hingehört. Stand: 22.12.2026.
+For a new session that does not know the previous chat. Rules are in [CLAUDE.md](CLAUDE.md), architecture and work packages in the [plan](plan.md), the checklist in the [UI rules](ui-rules.md). This file holds what does not belong there. Status: 2026-12-22.
 
-## Wo wir stehen
+## Where we stand
 
-- Planung und Entwurf sind fertig. Der Nutzer hat die Umsetzung am 22.12.2026 freigegeben. **Paket 1 ist umgesetzt und geprüft** (PR #1). Offen ist der Test der `.ipa` auf dem iPhone, sobald die App steht.
-- Das Repo ist am 22.12.2026 mit sauberer Historie neu angelegt worden. Die Verweise (#1) bis (#3) in den ersten Commits meinen Pull Requests aus dem Vorgänger, neue Nummern beginnen wieder bei 1.
-- Das Repo ist noch privat. Der Nutzer macht es später selbst öffentlich. Bis dahin arbeiten wir so, als wäre es das schon.
-- „Keep my email addresses private“ ist laut Nutzer an. Die Prüfung bei jedem Merge steht in CLAUDE.md.
+- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 5 are implemented and reviewed.** Next: a view for the Chess.com search in `app/` (search and filters exist in `sources/`), then work package 6. Everything on real devices is still open, including the test of the `.ipa` on the iPhone.
+- The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
+- The repo is still private. The user will make it public themselves later. Until then, we work as if it already were.
+- "Keep my email addresses private" is on, according to the user. The check at every merge is in CLAUDE.md.
 
-## Offene Themen, in dieser Reihenfolge
+## Open topics, in this order
 
-1. **Einrichten (je Klon):** `git config core.hooksPath .githooks` und die noreply-Adresse als `git config user.email` setzen.
-2. **App:** Pakete aus dem Plan, je Paket ein Agent zum Umsetzen und ein zweiter ohne Vorwissen zum Prüfen. Vor jedem Merge den Nutzer fragen.
-3. **Paketbau:** startet nur auf Auftrag des Nutzers und nur von `main`.
-4. **Beim Umstellen auf öffentlich:** Checkliste unter „Lizenzen“ im Plan, Secret Scanning und Push Protection einschalten, `.github/rulesets/main.json` importieren. Vorher verweigert GitHub das Ruleset ohne Pro mit 403.
+1. **Set up (per clone):** `git config core.hooksPath .githooks` and set the noreply address as `git config user.email`.
+2. **App:** work packages from the plan, one agent per work package to implement and a second one without prior knowledge to review. Ask the user before every merge.
+3. **Package build:** starts only on the user's order and only from `main`.
+4. **When switching to public:** checklist under "Licenses" in the plan, turn on secret scanning and push protection, import `.github/rulesets/main.json`. Before that, GitHub refuses the ruleset with 403 without Pro.
 
-Erledigt: CI für Pull Requests, Repo-Einstellungen (nur Squash-Merge, Commit-Text aus dem PR-Titel, Branches nach dem Merge löschen).
+Done: CI for pull requests, repo settings (squash merge only, commit text from the PR title, delete branches after the merge).
 
-## Was der Nutzer will
+## What the user wants
 
-- Antworten auf Deutsch. Commits, PR-Titel und Kommentare im Code auf Englisch, ebenso README und `docs/`. Dort steht nur Build, Architektur und Code, nichts Persönliches und nichts über Claude. Das liegt in `.claude/`.
-- Aufbau und Bedienung orientieren sich an gängigen Schachportalen, vor allem Chess.com. Figuren, Icons und Name sind eigene Arbeit, dazu kommt der Import eigener Figurenordner.
-- Alles anpassbar: Brett, Figuren, Farben, Hell und Dunkel.
-- Native Desktop-App für macOS, Linux und Windows, dazu dieselbe Oberfläche im Browser. Responsiv.
-- Auch fürs Handy optimiert, mit eigenem Handy-Build (Wunsch vom 22.12.2026). Der Nutzer will beides: eine `.apk` für Android und eine `.ipa` fürs iPhone. Einzelheiten im Plan unter „Handy“.
-- Am Ende eine vollständige Dokumentation: README und Anleitungen, wie das Repo funktioniert und wie man es nutzt (Paket 14).
-- Die Pakete liegen nur auf GitHub und werden privat installiert. Kein App Store, kein Play Store.
-- Coach-Erklärungen, Highlights wie bei Chess.com, saubere und zentrierte Icons mit Abstand zwischen doppelten Zeichen.
-- Spielen per Raumcode, danach gemeinsame Analyse im Präsentationsmodus.
-- Analyse bei Partien gegen Freunde erst nach dem Ende. „Teach-Modus“ meint nach unserer Auslegung Coach und Präsentation und gilt nur für beendete Partien.
-- Zertifikate für die Signierung sind vorerst egal.
-- Das Repo soll später Open Source werden.
-- Die Hauptsitzung leitet als Orchestrator, Subagents setzen um.
+- Answers to the user in the chat are always in German. Commits, PR titles and comments in the code are in English, as are names, README, `docs/` and `.claude/`. Visible texts of the app are in German. README and `docs/` contain only build, architecture and code, nothing personal and nothing about Claude. That belongs in `.claude/`.
+- Structure and operation follow common chess portals, above all Chess.com. Pieces, icons and name are own work, plus the import of own piece folders.
+- Everything customizable: board, pieces, colors, light and dark.
+- Native desktop app for macOS, Linux and Windows, plus the same user interface in the browser. Responsive.
+- Also optimized for the phone, with a phone build of its own (wish of 2026-12-22). The user wants both: an `.apk` for Android and an `.ipa` for the iPhone. Details in the plan under "Phone".
+- At the end a complete documentation: README and guides on how the repo works and how to use it (work package 14).
+- The packages lie only on GitHub and are installed privately. No App Store, no Play Store.
+- Coach explanations, highlights like on Chess.com, clean and centered icons with spacing between doubled characters.
+- Playing by room code, then shared analysis in presentation mode.
+- Analysis in games against friends only after the end. "Teach mode" means, by our interpretation, coach and presentation and applies only to finished games.
+- Certificates for signing do not matter for now.
+- The repo is to become open source later.
+- The main session leads as orchestrator, subagents implement.
 
-## Entwurf
+## Mockup
 
-Es gibt genau ein Artifact, und seine vollständige Quelle ist `.claude/design/index.html`. Beide sind identisch, zum Weiterarbeiten reicht also die Datei.
+There is exactly one artifact, and its complete source is `.claude/design/index.html`. Both are identical, so the file is enough to continue working.
 
-- **Artifact:** <https://claude.ai/artifact/1jDFqjEvUx3qacof11qV3p>, Titel „SchachAnalyse Entwurf“. Es ist privat und nur mit dem Claude-Konto des Nutzers zu öffnen.
-- **Ändern:** zuerst die Datei im Repo, dann dasselbe Artifact aus dieser Datei aktualisieren, kein zweites anlegen. Geht das mit dem dortigen Konto nicht, aus der Datei ein neues Artifact erstellen und den Link hier ersetzen.
+- **Artifact:** <https://claude.ai/artifact/1jDFqjEvUx3qacof11qV3p>, title „SchachAnalyse Entwurf“ (SchachAnalyse mockup). It is private and can be opened only with the user's Claude account.
+- **Changing:** first the file in the repo, then update the same artifact from that file, do not create a second one. If that does not work with the account there, create a new artifact from the file and replace the link here.
 
-`.claude/design/index.html` im Browser öffnen, ein Build ist nicht nötig. `chess.js` und die Schrift kommen vom CDN.
+Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` and the font come from the CDN.
 
-- **Echt:** Zugregeln, PGN und FEN laden, Klassen und Genauigkeit der Beispielpartie, Highlights, Themes, Menü, Tastenkürzel, Sperre während der Partie.
-- **Simuliert:** Raum und Freund „Alex“ (Zufallszüge), Uhren. Die Präsentation zeigt immer die Beispielpartie.
-- **Fehlt:** Engine, Abruf von Chess.com, Netzwerk. Eigene Partien haben deshalb keine Bewertung.
-- Beispiel ist Morphys Opernpartie von 1858. Die Werte in `EV` und `BEST` stammen aus `https://lichess.org/api/cloud-eval`, Sicht von Weiß, je Stellung vor dem Zug.
-- Brillant, Großartig und Theorie sind dort von Hand gesetzt (`SPECIAL`), die übrigen Klassen werden aus den Werten berechnet.
-- Die Genauigkeit nutzt die Lichess-Formel: Gewinnchance `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, je Zug `103.1668 * exp(-0.04354 * Verlust) - 3.1669`. Der Mittelwert ist einfach, Lichess gewichtet zusätzlich. Die Konstanten stammen aus dem Gedächtnis und sind vor Paket 6 mit dem Lichess-Quellcode zu vergleichen.
-- Die Icons im Entwurf und in `assets/icons` haben dieselben Pfade. Änderungen immer an beiden Stellen machen.
+- **Real:** move rules, loading PGN and FEN, classifications and accuracy of the sample game, highlights, themes, menu, keyboard shortcuts, lock during the game.
+- **Simulated:** room and friend "Alex" (random moves), clocks. The presentation always shows the sample game.
+- **Missing:** engine, retrieval from Chess.com, network. Own games therefore have no evaluation.
+- The sample is Morphy's Opera Game of 1858. The values in `EV` and `BEST` come from `https://lichess.org/api/cloud-eval`, White's point of view, per position before the move.
+- „Brillant“ (brilliant), „Großartig“ (great) and „Theorie“ (theory) are set by hand there (`SPECIAL`), the other classifications are calculated from the values.
+- The accuracy uses the Lichess formula: win chance `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, per move `103.1668 * exp(-0.04354 * Verlust) - 3.1669` (`Verlust` is the loss). The average is simple, Lichess additionally weights. The constants come from memory and must be compared with the Lichess source code before work package 6.
+- The icons in the mockup and in `assets/icons` have the same paths. Always make changes in both places.
 
-## Geprüfte Fakten
+## Verified facts
 
-| Thema | Ergebnis am 22.12.2026 |
+| Topic | Result on 2026-12-22 |
 |---|---|
-| Stockfish | 19, Tag `sf_19` vom 05.09.2026. Die GitHub-API liefert je Datei `digest` mit SHA-256 |
-| Stockfish-Dateien | `stockfish-macos-universal.tar.gz`, `stockfish-linux-x86-64-universal.tar.gz`, `stockfish-linux-arm64-universal.tar.gz`, `stockfish-windows-x86-64-universal.zip`, `stockfish-windows-arm64-universal.zip`, je rund 80 MB |
-| Stockfish für Handys | Android: `stockfish-android-arm64-universal.tar.gz` und `stockfish-android-armv7-neon.tar.gz`. Für iOS gibt es keine Datei |
-| Qt für Handys | 6.12.1 im Qt-Archiv für Android (`arm64_v8a`, `armv7`, `x86`, `x86_64`) und iOS (Gerät und Simulator) vorhanden. iOS braucht Xcode 16 und iOS 18 oder neuer |
-| PubAPI-Archiv | Felder je Partie: `url`, `uuid`, `pgn`, `time_control`, `rated`, `time_class`, `rules`, `accuracies` (nicht immer), `white` und `black` mit `rating`, `result`, `username`. Antwort mit ETag |
-| Partie finden | `url` endet auf die numerische ID, das `Link`-Feld im PGN enthält dagegen die `uuid`. Beim Suchen beides vergleichen |
-| Callback | `game.id`, `game.uuid`, `game.isFinished`, `game.pgnHeaders` (mit `Date`, `White`, `Black`) |
-| Qt | 6.12.1 mit `wasm_singlethread` und `qtwebsockets` verfügbar, passendes Emscripten ist 5.0.5 |
-| Zugklassen | Schwellen aus dem Hilfeartikel 8572705 von Chess.com |
+| Stockfish | 19, tag `sf_19` of 2026-09-05. The GitHub API returns `digest` with SHA-256 per file |
+| Stockfish files | `stockfish-macos-universal.tar.gz`, `stockfish-linux-x86-64-universal.tar.gz`, `stockfish-linux-arm64-universal.tar.gz`, `stockfish-windows-x86-64-universal.zip`, `stockfish-windows-arm64-universal.zip`, each about 80 MB |
+| Stockfish for phones | Android: `stockfish-android-arm64-universal.tar.gz` and `stockfish-android-armv7-neon.tar.gz`. For iOS there is no file |
+| Qt for phones | 6.12.1 is available in the Qt archive for Android (`arm64_v8a`, `armv7`, `x86`, `x86_64`) and iOS (device and simulator). iOS needs Xcode 16 and iOS 18 or newer |
+| PubAPI archive | Fields per game: `url`, `uuid`, `pgn`, `time_control`, `rated`, `time_class`, `rules`, `accuracies` (not always), `white` and `black` with `rating`, `result`, `username`. Response with ETag |
+| Finding a game | `url` ends in the numeric ID, whereas the `Link` field in the PGN contains the `uuid`. Compare both when searching |
+| Callback | `game.id`, `game.uuid`, `game.isFinished`, `game.pgnHeaders` (with `Date`, `White`, `Black`) |
+| Qt | 6.12.1 is available with `wasm_singlethread` and `qtwebsockets`, the matching Emscripten is 5.0.5 |
+| Move classifications | Thresholds from help article 8572705 of Chess.com |
 
-## Getestet und nicht getestet
+## Tested and not tested
 
-- **Getestet:** `next-version.sh` mit zehn Fällen (nur Doku, erstes `feat`, `fix`, Vorabversionen, inkompatible Änderung vor und nach 1.0.0 und weitere), der Push-Hook mit acht Fällen, der Entwurf in Chromium bei 1360, 900 und 375 px Breite.
-- **Erster Paketbau am 22.12.2026:** Windows (samt Installation und Start), Android und Browser bauen, nur das Hochladen scheiterte am vollen Artefakt-Speicher des Kontos. Linux baut, die Prüfung des AppImage ist seitdem korrigiert, aber nicht erneut gelaufen. macOS und iPhone sind nie gestartet, GitHub hatte keinen Mac-Rechner frei.
-- **Nächster Paketbau erst, wenn die App steht** (Wunsch des Nutzers, kostenloses Kontingent). Fehler der Systeme werden dann gesammelt behoben.
-- **Nicht geprüft:** Entwurf in Safari und Firefox, 200 % Schriftgröße, Screenreader.
+- **Tested:** `next-version.sh` with ten cases (docs only, first `feat`, `fix`, pre-releases, incompatible change before and after 1.0.0 and more), the push hook with eight cases, the mockup in Chromium at 1360, 900 and 375 px width.
+- **First package build on 2026-12-22:** Windows (including installation and start), Android and browser build, only the upload failed because the account's artifact storage was full. Linux builds, the check of the AppImage has been corrected since, but has not run again. macOS and iPhone were never started, GitHub had no Mac machine free.
+- **Next package build only when the app exists** (wish of the user, free quota). Errors of the systems are then fixed together.
+- **Not checked:** mockup in Safari and Firefox, 200 % font size, screen reader.
 
-## Entscheidungen des Nutzers
+## Decisions by the user
 
-**Getroffen am 22.12.2026**
+**Made on 2026-12-22**
 
-- Lizenz GPL-3.0-or-later, App-Kennung `io.github.pauldoenicke.schachanalyse`
-- Pull Requests nur mit günstigem Linux-Test, Pakete nur auf Auftrag und von `main`
-- Einzelne Stellungen (FEN) dürfen bewertet werden, auch wenn ihre Herkunft nicht erkennbar ist. Laufende Chess.com-Partien lehnen Link und Suche ab
-- Zum Testen gibt es ein iPhone, aber kein Android-Gerät. Die `.apk` wird im Emulator geprüft
+- License GPL-3.0-or-later, app identifier `io.github.pauldoenicke.schachanalyse`
+- Pull requests only with the cheap Linux test, packages only on order and from `main`
+- Single positions (FEN) may be evaluated even if their origin cannot be recognized. Running Chess.com games are rejected by link and search
+- App themes change background, accent, board and pieces together. „Klassisch“ (classic) is the default
+- The app asks before own moves get lost. Closing a browser tab, quitting on the iPhone and swiping away on Android are accepted exceptions
+- The user chooses which Stockfish calculates, in the browser "lite" is the default
+- For testing there is an iPhone, but no Android device. The `.apk` is checked in the emulator
 
-**Offen**
+**Open**
 
-- Weg für die Android-Entwicklerprüfung und Signaturschlüssel (vor dem ersten Android-Release)
-- Ort des Raumservers (vor Paket 9) und der Browser-Version, beides auf später verschoben
+- Way for the Android developer verification and signing key (before the first Android release)
+- Location of the room server (before work package 9) and of the browser version, both postponed to later
 
-## Review der Branches
+## Review of the branches
 
-Ein unabhängiger Agent ohne Vorwissen hat beide Branches am 22.12.2026 geprüft. `chore/ci-release` war ohne Blocker, `docs/plan-entwurf` hatte vier.
+An independent agent without prior knowledge reviewed both branches on 2026-12-22. `chore/ci-release` had no blockers, `docs/plan-entwurf` had four.
 
-**Behoben und nachgetestet**
+**Fixed and retested**
 
-- Entwurf: neue Partie nach einer Präsentation spielbar, Präsentation endet bei offenen Partien, Namen und Tooltips für Icon-Knöpfe, Tastaturfokus auf dem Brett, Ergebnis am Ende einer PGN, Dezimalkomma, Farbwahl, PGN mit eigener Startstellung, kein Zug aus einer alten Partie, Graph nur für die Beispielpartie, SRI-Hash für `chess.js`
-- Release: Fehler im Versionsskript brechen den Lauf ab, Vorabversionen zählen nicht, inkompatible Änderungen nur über `!`
-- Workflows: Version über Umgebungsvariable, `shellcheck` prüft auch den Hook
-- Plan: Lizenztexte liegen ab dem Paket bei, das den Baustein einführt
+- Mockup: new game playable after a presentation, presentation ends for open games, names and tooltips for icon buttons, keyboard focus on the board, result at the end of a PGN, decimal comma, color choice, PGN with own start position, no move from an old game, graph only for the sample game, SRI hash for `chess.js`
+- Release: errors in the version script abort the run, pre-releases do not count, incompatible changes only through `!`
+- Workflows: version through an environment variable, `shellcheck` also checks the hook
+- Plan: license texts are included from the work package that introduces the component
 
-**Bewusst so gelassen**
+**Left as it is on purpose**
 
-- Brettkoordinaten erreichen den Kontrast aus B1 nicht und Brettfelder auf dem Handy nicht die 44 px aus B3. Beides steht als Ausnahme in den UI-Regeln, der Nutzer kann das ändern.
-- Figuren bewegt man im Entwurf nur per Klick. Ziehen mit der Maus (B5) kommt in Paket 4.
-- Die Werkzeuge zum Paketieren legt Paket 1 fest, siehe Plan.
+- Board coordinates do not reach the contrast from B1 and board squares on the phone do not reach the 44 px from B3. Both are listed as an exception in the UI rules, the user can change that.
+- In the mockup, pieces are moved only by click. Dragging with the mouse (B5) comes in work package 4.
+- The tools for packaging are fixed by work package 1, see the plan.
 
-## Start-Prompt für eine neue Sitzung
+## Starting prompt for a new session
 
 ```text
-Du übernimmst SchachAnalyse. Lies zuerst .claude/CLAUDE.md, .claude/handover.md, .claude/plan.md und .claude/ui-rules.md. Liegen die drei letzten noch nicht auf main, findest du sie auf dem Branch docs/plan-entwurf.
+You are taking over SchachAnalyse. First read .claude/CLAUDE.md, .claude/handover.md, .claude/plan.md and .claude/ui-rules.md.
 
-Arbeite die Liste „Offene Themen“ in .claude/handover.md der Reihe nach ab. Prüfe vorher, was davon schon erledigt ist. Mach selbstständig weiter, bis du etwas von mir brauchst.
+Work through the list "Open topics" in .claude/handover.md in order. First check which of them are already done. Keep going on your own until you need something from me.
 
-Frag mich ausdrücklich, bevor du etwas nach main mergst, das Ruleset importierst, Repo-Einstellungen änderst oder mit App-Code beginnst. Bei der App bist du Orchestrator: Je Paket setzt ein Subagent um, du prüfst Diff und Tests.
+Ask me explicitly before you merge anything to main, import the ruleset, or change repo settings. For the app you are the orchestrator: one subagent per work package implements it, you review the diff and the tests.
 
-Antworte auf Deutsch und beginne mit einem kurzen Überblick: was erledigt ist, was als Nächstes kommt und was du von mir brauchst.
+Answer in German and begin with a short overview: what is done, what comes next and what you need from me.
 ```

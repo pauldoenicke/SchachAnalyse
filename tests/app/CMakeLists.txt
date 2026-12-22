@@ -1,11 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-qt_add_executable(tst_window tst_window.cpp)
+foreach(name IN ITEMS appearance board layout load moves themes unsaved window)
+  set(test tst_${name})
+  qt_add_executable(${test} ${test}.cpp app_window.h)
+  target_link_libraries(${test} PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
+  add_test(NAME app.${name} COMMAND ${test})
+  # Software renderer, because the GitHub machines have no graphics card.
+  set_tests_properties(app.${name} PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+    TIMEOUT 60
+  )
+endforeach()
+# For a file that behaves like one on Android
+set(QT_NO_PRIVATE_MODULE_WARNING ON)
+find_package(Qt6 6.12 REQUIRED COMPONENTS CorePrivate)
+target_link_libraries(tst_load PRIVATE Qt6::CorePrivate)
 target_compile_definitions(tst_window PRIVATE EXPECTED_VERSION="${APP_VERSION}")
-target_link_libraries(tst_window PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
 
-add_test(NAME app.window COMMAND tst_window)
-# Software renderer, because the GitHub machines have no graphics card.
-set_tests_properties(app.window PROPERTIES
-  ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
-  TIMEOUT 60
-)
+# Pictures of the user interface for people, see docs/building.md. Not part of a normal build.
+qt_add_executable(screenshots EXCLUDE_FROM_ALL screenshots.cpp app_window.h)
+target_link_libraries(screenshots PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)

@@ -60,8 +60,8 @@ void TestPgnDamaged::reports_data()
     add("null move", "1. e4 -- 2. d4 *", PgnProblem::MalformedMove, true, 1, 7, "--");
     add("null move in variation", "1. e4 e5 (1... -- 2. d4) *", PgnProblem::MalformedMove, false, 1, 16, "--");
     add("wrong move in variation", "1. e4 e5 (1... e4 2. d4 (2. x) 1-0) 2. d4 *", PgnProblem::IllegalMove, false, 1, 16, "e4");
-    add("unclosed comment", "1. e4 { und weiter 1... e5 *", PgnProblem::UnclosedComment, true, 1, 7, "");
-    add("unclosed comment before the first move", "{ und weiter", PgnProblem::UnclosedComment, true, 1, 1, "");
+    add("unclosed comment", "1. e4 { and so on 1... e5 *", PgnProblem::UnclosedComment, true, 1, 7, "");
+    add("unclosed comment before the first move", "{ and so on", PgnProblem::UnclosedComment, true, 1, 1, "");
     add("unclosed comment in variation", "1. e4 (1. x {", PgnProblem::MalformedMove, false, 1, 11, "x");
     add("unclosed variation", "1. e4 (1. d4 d5 *", PgnProblem::UnexpectedResult, false, 1, 17, "*");
     add("extra parenthesis", "1. e4 ) e5 *", PgnProblem::UnexpectedVariationEnd, true, 1, 7, ")");
@@ -130,7 +130,7 @@ void TestPgnDamaged::keepsOtherGames()
         "[FEN \"kaputt\"]\n\n1. e4 *\n\n",
         "[FEN \"kaputt]\n\n1. e4 *\n\n",
         "[Event \"x\n\n1. e4 *\n\n",
-        "Hier steht Text ohne Partie.\n\n",
+        "This is text without a game.\n\n",
     };
     for (const char *middle : damaged) {
         const PgnContent content = readPgn(good + middle + good);

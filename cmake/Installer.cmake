@@ -4,7 +4,7 @@
 
 set(CPACK_VERBATIM_VARIABLES ON)
 set(CPACK_PACKAGE_VENDOR "SchachAnalyse")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Schachpartien analysieren")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Analyze chess games")
 set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/pauldoenicke/SchachAnalyse")
 set(CPACK_PACKAGE_FILE_NAME "${PROJECT_NAME}-${PROJECT_VERSION}-${PACKAGE_TARGET}")
 include(CPack)

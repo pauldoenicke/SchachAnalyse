@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=SchachAnalyse
-Comment=Schachpartien analysieren
+Comment=Analyze chess games
+Comment[de]=Schachpartien analysieren
 Exec=SchachAnalyse
 Icon=io.github.pauldoenicke.schachanalyse
 Terminal=false

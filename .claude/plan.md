@@ -1,238 +1,246 @@
 # Plan
 
-**Stand:** Umsetzung am 22.12.2026 freigegeben, Paket 1 ist in Arbeit. Alles Weitere zum Stand in der [Übergabe](handover.md).
+**Status:** Implementation approved on 2026-12-22, work package 1 is in progress. Everything else about the status is in the [handover](handover.md).
 
-## Ziel
+## Goal
 
-Partien im Stil der Chess.com-Analyse auswerten: mit der neuesten Stockfish-Version, Zugklassen, Genauigkeit und Coach-Erklärungen. Dazu Spielen gegen einen Freund per Raumcode mit gemeinsamer Analyse. Läuft auf macOS, Linux, Windows, Android, iPhone und im Browser, das Aussehen ist anpassbar.
+Evaluate games in the style of the Chess.com analysis: with the newest Stockfish version, move classifications, accuracy and coach explanations. Also playing against a friend by room code with a shared analysis. Runs on macOS, Linux, Windows, Android, iPhone and in the browser, and the look can be customized.
 
-## Entscheidungen
+## Decisions
 
-| Thema | Entscheidung |
+| Topic | Decision |
 |---|---|
-| Technik | Qt 6.12.1, C++20, QML, CMake |
-| Browser | Qt for WebAssembly, Single-Thread-Variante. Dadurch sind keine COOP/COEP-Header nötig, Stockfish rechnet in einem eigenen Web Worker |
-| Handy | Native Apps aus demselben Code: `.apk` für Android, `.ipa` für iPhone und iPad, siehe „Handy“ |
-| Verteilung | Installierbare Pakete nur über GitHub Releases, zur privaten Installation. Keine Veröffentlichung in App Store, Play Store oder anderen Stores |
-| Lizenz | GPL-3.0-or-later (`SPDX-License-Identifier: GPL-3.0-or-later` in jeder Quelldatei), passend zu Stockfish und Qt for WebAssembly |
-| Schachlogik | `Disservin/chess-library` (MIT), auf einen Commit festgelegt |
-| Signierung | Desktop vorerst ohne Zertifikate. Die `.ipa` bleibt unsigniert, signiert wird beim Installieren. Android installiert nur signierte APKs, dafür genügt technisch ein selbst erzeugter Schlüssel. Zur Entwicklerprüfung von Google siehe „Handy“ |
-| Figuren | Eigene Sätze plus Import eines Ordners mit zwölf SVG/PNG-Dateien. Die Figuren von Chess.com sind geschützt und werden nicht mitgeliefert |
+| Technology | Qt 6.12.1, C++20, QML, CMake |
+| Browser | Qt for WebAssembly, single-thread variant. This means no COOP/COEP headers are needed, Stockfish runs in a Web Worker of its own |
+| Phone | Native apps from the same code: `.apk` for Android, `.ipa` for iPhone and iPad, see "Phone" |
+| Distribution | Installable packages only through GitHub Releases, for private installation. No publication in the App Store, Play Store or other stores |
+| License | GPL-3.0-or-later (`SPDX-License-Identifier: GPL-3.0-or-later` in every source file), matching Stockfish and Qt for WebAssembly |
+| Chess logic | `Disservin/chess-library` (MIT), pinned to one commit |
+| Signing | Desktop without certificates for now. The `.ipa` stays unsigned, it is signed at installation. Android installs only signed APKs, for which a self-generated key is technically enough. For the developer verification by Google, see "Phone" |
+| Pieces | Own sets plus import of a folder with twelve SVG/PNG files. The pieces of Chess.com are protected and are not shipped |
 
-## Lizenzen
+## Licenses
 
-Die App steht unter GPL-3.0-or-later und kann damit Open Source werden. Geprüft am 22.12.2026:
+The app is under GPL-3.0-or-later and can therefore become open source. Checked on 2026-12-22:
 
-| Baustein | Lizenz | Folge |
+| Component | License | Consequence |
 |---|---|---|
-| Stockfish, `stockfish` von npm | GPL-3.0 | Lizenztext und passenden Quellcode verlinken. Für iOS auch eigene Änderungen am Quellcode veröffentlichen |
-| Qt für Desktop, Android und iOS | LGPL-3.0, einzelne Module GPL-3.0 | passt zu GPL-3.0 |
-| Qt for WebAssembly | GPL-3.0 | verlangt eine GPL-kompatible App |
-| `Disservin/chess-library` | MIT | Lizenztext beilegen |
-| Schrift Figtree | OFL-1.1 | Lizenztext beilegen |
-| `chess.js` (nur im Entwurf) | BSD-2-Clause | vom CDN geladen, nicht im Repo |
-| androidx, Kotlin, JSpecify, Guava (Android) | Apache-2.0, Boost-Anteil BSL-1.0 | Text liegt bei |
-| LLVM-Laufzeit (Android, Browser) | Apache-2.0 mit LLVM-Ausnahme | Text liegt bei |
-| Emscripten, musl (Browser) | MIT/NCSA, MIT | Text liegt bei |
-| ICU, xcb-util, libxkbcommon-x11 (Linux) | Unicode, MIT | Text liegt bei |
-| AppImage-Runtime mit squashfuse, zstd, zlib, mimalloc, musl | MIT, BSD, zlib | Text liegt bei |
-| libfuse 3.15.0 in der AppImage-Runtime, verändert | LGPL-2.1 | Text und Links zu Quellcode und Änderung liegen bei |
-| libgcc, libstdc++ 15.1.0 (Windows) | GPL-3.0-or-later mit GCC Runtime Library Exception 3.1 | Text und Link zum Quellcode liegen bei |
-| MinGW-w64-Laufzeit 12 mit winpthreads (Windows) | MIT, BSD, gemeinfreie Teile | Text liegt bei |
-| Laufzeit von MSVC | proprietär | nicht verwenden, Windows wird mit MinGW gebaut |
-| Icons und Figuren | eigene Arbeit, GPL-3.0-or-later | – |
+| Stockfish, `stockfish` from npm | GPL-3.0 | Link the license text and the matching source code. For iOS, also publish own changes to the source code |
+| Qt for desktop, Android and iOS | LGPL-3.0, some modules GPL-3.0 | fits GPL-3.0 |
+| Qt for WebAssembly | GPL-3.0 | requires a GPL-compatible app |
+| `Disservin/chess-library` | MIT | include the license text |
+| Font Figtree | OFL-1.1 | include the license text |
+| `chess.js` (only in the mockup) | BSD-2-Clause | loaded from the CDN, not in the repo |
+| androidx, Kotlin, JSpecify, Guava (Android) | Apache-2.0, Boost part BSL-1.0 | text is included |
+| LLVM runtime (Android, browser) | Apache-2.0 with LLVM exception | text is included |
+| Emscripten, musl (browser) | MIT/NCSA, MIT | text is included |
+| ICU, xcb-util, libxkbcommon-x11 (Linux) | Unicode, MIT | text is included |
+| AppImage runtime with squashfuse, zstd, zlib, mimalloc, musl | MIT, BSD, zlib | text is included |
+| libfuse 3.15.0 in the AppImage runtime, modified | LGPL-2.1 | text and links to the source code and the change are included |
+| libgcc, libstdc++ 15.1.0 (Windows) | GPL-3.0-or-later with GCC Runtime Library Exception 3.1 | text and link to the source code are included |
+| MinGW-w64 runtime 12 with winpthreads (Windows) | MIT, BSD, public-domain parts | text is included |
+| MSVC runtime | proprietary | do not use, Windows is built with MinGW |
+| Icons and pieces | own work, GPL-3.0-or-later | – |
 
-- Jedes Paket, das einen Baustein einführt, legt dessen Lizenztext sofort bei, also Qt ab Paket 1 und Stockfish ab Paket 3. Pakete können schon nach Paket 1 entstehen. Paket 12 zeigt alle Texte unter „Über SchachAnalyse“.
-- Grafiken, Figuren, Sounds und Marken von Chess.com sind ausgeschlossen. Der Name Chess.com erscheint nur beschreibend, etwa beim Import.
-- CI durchsucht jeden PR samt Historie mit gitleaks nach Zugangsdaten.
-- Vor dem Umstellen auf öffentlich: Historie erneut prüfen, Secret Scanning und Push Protection in GitHub einschalten.
+- Every work package that introduces a component includes its license text immediately, so Qt from work package 1 and Stockfish from work package 3. Packages can already be built after work package 1. Work package 12 shows all texts under „Über SchachAnalyse“ (About SchachAnalyse).
+- Graphics, pieces, sounds and trademarks from Chess.com are excluded. The name Chess.com appears only descriptively, for example at the import.
+- CI searches every PR including its history for credentials with gitleaks.
+- Before switching to public: check the history again, turn on secret scanning and push protection in GitHub.
 
-## Aufbau
+## Structure
 
-| Ordner | Inhalt |
+| Folder | Contents |
 |---|---|
-| `core/` | Stellung, Züge, PGN/FEN, Bewertung, Coach. Ohne GUI, auch vom Server genutzt |
-| `engine/` | Schnittstelle `Engine` mit UCI-Prozess (Desktop, Android), eingebauter Bibliothek (iOS) und Web Worker (Browser) |
-| `sources/` | Schnittstelle `GameSource` mit Chess.com-PubAPI, Links, PGN/FEN |
-| `room/` | Client für Räume, Partie und Präsentation |
-| `server/` | Raumserver (Qt WebSockets) |
-| `app/` | QML-Oberfläche, Themes, Einstellungen, Plattformintegration (Menüs, Dateien, Teilen, Zurück-Geste) |
-| `tests/` | Tests, gleich gegliedert wie die Module: `tests/core/`, `tests/app/` und so weiter |
-| `packaging/` | Je System ein Ordner mit allem, was nur zum Paketieren gehört |
-| `cmake/`, `scripts/` | CMake-Module und Hilfsskripte |
-| `assets/`, `licenses/` | Icons, Figuren und Sounds, Lizenztexte |
+| `core/` | Position, moves, PGN/FEN, evaluation, coach. Without GUI, also used by the server |
+| `engine/` | Interface `Engine` with UCI process (desktop, Android), built-in library (iOS) and Web Worker (browser) |
+| `sources/` | Interface `GameSource` with Chess.com PubAPI, links, PGN/FEN |
+| `room/` | Client for rooms, game and presentation |
+| `server/` | Room server (Qt WebSockets) |
+| `app/` | QML user interface, themes, settings, platform integration (menus, files, sharing, back gesture) |
+| `tests/` | Tests, structured like the modules: `tests/core/`, `tests/app/` and so on |
+| `packaging/` | One folder per system with everything that is only needed for packaging |
+| `cmake/`, `scripts/` | CMake modules and helper scripts |
+| `assets/`, `licenses/` | Icons, pieces and sounds, license texts |
 
-- Abhängigkeiten zeigen nur in eine Richtung: `app/` nutzt `core/`, `engine/`, `sources/` und `room/`, nie umgekehrt. `core/` kennt keine Oberfläche und kein Netzwerk.
-- In `app/` liegt C++ unter `src/` und QML unter `qml/`, dort nach Ansicht getrennt, zum Beispiel `board/`, `analysis/`, `room/`, `settings/`.
-- Ein Ordner entsteht erst mit dem Paket, das ihn braucht.
+- Dependencies point in one direction only: `app/` uses `core/`, `engine/`, `sources/` and `room/`, never the other way round. `core/` knows no user interface and no network.
+- In `app/`, C++ lies under `src/` and QML under `qml/`, there separated by view, for example `board/`, `analysis/`, `room/`, `settings/`.
+- A folder is created only with the work package that needs it.
 
 ## Desktop
 
-Die Desktop-App ist eine eigene native Qt-Anwendung, keine Webseite in einem Fenster. Der Browser bekommt dieselbe Oberfläche aus demselben Code.
+The desktop app is a native Qt application of its own, not a web page in a window. The browser gets the same user interface from the same code.
 
-- **Menü:** auf macOS in der Systemleiste, sonst im Fenster. Alle Funktionen sind dort mit Tastenkürzel zu finden.
-- **Dateien:** PGN öffnen, speichern und ins Fenster ziehen. PGN-Dateien lassen sich per Doppelklick mit der App öffnen.
-- **Fenster:** frei skalierbar ab 480 × 640, Vollbild. Größe, Position und zuletzt geöffnete Partien bleiben erhalten.
-- **Leistung:** Stockfish läuft als nativer Prozess mit mehreren Threads. Threads und Speicher sind einstellbar.
-- **Offline:** Analyse, Coach und PGN funktionieren ohne Internet. Nur Chess.com-Abruf, Räume und Updates brauchen es.
-- **Im Browser anders:** Dateien über Auswahl und Download, kein Doppelklick auf PGN, Stockfish langsamer.
+- **Menu:** on macOS in the system bar, otherwise in the window. All functions can be found there with a keyboard shortcut.
+- **Files:** open and save PGN and drag it into the window. PGN files can be opened with the app by double click.
+- **Window:** freely scalable from 480 × 640, full screen. Size, position and last opened games are kept.
+- **Performance:** Stockfish runs as a native process with several threads. Threads and memory are adjustable.
+- **Offline:** analysis, coach and PGN work without internet. Only the Chess.com retrieval, rooms and updates need it.
+- **Different in the browser:** files through selection and download, no double click on PGN, Stockfish is slower.
 
-## Handy
+## Phone
 
-Die Handy-Versionen sind dieselbe Qt-App mit demselben QML. Das Layout folgt im Hochformat L3 und im Querformat H2, die Bedienung H1 bis H7 aus den [UI-Regeln](ui-rules.md).
+The phone versions are the same Qt app with the same QML. The layout follows L3 in portrait and H2 in landscape, the operation follows H1 to H7 from the [UI rules](ui-rules.md).
 
 **Android**
 
-- **Build:** Qt 6.12.1 für `arm64_v8a`, laut Qt mit NDK r30 und JDK 21. Läuft ab Android 10 (API 29), denn dafür ist das offizielle Stockfish gebaut. Das Ergebnis ist eine APK am GitHub-Release.
-- **Engine:** Stockfish 19 gibt es offiziell als `stockfish-android-arm64-universal.tar.gz` (rund 80 MB). Android verbietet Apps, Programme aus ihrem Datenordner zu starten. Stockfish liegt deshalb als `libstockfish.so` unter `libs/arm64-v8a` in der APK und startet aus `nativeLibraryDir`. Dafür muss `QT_ANDROID_LEGACY_PACKAGING` auf `TRUE` stehen, sonst wird die Datei nicht entpackt. `QT_ANDROID_EXTRA_LIBS` passt nicht, es lädt Dateien als Bibliothek. Neue Versionen kommen nur mit einem App-Release. Paket 3 weist den Start mit einer Release-APK auf einem echten Gerät nach.
-- **Offen, Geräte mit 16-KB-Speicherseiten:** Das offizielle Stockfish ist auf 4-KB-Seiten ausgerichtet und startet dort voraussichtlich nicht. Abhilfe wäre ein eigener Bau aus dem Quellcode. Vor Paket 13 entscheiden.
-- **Sparsam:** weniger Threads und Hash als auf dem Desktop. Im Hintergrund pausiert die Analyse.
-- **Dateien:** PGN über „Öffnen mit“ und „Teilen“, Links von Chess.com ebenso über „Teilen“.
-- **Signierung:** Der Schlüssel liegt nur in GitHub Secrets und als Sicherung beim Nutzer, nie im Repo. Alle Releases nutzen denselben, sonst lassen sich Updates nicht installieren. Fehlt er, veröffentlicht `release.yml` keine APK und bricht ab.
-- **Entwicklerprüfung:** Google weitet sie 2027 weltweit auf alle Apps auf zertifizierten Geräten aus. Für private Nutzung bleiben laut Google drei Wege ohne Ausweisprüfung: Installation per ADB, der einmal freizuschaltende erweiterte Installationsweg oder ein Konto mit begrenzter Verteilung für bis zu 50 Geräte ([Übersicht](https://developer.android.com/developer-verification/guides)).
+- **Build:** Qt 6.12.1 for `arm64_v8a`, according to Qt with NDK r30 and JDK 21. Runs from Android 10 (API 29), because the official Stockfish is built for that. The result is an APK on the GitHub release.
+- **Engine:** Stockfish 19 is officially available as `stockfish-android-arm64-universal.tar.gz` (about 80 MB). Android forbids apps to start programs from their data folder. Stockfish therefore lies as `libstockfish.so` under `libs/arm64-v8a` in the APK and starts from `nativeLibraryDir`. For this, `QT_ANDROID_LEGACY_PACKAGING` must be set to `TRUE`, otherwise the file is not unpacked. `QT_ANDROID_EXTRA_LIBS` does not fit, it loads files as a library. New versions come only with an app release. Work package 3 proves the start with a release APK on a real device.
+- **Open, devices with 16 KB memory pages:** The official Stockfish is aligned to 4 KB pages and presumably does not start there. A remedy would be a build of our own from the source code. Decide before work package 13.
+- **Economical:** fewer threads and less hash than on the desktop. In the background, the analysis pauses.
+- **Files:** PGN through "Open with" and "Share", links from Chess.com likewise through "Share".
+- **Signing:** The key lives only in GitHub Secrets and as a backup with the user, never in the repo. All releases use the same one, otherwise updates cannot be installed. If it is missing, `release.yml` publishes no APK and aborts.
+- **Developer verification:** In 2027, Google extends it worldwide to all apps on certified devices. For private use, according to Google, three ways remain without an ID check: installation by ADB, the extended installation route that has to be unlocked once, or an account with limited distribution for up to 50 devices ([overview](https://developer.android.com/developer-verification/guides)).
 
-**iPhone und iPad**
+**iPhone and iPad**
 
-- **Build:** Qt 6.12.1 für iOS, ab iOS 18, auf einem macOS-Runner von GitHub mit `xcodebuild` und `CODE_SIGNING_ALLOWED=NO`. Das Ergebnis ist eine **unsignierte `.ipa`** (ZIP mit `Payload/SchachAnalyse.app`) am GitHub-Release. Ein Apple-Zertifikat kommt nie ins Repo oder in die CI.
-- **Installation:** Der Nutzer signiert die `.ipa` beim Installieren mit der eigenen Apple-ID, per Sideload-Werkzeug oder Xcode. Mit kostenloser Apple-ID läuft die App nach sieben Tagen ab und muss erneuert werden, erlaubt sind höchstens drei solche Apps je Gerät. Mit bezahltem Entwicklerkonto hält sie etwa ein Jahr. Paket 1 wählt ein gepflegtes Werkzeug, das auch unter Linux läuft, und weist nach, dass sich die unsignierte `.ipa` damit installieren lässt. Paket 13 beschreibt den Weg im README.
-- **Engine:** iOS erlaubt keine eigenen Prozesse, `QProcess` gibt es dort nicht, und ein offizielles Stockfish für iOS auch nicht. Stockfish 19 wird deshalb aus dem Quellcode von `sf_19` als Bibliothek in die App gebaut und läuft in einem eigenen Thread. Paket 3 nutzt dafür die Klasse `Engine` aus `engine.h` mit ihren Rückrufen, nicht `main.cpp` oder die UCI-Schleife. FEN und Optionen werden vorher geprüft und Hash bleibt klein, denn Stockfish beendet bei manchen Fehlern den ganzen Prozess und damit die App. Neue Versionen kommen nur mit einem App-Release.
-- **Rechte:** nur Funktionen, die eine kostenlose Apple-ID signieren kann, also keine Push-Nachrichten.
-- **Dateien:** PGN über „Öffnen mit“, Links von Chess.com über die Zwischenablage. Eine eigene „Teilen“-Erweiterung entfällt vorerst, der Import selbst bleibt vollständig.
-- **Rückfall:** Die Browser-Version läuft auch in Safari.
+- **Build:** Qt 6.12.1 for iOS, from iOS 18, on a macOS runner from GitHub with `xcodebuild` and `CODE_SIGNING_ALLOWED=NO`. The result is an **unsigned `.ipa`** (ZIP with `Payload/SchachAnalyse.app`) on the GitHub release. An Apple certificate never goes into the repo or the CI.
+- **Installation:** The user signs the `.ipa` at installation with their own Apple ID, with a sideload tool or Xcode. With a free Apple ID, the app expires after seven days and has to be renewed, at most three such apps are allowed per device. With a paid developer account it lasts about a year. Work package 1 chooses a maintained tool that also runs under Linux, and proves that the unsigned `.ipa` can be installed with it. Work package 13 describes the way in the README.
+- **Engine:** iOS allows no processes of our own, `QProcess` does not exist there, and neither does an official Stockfish for iOS. Stockfish 19 is therefore built as a library into the app from the source code of `sf_19` and runs in a thread of its own. Work package 3 uses the class `Engine` from `engine.h` with its callbacks for this, not `main.cpp` or the UCI loop. FEN and options are checked beforehand and hash stays small, because on some errors Stockfish ends the whole process and with it the app. New versions come only with an app release.
+- **Permissions:** only functions that a free Apple ID can sign, so no push notifications.
+- **Files:** PGN through "Open with", links from Chess.com through the clipboard. An own "Share" extension is dropped for now, the import itself stays complete.
+- **Fallback:** The browser version also runs in Safari.
 
 ## Import
 
-Ein Eingabefeld erkennt Benutzername, Partie-Link, PGN oder FEN.
+One input field recognizes user name, game link, PGN or FEN.
 
-- `https://api.chess.com/pub/player/{name}/games/{jahr}/{monat}` liefert PGN, Uhrzeiten, Elo und teils die Accuracy von Chess.com. CORS ist offen, der Abruf geht also auch im Browser (geprüft am 22.12.2026).
-- Die PubAPI hat keinen Abruf per Partie-ID (404). `https://www.chess.com/callback/live/game/{id}` liefert Spieler und Datum, ist aber nicht offiziell. Damit wird das passende Monatsarchiv gefunden.
-- Der Callback sendet keinen CORS-Header. Im Browser fragt die App bei Links deshalb nach dem Benutzernamen, ebenso auf Desktop und Handy, wenn der Callback ausfällt.
-- Laufende Partien von Chess.com werden abgelehnt. Der Callback nennt das im Feld `isFinished`, die Archive enthalten nur beendete Partien.
-- Links zu Daily-Partien sind noch ungeprüft.
-- **Suche nach Benutzername** (Wunsch des Nutzers): `https://api.chess.com/pub/player/{name}/games/archives` listet alle Monate. Die App zeigt die Partien, neueste zuerst, und lädt ältere Monate nach. Filter: Gegner, Ergebnis, Farbe, Bedenkzeit, Datum. Suche und Filter liegen in `sources/`, die Ansicht dazu in `app/`.
-- Anfragen nacheinander, mit ETag-Cache und Wartezeit nach 429.
+- `https://api.chess.com/pub/player/{name}/games/{jahr}/{monat}` (`{jahr}` is the year, `{monat}` the month) returns PGN, times, Elo and partly the accuracy from Chess.com. CORS is open, so the retrieval also works in the browser (checked on 2026-12-22).
+- The PubAPI has no retrieval by game ID (404). `https://www.chess.com/callback/live/game/{id}` returns players and date, but is not official. With it, the matching monthly archive is found.
+- The callback sends no CORS header. In the browser, the app therefore asks for the user name at links, and likewise on desktop and phone if the callback fails.
+- Running games from Chess.com are rejected. The callback states this in the field `isFinished`, the archives contain only finished games.
+- Links to daily games are still unchecked.
+- **Search by user name** (wish of the user): `https://api.chess.com/pub/player/{name}/games/archives` lists all months. The app shows the games, newest first, and loads older months later. Filters: opponent, result, color, time control, date. Search and filters lie in `sources/`, the view for them in `app/`.
+- Requests one after another, with ETag cache and waiting time after 429.
 
-## Bewertung
+## Evaluation
 
-Stockfish-Wert und Elo ergeben erwartete Punkte von 0 bis 1. Der Verlust pro Zug bestimmt die Klasse, mit den von Chess.com veröffentlichten Schwellen:
+Stockfish value and Elo give expected points from 0 to 1. The loss per move determines the classification, with the thresholds published by Chess.com:
 
-| Klasse | Verlust |
+| Classification | Loss |
 |---|---|
-| Bester Zug | 0,00 |
-| Exzellent | bis 0,02 |
-| Gut | bis 0,05 |
-| Ungenauigkeit | bis 0,10 |
-| Fehler | bis 0,20 |
-| Patzer | über 0,20 |
+| Bester Zug (best move) | 0.00 |
+| Exzellent (excellent) | up to 0.02 |
+| Gut (good) | up to 0.05 |
+| Ungenauigkeit (inaccuracy) | up to 0.10 |
+| Fehler (mistake) | up to 0.20 |
+| Patzer (blunder) | over 0.20 |
 
-- **Brillant:** gutes Figurenopfer, die Stellung ist danach nicht schlecht und war vorher nicht ohnehin völlig gewonnen.
-- **Großartig:** einziger guter Zug, klarer Abstand zur zweitbesten Variante (MultiPV 2).
-- **Verpasst:** Der Gegner macht einen Fehler, die Gewinnchance bleibt ungenutzt.
-- **Theorie:** Stellung steht in der mitgelieferten Eröffnungsliste.
-- **Genauigkeit:** Start mit der offenen Lichess-Formel, dann Abgleich mit den Accuracy-Werten der PubAPI. Die Formel von Chess.com (CAPS2) ist geheim, exakte Gleichheit ist nicht erreichbar.
+- **Brillant (brilliant):** good piece sacrifice, the position afterwards is not bad and was not already completely won beforehand.
+- **Großartig (great):** the only good move, clear gap to the second-best variation (MultiPV 2).
+- **Verpasst (missed):** The opponent makes a mistake, the chance to win stays unused.
+- **Theorie (theory):** The position is in the opening list that ships with the app.
+- **Accuracy:** Start with the open Lichess formula, then compare with the accuracy values of the PubAPI. The formula of Chess.com (CAPS2) is secret, exact equality cannot be reached.
 
-Der Entwurf markiert drei Züge der Opernpartie als brillant. Bei bereits klar gewonnener Stellung (Txd7, Db8+) entscheidet später die Regel, nicht der Entwurf.
+The mockup marks three moves of the Opera Game as brilliant. In a position that is already clearly won (Txd7, Db8+ in German notation), the rule decides later, not the mockup.
 
-## Highlights auf dem Brett
+## Highlights on the board
 
-- **Letzter Zug:** Start- und Zielfeld, in der Analyse in der Farbe der Zugklasse, in der Partie gelb.
-- **Auswahl:** gewählte Figur, Punkte auf möglichen Feldern, Ringe um schlagbare Figuren.
-- **Schach:** Der König im Schach oder Matt bekommt ein rotes Feld.
-- **Eigene Markierungen:** Rechtsklick färbt ein Feld, Rechtsklick und Ziehen zeichnet einen Pfeil, beim Springer als Winkel. Umschalt, Alt und Strg wählen die Farbe, ein Linksklick löscht. Bei Touch übernimmt das ein Zeichenmodus.
-- **Bester Zug:** Pfeil auf Knopfdruck.
-- **Vorauszug (Premove):** nur in der Partie, rot markiert.
-- Im Präsentationsmodus sieht die andere Person Markierungen und Pfeile sofort.
+- **Last move:** start and target square, in the analysis in the color of the move classification, in the game yellow.
+- **Selection:** selected piece, dots on possible squares, rings around capturable pieces.
+- **Check:** The king in check or checkmate gets a red square.
+- **Own markings:** Right click colors a square, right click and drag draws an arrow, for the knight as an angle. Shift, Alt and Ctrl choose the color, a left click deletes. With touch, a drawing mode takes over.
+- **Best move:** arrow at the press of a button.
+- **Premove:** only in the game, marked red.
+- In presentation mode, the other person sees markings and arrows immediately.
 
 ## Coach
 
-- Nur für beendete Partien, zusammen mit der Präsentation bildet er den Teach-Modus. Als beendet gilt eine Partie mit Ergebnis 1-0, 0-1 oder ½-½ oder mit Matt, Patt oder Remis auf dem Brett.
-- Offene PGN (`*`) und FEN-Stellungen bekommen nur die Engine-Bewertung.
-- Regelbasiert und offline. Motive kommen aus Stellung und Engine-Varianten: hängende Figur, Gabel, Fesselung, Matt in n, verpasster Gewinn, Entwicklung, Königssicherheit, Opfer.
-- Jeder Text nennt, was der Zug bewirkt, und bei schwachen Zügen, was besser war.
-- Texte liegen als Vorlagen in Übersetzungsdateien, zuerst Deutsch, dann Englisch.
+- Only for finished games, together with the presentation it forms the teach mode. A game counts as finished with the result 1-0, 0-1 or ½-½ or with checkmate, stalemate or a draw on the board.
+- Open PGN (`*`) and FEN positions get only the engine evaluation.
+- Rule-based and offline. Motifs come from the position and engine variations: hanging piece, fork, pin, mate in n, missed win, development, king safety, sacrifice.
+- Every text says what the move does and, for weak moves, what was better.
+- Texts lie as templates in translation files, German first, then English.
 
 ## Stockfish
 
-- **Desktop:** Die App liefert Stockfish 19 mit, prüft GitHub auf neue Releases und fragt vor dem Download. Danach SHA-256 prüfen, Engine probeweise starten, umschalten. Die alte Version bleibt als Rückfall.
-- **Android und iPhone:** in der App mitgeliefert, neue Versionen nur mit einem App-Release.
-- **Browser:** `stockfish` von npm (19.0.2, GPL-3.0). Neue Versionen kommen mit einem App-Release.
-- **Auswahl:** Der Nutzer wählt in den Einstellungen, welches Stockfish rechnet. Im Browser sind das „klein“ (1,2 MB, Voreinstellung) und „groß“ (79 MB, stärker, lädt erst nach der Auswahl, die Größe steht dabei). Auf dem Desktop kommen mit Paket 8 die installierten Versionen dazu. Auf Android und iPhone gibt es nur die mitgelieferte.
-- Threads, Hash und MultiPV werden über UCI ausgelesen, auf iOS über die Klasse `Engine`. Analysen werden je Engine-Version gespeichert.
-- Jedem Paket liegen Lizenztext und Link zum passenden Stockfish-Quellcode bei.
+- **Desktop:** The app ships Stockfish 19, checks GitHub for new releases and asks before the download. Then check SHA-256, test-start the engine, switch over. The old version stays as a fallback.
+- **Android and iPhone:** shipped in the app, new versions only with an app release.
+- **Browser:** `stockfish` from npm (19.0.2, GPL-3.0). New versions come with an app release.
+- **Selection:** In the settings, the user chooses which Stockfish calculates. In the browser these are „klein“ (small; 1.2 MB, default) and „groß“ (large; 79 MB, stronger, loads only after the selection, the size is shown with it). On the desktop, the installed versions are added with work package 8. On Android and iPhone there is only the shipped one.
+- Threads, hash and MultiPV are read out through UCI, on iOS through the class `Engine`. Analyses are stored per engine version.
+- Every package includes the license text and the link to the matching Stockfish source code.
 
-## Raum, Partie und Präsentation
+## Room, game and presentation
 
-Zwei Instanzen finden sich über einen Raumcode nur mit einem Vermittlungsserver. `server/` ist ein kleiner WebSocket-Dienst mit derselben Schachlogik wie die App.
+Two instances find each other through a room code only with a mediation server. `server/` is a small WebSocket service with the same chess logic as the app.
 
-- **Code:** sechs Zeichen ohne verwechselbare wie 0/O und 1/I, zufällig, mit Begrenzung der Fehlversuche. Der Raum läuft nach Inaktivität ab.
-- **Raum:** zwei Plätze, Spitzname, kein Konto. Nichts wird dauerhaft gespeichert.
-- **Partie:** Der Server prüft Züge und führt die Uhr. Aufgeben, Remis, Revanche und Wiederverbinden gehören dazu.
-- **Fairness:** Die Analyse gibt es erst nach dem Ende durch Matt, Remis, Zeit oder Aufgabe. Bis dahin sind Engine, Bewertungsbalken, Coach und das Laden anderer Partien in beiden Apps gesperrt. Der Server meldet das Ende, erst dann öffnet die App die Analyse. Eine Trennung hebt die Sperre nicht auf. Fremde Programme kann die App nicht verhindern.
-- **Präsentation:** nur für beendete Partien. Eine Person führt. Stellung, Varianten, Pfeile und markierte Felder erscheinen bei der anderen. Die Steuerung lässt sich übergeben, wer zuschaut kann sich frei umsehen und wieder folgen.
-- **Analyse:** Die führende App rechnet und teilt das Ergebnis, damit beide dieselben Werte sehen. Geht sie auf dem Handy in den Hintergrund, pausiert die Analyse, und die andere Person sieht das.
-- **Verbindung:** im Internet nur verschlüsselt (WSS). Die Serveradresse ist einstellbar.
+- **Code:** six characters without easily confused ones such as 0/O and 1/I, random, with a limit on failed attempts. The room expires after inactivity.
+- **Room:** two seats, nickname, no account. Nothing is stored permanently.
+- **Game:** The server checks moves and runs the clock. Resigning, draw, rematch and reconnecting are part of it.
+- **Fairness:** The analysis exists only after the end by checkmate, draw, time or resignation. Until then, the engine, evaluation bar, coach and loading other games are locked in both apps. The server reports the end, only then does the app open the analysis. A disconnection does not lift the lock. The app cannot prevent third-party programs.
+- **Presentation:** only for finished games. One person leads. Position, variations, arrows and marked squares appear for the other. The control can be handed over, whoever watches can look around freely and follow again.
+- **Analysis:** The leading app calculates and shares the result, so that both see the same values. If it goes to the background on the phone, the analysis pauses, and the other person sees that.
+- **Connection:** on the internet only encrypted (WSS). The server address is adjustable.
 
-## Arbeitspakete
+## Work packages
 
-Je Paket ein Subagent und ein Feature-Branch.
+One subagent and one feature branch per work package.
 
-| Nr. | Paket | Braucht | Prüfung | Stand |
+| No. | Work package | Needs | Check | Status |
 |---|---|---|---|---|
-| 1 | CMake-Gerüst, leeres Fenster, `APP_VERSION`, CPack, `cmake --install` für den Browser, Android- und iOS-Build in `build.yml`, Signierung der Release-APK | – | Linux-Tests im PR grün. Paketbau auf `main` grün für alle sechs Ziele, APK startet im Emulator, `.ipa` auf dem iPhone des Nutzers | in Arbeit |
-| 2 | `core/`: Züge, PGN, FEN | 1 | Perft-Tests, echte Partien | umgesetzt |
-| 3 | `engine/` Desktop, Android, iOS und Browser | 1 | Bekannte Matts, Abbruch, Absturz, auf iOS zusätzlich Speicher und Laufzeit am Gerät | umgesetzt, auf Geräten offen |
-| 4 | `app/`: Brett mit Highlights, Zugliste, Themes, responsives Layout, Touch-Bedienung | 2 | UI-Regeln samt H1 bis H5, Partie durchklickbar | offen |
-| 5 | `sources/`: PubAPI, Links, PGN/FEN | 2 | Tests mit gespeicherten Antworten | umgesetzt, Ansicht der Suche offen |
-| 6 | Bewertung, Genauigkeit, Graph | 2, 3, 4 | Abweichung zur Accuracy der PubAPI messen | offen |
-| 7 | Coach | 6 | Je Motiv eine Teststellung | offen |
-| 8 | Stockfish-Aktualisierung | 3 | Falscher Hash, offline, Rückfall | offen |
-| 9 | `server/` und `room/`: Raum und Partie | 2, 4 | Zwei Instanzen, Trennung, ungültige Züge, Analyse bis zum Ende gesperrt | offen |
-| 10 | Präsentationsmodus | 6, 9 | Desktop, Handy und Browser im selben Raum | offen |
-| 11 | Desktop-Integration: Menüs, Tastenkürzel, Dateien, Fensterzustand | 4, 5 | UI-Regeln D1 bis D5 auf drei Systemen | offen |
-| 12 | Pakete mit Icons und Lizenzen, Web-Ausgabe | 1–11, 13 | Installation auf sauberem System, Android-Handy und iPhone, Update über die Vorversion | offen |
-| 13 | Handy-Integration: Teilen und Öffnen, Zurück-Geste, Hintergrund, Wiederherstellen, Anleitung zur Installation der `.ipa` | 4, 5, 6, 9 | UI-Regeln H1 bis H7 auf einem Android-Handy und einem iPhone | offen |
-| 14 | Dokumentation abschließen: README mit Bildern, `docs/building.md`, `docs/architecture.md` und `docs/code.md` vollständig, alles auf Englisch | 1–13 | Ein Agent ohne Vorwissen richtet das Projekt allein nach der Doku ein, baut und testet es | offen |
+| 1 | CMake skeleton, empty window, `APP_VERSION`, CPack, `cmake --install` for the browser, Android and iOS build in `build.yml`, signing of the release APK | – | Linux tests green in the PR. Package build on `main` green for all six targets, APK starts in the emulator, `.ipa` on the user's iPhone | implemented, package build open |
+| 2 | `core/`: moves, PGN, FEN | 1 | Perft tests, real games | implemented |
+| 3 | `engine/` desktop, Android, iOS and browser | 1 | Known mates, abort, crash, on iOS also memory and runtime on the device | implemented, open on devices |
+| 4 | `app/`: board with highlights, move list, themes, responsive layout, touch operation | 2 | UI rules including H1 to H5, game can be clicked through | implemented, open on devices |
+| 5 | `sources/`: PubAPI, links, PGN/FEN | 2 | Tests with saved responses | implemented, view of the search open |
+| 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | open |
+| 7 | Coach | 6 | One test position per motif | open |
+| 8 | Stockfish update | 3 | Wrong hash, offline, fallback | open |
+| 9 | `server/` and `room/`: room and game | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end | open |
+| 10 | Presentation mode | 6, 9 | Desktop, phone and browser in the same room | open |
+| 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | open |
+| 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
+| 13 | Phone integration: share and open, back gesture, background, restore, instructions for installing the `.ipa` | 4, 5, 6, 9 | UI rules H1 to H7 on an Android phone and an iPhone | open |
+| 14 | Finish the documentation: README with images, `docs/building.md`, `docs/architecture.md` and `docs/code.md` complete, all in English | 1–13 | An agent without prior knowledge sets up, builds and tests the project alone from the docs | open |
+| 15 | Performance review, then improvements in agreement with the user | 1–14 | Measurements before and after, report with proposals, implementation only after OK | open |
 
-Nach Paket 1 können 2 und 3 parallel laufen, nach Paket 2 dann 4 und 5. Paket 13 kommt vor Paket 12, Paket 14 zuletzt.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work package 14 follows and work package 15 last.
 
 **Tests**
 
-Alle laufen in CTest, in jedem PR unter Linux, ohne Internet und ohne echte Wartezeiten. Diese Teile müssen abgedeckt sein:
+All run in CTest, in every PR under Linux, without internet and without real waiting times. These parts must be covered:
 
-| Bereich | Mindestens getestet |
+| Area | Tested at least |
 |---|---|
-| Regeln | Perft gegen bekannte Werte, Rochade, en passant, Umwandlung, Matt, Patt, Remis |
-| PGN und FEN | einlesen und wieder ausgeben, Varianten, Kommentare, defekte Eingaben ohne Absturz |
-| Engine | bekannte Matts, Abbruch, Absturz, keine Antwort |
-| Import | gespeicherte Antworten von Chess.com, Fehler 404 und 429, offline, laufende Partie abgelehnt |
-| Bewertung | Grenzwerte jeder Zugklasse, Genauigkeit gegen bekannte Partien |
-| Coach | je Motiv eine Teststellung und eine Gegenprobe |
-| Raum | ungültige Züge, Uhr, Trennung und Rückkehr, falsche Codes |
-| **Fairness** | während einer Partie ist die Analyse auf keinem Weg erreichbar, auch nicht nach einer Trennung |
-| Stockfish-Aktualisierung | falsche Prüfsumme, Abbruch, Rückfall auf die alte Version |
-| Oberfläche | jede Ansicht lädt ohne QML-Fehler, Kernabläufe per simuliertem Klick und Touch |
+| Rules | Perft against known values, castling, en passant, promotion, checkmate, stalemate, draw |
+| PGN and FEN | read in and write out again, variations, comments, defective inputs without a crash |
+| Engine | known mates, abort, crash, no answer |
+| Import | saved responses from Chess.com, errors 404 and 429, offline, running game rejected |
+| Evaluation | limits of every move classification, accuracy against known games |
+| Coach | one test position and one counter-check per motif |
+| Room | invalid moves, clock, disconnection and return, wrong codes |
+| **Fairness** | during a game the analysis cannot be reached in any way, not even after a disconnection |
+| Stockfish update | wrong checksum, abort, fallback to the old version |
+| User interface | every view loads without QML errors, core flows by simulated click and touch |
 
-**Inhalt der Dokumentation (Paket 14)**
+**Content of the documentation (work package 14)**
 
-- **README:** was die App kann, Bilder, Download und Installation je System (auch `.apk` und `.ipa` ohne Store), Schnellstart, Lizenz.
-- **Entwicklerdoku:** Aufbau des Repos, Bauen und Testen je System, Schnittstellen `Engine` und `GameSource`, Raumserver betreiben, CI, Versionen und Releases, Mitarbeiten.
+- **README:** what the app can do, images, download and installation per system (also `.apk` and `.ipa` without a store), quick start, license.
+- **Developer docs:** structure of the repo, building and testing per system, interfaces `Engine` and `GameSource`, running the room server, CI, versions and releases, contributing.
 
-Jedes Paket hält seinen Teil schon in Stichpunkten fest, damit am Ende nichts aus dem Gedächtnis geschrieben wird. Beschrieben wird nur, was die App wirklich kann.
+Every work package already records its part in bullet points, so that nothing is written from memory at the end. Only what the app really can do is described.
 
-## Offen
+**Course of the performance review (work package 15)**
 
-- **Zugriff für Freunde:** Bei einem privaten Repo sieht die Releases nur, wer Lesezugriff auf das Repo hat. Das gehört zur Entscheidung, ob es öffentlich wird.
-- **Android-Entwicklerprüfung:** Vor dem ersten Android-Release wählt der Nutzer einen der drei Wege unter „Handy“.
-- **Ort des Raumservers:** Für Partien über das Internet braucht er einen Host. Entscheidung vor Paket 9.
-- **Ort der Browser-Version:** GitHub Pages braucht bei GitHub Free ein öffentliches Repo. Bis dahin liegt sie als ZIP am Release.
+1. **Measure, change nothing:** start time, operation and frame rate, loading large PGN, Chess.com search with a large history, analysis next to the running user interface, memory, battery and heat on the phone, package sizes, load time in the browser, CI duration. On real devices, as far as available.
+2. **Report to the user:** per finding the measured value, cause, proposal, effort and expected gain.
+3. **Agreement:** The user selects what is implemented.
+4. **Implement and measure again:** behavior stays the same, all tests stay green, comparison before and after.
 
-## CI und Release
+## Open
 
-- `ci.yml` hat nur einen Job, weil GitHub jeden Job auf volle Minuten aufrundet. Er übersetzt und testet jeden PR unter Linux, ohne Paket, mit `scripts/check.sh`. Dasselbe Skript läuft vorher lokal. Fehler, die nur andere Systeme betreffen, zeigen sich erst beim Paketbau auf `main`.
-- `build.yml` („Build packages“) startet nur von Hand und nur von `main`, je System einzeln wählbar, und baut Pakete zum Testen. `release.yml` baut alle Systeme, bestimmt die nächste Version und legt Tag, Release und Prüfsummen an.
-- Für die Pakete fehlen auf den GitHub-Rechnern laut Image-Listen NSIS (Windows, Inno Setup ist vorhanden) und `appimagetool` (Linux). Paket 1 legt das Werkzeug fest und installiert es in `build.yml`.
-- Paket 1 ergänzt in `build.yml` einen Job für Android. Zum Release wird die APK mit dem Schlüssel des Nutzers signiert, sonst nur mit einer Debug-Signatur. `release.yml` muss die Secrets ausdrücklich an `build.yml` weitergeben. Auf den Runnern sind NDK 27 und JDK 17 voreingestellt, r30 und 21 also gezielt wählen.
-- Paket 1 ergänzt außerdem einen Job für iOS auf `macos-latest`, der eine unsignierte `.ipa` baut. `install-qt-action@v4` kann Qt 6.12 für iOS noch nicht laden, weil die Archive neu aufgeteilt sind. Bis aqtinstall ein neues Release hat, `arch: ios_device` wählen und `aqtsource` auf den Commit `8e4ea78` von `miurahr/aqtinstall` festlegen.
-- **Kosten bei privatem Repo** (Stand 22.12.2026): macOS kostet 0,062 $ je Minute, Linux 0,006 $. GitHub Free enthält 12 $ im Monat, das sind rund 190 macOS-Minuten. Je Paketbau laufen zwei macOS-Jobs (Desktop und iOS), deshalb startet er nur von Hand. Bei öffentlichen Repos sind die Standard-Runner kostenlos.
-- App-Kennung auf allen Systemen: `io.github.pauldoenicke.schachanalyse`. Nach dem ersten Release nicht mehr ändern.
-- Mit den App-Paketen erwartet `build.yml`: Testfälle in CTest, `CPACK_GENERATOR` für DMG, AppImage und EXE sowie eine Installationsregel für den Browser.
+- **Access for friends:** With a private repo, only whoever has read access to the repo sees the releases. This belongs to the decision whether it becomes public.
+- **Android developer verification:** Before the first Android release, the user chooses one of the three ways under "Phone".
+- **Location of the room server:** For games over the internet, it needs a host. Decision before work package 9.
+- **Location of the browser version:** GitHub Pages needs a public repo with GitHub Free. Until then, it lies as a ZIP on the release.
+
+## CI and release
+
+- `ci.yml` has only one job, because GitHub rounds every job up to full minutes. It compiles and tests every PR under Linux, without a package, with `scripts/check.sh`. The same script runs locally beforehand. Errors that affect only other systems show up only at the package build on `main`.
+- `build.yml` ("Build packages") starts only by hand and only from `main`, each system selectable separately, and builds packages for testing. `release.yml` builds all systems, determines the next version and creates the tag, release and checksums.
+- For the packages, according to the image lists, NSIS (Windows, Inno Setup is present) and `appimagetool` (Linux) are missing on the GitHub machines. Work package 1 fixes the tool and installs it in `build.yml`.
+- Work package 1 adds a job for Android in `build.yml`. For the release, the APK is signed with the user's key, otherwise only with a debug signature. `release.yml` must pass the secrets on to `build.yml` explicitly. On the runners, NDK 27 and JDK 17 are preset, so choose r30 and 21 deliberately.
+- Work package 1 also adds a job for iOS on `macos-latest`, which builds an unsigned `.ipa`. `install-qt-action@v4` cannot yet load Qt 6.12 for iOS, because the archives have been split anew. Until aqtinstall has a new release, choose `arch: ios_device` and pin `aqtsource` to the commit `8e4ea78` of `miurahr/aqtinstall`.
+- **Costs with a private repo** (as of 2026-12-22): macOS costs $0.062 per minute, Linux $0.006. GitHub Free includes $12 a month, which is about 190 macOS minutes. Every package build runs two macOS jobs (desktop and iOS), which is why it starts only by hand. With public repos, the standard runners are free.
+- App identifier on all systems: `io.github.pauldoenicke.schachanalyse`. Do not change it after the first release.
+- With the app packages, `build.yml` expects: test cases in CTest, `CPACK_GENERATOR` for DMG, AppImage and EXE, and an install rule for the browser.

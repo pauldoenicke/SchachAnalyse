@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include "board/board_drawing.h"
+#include "board/board_model.h"
+#include "core/game/game.h"
+#include "game/move_list_model.h"
+#include "game/player.h"
+
+#include <QObject>
+#include <QQmlEngine>
+
+#include <optional>
+
+// The game on the board: which position is shown, and moves tried out by the user.
+class GameSession : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(int currentNode READ currentNode NOTIFY positionChanged FINAL)
+    Q_PROPERTY(bool atStart READ atStart NOTIFY positionChanged FINAL)
+    Q_PROPERTY(bool atEnd READ atEnd NOTIFY positionChanged FINAL)
+    Q_PROPERTY(bool whiteToMove READ whiteToMove NOTIFY positionChanged FINAL)
+    Q_PROPERTY(Player white READ white NOTIFY positionChanged FINAL)
+    Q_PROPERTY(Player black READ black NOTIFY positionChanged FINAL)
+    Q_PROPERTY(int promotionSquare READ promotionSquare NOTIFY promotionSquareChanged FINAL)
+    // Moves by the user that are not saved yet
+    Q_PROPERTY(bool modified READ isModified NOTIFY modifiedChanged FINAL)
+    // A new game waits because the user has to decide about those moves.
+    Q_PROPERTY(bool replacementPending READ isReplacementPending NOTIFY replacementPendingChanged FINAL)
+    Q_PROPERTY(BoardModel *board READ board CONSTANT FINAL)
+    Q_PROPERTY(BoardDrawing *drawing READ drawing CONSTANT FINAL)
+    Q_PROPERTY(MoveListModel *moves READ moves CONSTANT FINAL)
+
+public:
+    explicit GameSession(QObject *parent = nullptr);
+
+    const core::Game &game() const { return game_; }
+    // Replaces the game and shows its start. Every way to load a game ends here.
+    // If unsaved moves would be lost, this waits for confirmReplacement() or cancelReplacement().
+    void setGame(core::Game game);
+
+    bool isModified() const { return modified_; }
+    bool isReplacementPending() const { return pending_.has_value(); }
+
+    int currentNode() const { return static_cast<int>(current_); }
+    bool atStart() const { return current_ == core::Game::kStart; }
+    bool atEnd() const { return game_.node(current_).children.empty(); }
+    bool whiteToMove() const;
+    Player white() const { return playerAt(game_, current_, core::Color::White); }
+    Player black() const { return playerAt(game_, current_, core::Color::Black); }
+    // Square on which a pawn waits for its new piece, otherwise -1
+    int promotionSquare() const { return promotion_ ? promotion_->to.index : -1; }
+    BoardModel *board() { return &board_; }
+    BoardDrawing *drawing() { return &drawing_; }
+    MoveListModel *moves() { return &moves_; }
+
+    Q_INVOKABLE void newGame();
+    Q_INVOKABLE void confirmReplacement();
+    Q_INVOKABLE void cancelReplacement();
+    Q_INVOKABLE void markSaved() { setModified(false); }
+    Q_INVOKABLE void goTo(int node);
+    Q_INVOKABLE void goToStart();
+    Q_INVOKABLE void goBack();
+    Q_INVOKABLE void goForward();
+    Q_INVOKABLE void goToEnd();
+
+    // Moves the selected piece. Does nothing if the move is not legal. A promotion waits for promote().
+    Q_INVOKABLE void moveSelectedTo(int square);
+    // piece: letter Q, R, B or N
+    Q_INVOKABLE void promote(const QString &piece);
+    Q_INVOKABLE void cancelPromotion();
+
+signals:
+    void gameChanged();
+    void replacementCancelled();
+    void modifiedChanged();
+    void replacementPendingChanged();
+    void positionChanged();
+    void promotionSquareChanged();
+
+private:
+    void replaceGame(core::Game game);
+    void setModified(bool modified);
+    void explore(const core::Move &move);
+    void show(core::Game::NodeId id);
+    void announceRelocations(core::Game::NodeId before);
+
+    core::Game game_;
+    std::optional<core::Game> pending_;
+    bool modified_ = false;
+    core::Game::NodeId current_ = core::Game::kStart;
+    std::optional<core::Move> promotion_;
+    BoardModel board_;
+    BoardDrawing drawing_;
+    MoveListModel moves_;
+};

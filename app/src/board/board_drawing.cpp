@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "board/board_drawing.h"
+
+#include <QLineF>
+
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+// In units of one square
+constexpr double kStartGap = 0.3; // keeps the piece at the start visible
+constexpr double kHalfShaft = 0.1;
+constexpr double kHalfHead = 0.26;
+constexpr double kHeadLength = 0.38;
+
+QPointF center(int square)
+{
+    return {square % 8 + 0.5, 7 - square / 8 + 0.5};
+}
+
+QPointF direction(QPointF from, QPointF to)
+{
+    return (to - from) / QLineF(from, to).length();
+}
+
+QPointF left(QPointF direction)
+{
+    return {direction.y(), -direction.x()};
+}
+
+} // namespace
+
+QList<QPointF> DrawnShape::outline() const
+{
+    if (from == to)
+        return {};
+    const QPointF start = center(from);
+    const QPointF tip = center(to);
+    const QPointF distance = tip - start;
+    const bool knight = std::abs(distance.x() * distance.y()) == 2;
+    // The long leg comes first, as people describe the move.
+    const QPointF corner = std::abs(distance.x()) > std::abs(distance.y()) ? QPointF(tip.x(), start.y())
+                                                                           : QPointF(start.x(), tip.y());
+    const QPointF first = direction(start, knight ? corner : tip);
+    const QPointF last = direction(knight ? corner : start, tip);
+    const QPointF begin = start + first * kStartGap;
+    const QPointF neck = tip - last * kHeadLength;
+
+    QList<QPointF> outline{begin + left(first) * kHalfShaft};
+    if (knight)
+        outline << corner + (left(first) + left(last)) * kHalfShaft;
+    outline << neck + left(last) * kHalfShaft << neck + left(last) * kHalfHead << tip
+            << neck - left(last) * kHalfHead << neck - left(last) * kHalfShaft;
+    if (knight)
+        outline << corner - (left(first) + left(last)) * kHalfShaft;
+    outline << begin - left(first) * kHalfShaft << outline.constFirst();
+    return outline;
+}
+
+void BoardDrawing::toggle(int from, int to, int color)
+{
+    QList<DrawnShape> &shapes = from == to ? squares_ : arrows_;
+    const auto same = std::ranges::find_if(shapes, [=](const DrawnShape &shape) {
+        return shape.from == from && shape.to == to;
+    });
+    if (same == shapes.end())
+        shapes.append({from, to, color});
+    else if (same->color == color)
+        shapes.erase(same);
+    else
+        same->color = color;
+    emit changed();
+}
+
+void BoardDrawing::clear()
+{
+    if (isEmpty())
+        return;
+    squares_.clear();
+    arrows_.clear();
+    emit changed();
+}
