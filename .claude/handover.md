@@ -78,6 +78,7 @@ Es gibt genau ein Artifact, und seine vollständige Quelle ist `.claude/design/i
 
 - Lizenz GPL-3.0-or-later, App-Kennung `io.github.pauldoenicke.schachanalyse`
 - Pull Requests nur mit günstigem Linux-Test, Pakete nur auf Auftrag und von `main`
+- Einzelne Stellungen (FEN) dürfen bewertet werden, auch wenn ihre Herkunft nicht erkennbar ist. Laufende Chess.com-Partien lehnen Link und Suche ab
 - Zum Testen gibt es ein iPhone, aber kein Android-Gerät. Die `.apk` wird im Emulator geprüft
 
 **Offen**

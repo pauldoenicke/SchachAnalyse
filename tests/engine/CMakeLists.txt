@@ -47,7 +47,7 @@ if(STOCKFISH_NET_FILE)
   endforeach()
 endif()
 
-if(STOCKFISH_WEB_TEST)
+if(BUNDLE_STOCKFISH AND STOCKFISH_WEB_TEST)
   find_program(NODE node REQUIRED)
   foreach(variant IN LISTS STOCKFISH_WEB_TEST)
     add_stockfish_test(stockfish_web_${variant} stockfish_process.cpp

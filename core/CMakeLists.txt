@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Chess logic without Qt, because the room server uses it too.
 
-# When updating, change the commit in scripts/drittanbieter.py as well and run that script.
+# When updating, change the commit in scripts/third_party_licenses.py as well and run that script.
 set(CHESS_LIBRARY_COMMIT 19b1ba5988df79135383892bd9c5131a7d2ce7b8) # 0.9.13
 set(CHESS_LIBRARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/chess-library")
 file(DOWNLOAD

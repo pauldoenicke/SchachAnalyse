@@ -12,15 +12,16 @@ set(APP_ID io.github.pauldoenicke.schachanalyse)
 include(Compiler)
 include(Stockfish)
 
-find_package(Qt6 6.12 REQUIRED COMPONENTS Quick)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick)
 qt_standard_project_setup(REQUIRES 6.12)
 # The QML module has the same name as the app. In the same folder it would clash with the binary.
 set(QT_QML_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/qml")
 
 add_subdirectory(core)
 add_subdirectory(engine)
+add_subdirectory(sources)
 add_subdirectory(app)
-target_link_libraries(SchachAnalyse PRIVATE SchachAnalyseEngine)
+target_link_libraries(SchachAnalyse PRIVATE SchachAnalyseEngine SchachAnalyseSources)
 if(NOT CMAKE_CROSSCOMPILING)
   enable_testing()
   add_subdirectory(tests)

@@ -123,6 +123,25 @@ jobs:
             fi
           done
 
+          # Qt loads OpenSSL only when it needs it, so ldd does not show it. Let Qt load it and look
+          # which files are in memory. A mixture with OpenSSL from the system could crash.
+          env -u LD_LIBRARY_PATH /usr/bin/python3 - "$contents" <<'PYTHON'
+          import ctypes, os, pathlib, sys
+          contents = pathlib.Path(sys.argv[1])
+          network = next(contents.rglob("libQt6Network.so.6"))
+          backend = next(contents.rglob("libqopensslbackend.so"))
+          os.environ["QT_PLUGIN_PATH"] = str(backend.parent.parent)
+          supports_ssl = ctypes.CDLL(str(network))["_ZN10QSslSocket11supportsSslEv"]
+          supports_ssl.restype = ctypes.c_bool
+          assert supports_ssl(), "Qt cannot use OpenSSL from the package."
+          files = {line.split()[-1] for line in open("/proc/self/maps") if "/libssl." in line or "/libcrypto." in line}
+          print(*sorted(files), sep="\n")
+          assert files == {str(network.parent / name) for name in ("libssl.so.3", "libcrypto.so.3")}
+          # Even if something else loads libssl first
+          rpath = os.popen(f"patchelf --print-rpath '{network.parent}/libssl.so.3'").read().strip()
+          assert rpath == "$ORIGIN", f"RUNPATH of libssl: {rpath}"
+          PYTHON
+
           env -u LD_LIBRARY_PATH "$contents/libexec/schachanalyse/stockfish" go depth 5 | grep bestmove
 
           # Start without the Qt environment. System libraries stay visible.
@@ -289,6 +308,7 @@ jobs:
           "$tools/apksigner" verify "$apk"
 
           unzip -p "$apk" lib/arm64-v8a/libstockfish.so | cmp - build/libexec/schachanalyse/stockfish
+          unzip -l "$apk" lib/arm64-v8a/libcrypto_3.so lib/arm64-v8a/libssl_3.so
           # Android could not start a program that stays inside the APK.
           if "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" |
               grep "extractNativeLibs.*false"; then
