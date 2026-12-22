@@ -4,7 +4,7 @@ Für eine neue Sitzung, die den bisherigen Chat nicht kennt. Regeln stehen in [C
 
 ## Wo wir stehen
 
-- Planung und Entwurf sind fertig. Der Nutzer hat die Umsetzung am 22.12.2026 freigegeben. **Paket 1 ist in Arbeit** auf `feature/paket-1-geruest`.
+- Planung und Entwurf sind fertig. Der Nutzer hat die Umsetzung am 22.12.2026 freigegeben. **Paket 1 ist umgesetzt und geprüft** (PR #1). Offen ist der erste Paketbau auf `main` mit Test der `.ipa` auf dem iPhone.
 - Das Repo ist am 22.12.2026 mit sauberer Historie neu angelegt worden. Die Verweise (#1) bis (#3) in den ersten Commits meinen Pull Requests aus dem Vorgänger, neue Nummern beginnen wieder bei 1.
 - Das Repo ist noch privat. Der Nutzer macht es später selbst öffentlich. Bis dahin arbeiten wir so, als wäre es das schon.
 - „Keep my email addresses private“ ist laut Nutzer an. Die Prüfung bei jedem Merge steht in CLAUDE.md.

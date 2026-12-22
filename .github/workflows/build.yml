@@ -34,7 +34,12 @@ jobs:
           # Das AppImage läuft nur auf Systemen, deren glibc mindestens so neu ist wie hier.
           - { os: ubuntu-24.04, name: linux }
           - { os: macos-latest, name: macos }
-          - { os: windows-latest, name: windows }
+          # MinGW, weil die Laufzeit von MSVC einem GPL-Paket nicht beiliegen dürfte. Die Version
+          # des Compilers gibt Qt vor: https://doc.qt.io/qt-6/supported-platforms.html
+          - os: windows-latest
+            name: windows
+            arch: win64_mingw
+            tools: tools_mingw1510,qt.tools.win64_mingw1510
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -58,6 +63,9 @@ jobs:
           # Ohne FUSE entpackt sich das AppImage beim Start selbst.
           echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
       - uses: ./.github/actions/qt
+        with:
+          arch: ${{ matrix.arch }}
+          tools: ${{ matrix.tools }}
       - name: Konfigurieren
         shell: bash
         run: |
@@ -65,6 +73,8 @@ jobs:
           case $RUNNER_OS in
             Linux) optionen+=("-DCPACK_APPIMAGE_RUNTIME_FILE=$RUNNER_TEMP/appimage/runtime") ;;
             macOS) optionen+=("-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64") ;;
+            # Fester Pfad, denn auf dem Rechner liegt noch ein anderes MinGW.
+            Windows) optionen+=(-G Ninja "-DCMAKE_CXX_COMPILER=${IQTA_TOOLS//\\//}/mingw1510_64/bin/g++.exe") ;;
           esac
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAPP_VERSION="$APP_VERSION" "${optionen[@]}"
       - name: Bauen
@@ -116,26 +126,28 @@ jobs:
             '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$ordner`""
           if ($setup.ExitCode -ne 0) { throw "Der Installer endete mit $($setup.ExitCode)." }
 
-          # Für diese DLLs lägen sonst Lizenztexte zu wenig bei, siehe packaging/windows.
-          foreach ($name in 'opengl32sw.dll', 'dxcompiler.dll', 'dxil.dll') {
-            if (Test-Path "$ordner\bin\$name") { throw "$name gehört nicht ins Paket." }
+          # Keine Laufzeit von Microsoft, sie dürfte einem GPL-Paket nicht beiliegen. Für Mesa
+          # (opengl32sw.dll) und DXC fehlten die Lizenztexte.
+          $verboten = Get-ChildItem $ordner -Recurse -File -Include *.dll, *.exe | Where-Object {
+            $_.VersionInfo.CompanyName -match 'Microsoft' -or
+            $_.Name -match '^(msvcp|vcruntime|concrt|ucrtbase|api-ms-|vc_?redist|d3dcompiler|dxcompiler|dxil|opengl32sw)'
           }
+          if ($verboten) { throw "Gehört nicht ins Paket: $($verboten.Name -join ', ')" }
 
-          # Ohne das Qt des Build-Rechners starten.
+          # Ohne Qt und Compiler des Build-Rechners starten.
           Remove-Item Env:QT_*, Env:QML* -ErrorAction SilentlyContinue
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $app = Start-Process "$ordner\bin\SchachAnalyse.exe" -PassThru
           if ($app.WaitForExit(10000)) { throw "Die App endete sofort mit $($app.ExitCode)." }
 
-          # Der Build-Rechner hat die Laufzeit von MSVC auch selbst. Es zählt nur die aus dem Paket.
           $module = Get-Process -Id $app.Id -Module |
-            Where-Object ModuleName -Match '^(Qt6|msvcp140|vcruntime140)'
+            Where-Object ModuleName -Match '^(Qt6|libgcc|libstdc|libwinpthread)'
           Stop-Process -Id $app.Id
           $module | Format-Table ModuleName, FileName -AutoSize | Out-String -Width 200
-          foreach ($name in 'Qt6Core.dll', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+          foreach ($name in 'Qt6Core.dll', 'libgcc_s_seh-1.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll') {
             if ($module.ModuleName -notcontains $name) { throw "$name ist nicht geladen." }
           }
-          $fremd = $module | Where-Object { -not $_.FileName.StartsWith($ordner, 'OrdinalIgnoreCase') }
+          $fremd = $module | Where-Object { -not $_.FileName.StartsWith("$ordner\", 'OrdinalIgnoreCase') }
           if ($fremd) { throw "Nicht aus dem Paket: $($fremd.ModuleName -join ', ')" }
       - name: DMG prüfen
         if: matrix.name == 'macos'

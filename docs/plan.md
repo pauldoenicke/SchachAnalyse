@@ -37,6 +37,9 @@ Die App steht unter GPL-3.0-or-later und kann damit Open Source werden. Geprüft
 | ICU, xcb-util, libxkbcommon-x11 (Linux) | Unicode, MIT | Text liegt bei |
 | AppImage-Runtime mit squashfuse, zstd, zlib, mimalloc, musl | MIT, BSD, zlib | Text liegt bei |
 | libfuse 3.15.0 in der AppImage-Runtime, verändert | LGPL-2.1 | Text und Links zu Quellcode und Änderung liegen bei |
+| libgcc, libstdc++ 15.1.0 (Windows) | GPL-3.0-or-later mit GCC Runtime Library Exception 3.1 | Text und Link zum Quellcode liegen bei |
+| MinGW-w64-Laufzeit 12 mit winpthreads (Windows) | MIT, BSD, gemeinfreie Teile | Text liegt bei |
+| Laufzeit von MSVC | proprietär | nicht verwenden, Windows wird mit MinGW gebaut |
 | Icons und Figuren | eigene Arbeit, GPL-3.0-or-later | – |
 
 - Jedes Paket, das einen Baustein einführt, legt dessen Lizenztext sofort bei, also Qt ab Paket 1 und Stockfish ab Paket 3. Pakete können schon nach Paket 1 entstehen. Paket 12 zeigt alle Texte unter „Über SchachAnalyse“.

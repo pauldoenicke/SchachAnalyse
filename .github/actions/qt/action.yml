@@ -11,6 +11,9 @@ inputs:
   arch:
     description: Wie bei install-qt-action, leer für den Standard des Rechners
     default: ""
+  tools:
+    description: Compiler aus dem Qt-Archiv, wie bei install-qt-action
+    default: ""
 
 runs:
   using: composite
@@ -21,6 +24,7 @@ runs:
         host: ${{ inputs.host }}
         target: ${{ inputs.target }}
         arch: ${{ inputs.arch }}
+        tools: ${{ inputs.tools }}
         cache: true
         # aqtinstall 3.3 findet Qt 6.12 für Windows und iOS nicht. Entfernen, sobald ein
         # Release diesen Commit enthält.

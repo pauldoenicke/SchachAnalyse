@@ -46,6 +46,16 @@ WEITERE = [
      EMSCRIPTEN + "system/lib/llvm-libc/LICENSE.TXT"),
     ("Emscripten 5.0.5 (nur Browser)\nLizenz: MIT oder University of Illinois/NCSA", EMSCRIPTEN + "LICENSE"),
     ("musl (nur Browser)\nLizenz: MIT", EMSCRIPTEN + "system/lib/libc/musl/COPYRIGHT"),
+    # Laufzeit von MinGW 15.1.0. Die Versionen stehen im Namen des Pakets, das Qt mitbringt:
+    # x86_64-15.1.0-release-posix-seh-msvcrt-rt_v12-rev0-runtime.7z
+    ("GCC 15.1.0, libgcc und libstdc++ (nur Windows)\n"
+     "Lizenz: GNU General Public License 3 oder später (siehe LICENSE) mit GCC Runtime Library Exception 3.1\n"
+     "Quellcode: https://ftp.gnu.org/gnu/gcc/gcc-15.1.0/",
+     GITHUB + "gcc-mirror/gcc/releases/gcc-15.1.0/COPYING.RUNTIME"),
+    ("winpthreads aus MinGW-w64 12.0.0 (nur Windows)\nLizenz: MIT und BSD-3-Clause",
+     GITHUB + "mingw-w64/mingw-w64/v12.0.0/mingw-w64-libraries/winpthreads/COPYING"),
+    ("MinGW-w64 12.0.0, Startcode und C-Laufzeit (nur Windows)\nLizenz: gemeinfrei, MIT, BSD und andere freie Lizenzen",
+     GITHUB + "mingw-w64/mingw-w64/v12.0.0/COPYING.MinGW-w64-runtime/COPYING.MinGW-w64-runtime.txt"),
     # Die ICU-Version steht im Qt-Quellpaket unter coin/provisioning, die übrigen nennt Ubuntu 24.04.
     ("ICU 73.2 (nur Linux)\nLizenz: Unicode License", GITHUB + "unicode-org/icu/release-73-2/icu4c/LICENSE"),
     *((f"{name} (nur Linux)\nLizenz: MIT", XCB.format(name, stand)) for name, stand in (

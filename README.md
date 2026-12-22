@@ -16,7 +16,7 @@ git config core.hooksPath .githooks
 
 ## Bauen und Testen
 
-Nötig sind Qt 6.12, CMake ab 3.25, Ninja und ein C++20-Compiler.
+Nötig sind Qt 6.12, CMake ab 3.25, Ninja und ein C++20-Compiler, unter Windows MinGW-w64 15.1.
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

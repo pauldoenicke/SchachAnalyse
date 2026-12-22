@@ -1,17 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+if(NOT MINGW)
+  message(FATAL_ERROR "Unter Windows bitte mit MinGW bauen: "
+    "Die Laufzeit von MSVC dürfte einem GPL-Paket nicht beiliegen.")
+endif()
+
 set_target_properties(SchachAnalyse PROPERTIES WIN32_EXECUTABLE TRUE)
 target_sources(SchachAnalyse PRIVATE "${CMAKE_CURRENT_LIST_DIR}/app.rc")
 
 install(TARGETS SchachAnalyse)
 install(FILES ${LIZENZTEXTE} DESTINATION lizenzen)
-# Die Laufzeit von MSVC kommt als DLL neben die App, nicht als eigener Installer.
-include(InstallRequiredSystemLibraries)
+# Die Laufzeit von MinGW legt windeployqt von selbst bei.
+# Qt Quick zeichnet hier mit Direct3D 11. Mesa (opengl32sw.dll) und den Shader-Compiler für
+# Direct3D 12 braucht es dafür nicht. d3dcompiler_47.dll lädt Qt nur aus dem System, dort
+# liegt sie seit Windows 8.1.
 set(QT_MITLIEFERN_OPTIONEN
-  NO_COMPILER_RUNTIME
-  # Qt Quick zeichnet hier mit Direct3D 11. Mesa (opengl32sw.dll) und den Shader-Compiler
-  # für Direct3D 12 braucht es dafür nicht.
-  DEPLOY_TOOL_OPTIONS --no-opengl-sw --no-system-dxc-compiler
+  DEPLOY_TOOL_OPTIONS --no-opengl-sw --no-system-dxc-compiler --no-system-d3d-compiler
 )
 include(QtMitliefern)
 
