@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.app.outputs.vorhanden }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Nach Zugangsdaten suchen
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+      - name: Skripte prüfen
+        run: shellcheck .github/scripts/*.sh .githooks/pre-push
+      - name: Gibt es schon App-Code?
+        id: app
+        run: |
+          if [ -f CMakeLists.txt ]; then
+            echo "vorhanden=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "vorhanden=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Noch kein CMakeLists.txt, der App-Build wird übersprungen."
+          fi
+
+  build:
+    needs: pruefen
+    if: needs.pruefen.outputs.app == 'true'
+    uses: ./.github/workflows/build.yml
+
+  # Einziger Pflicht-Check der Branch-Regel für den Build.
+  ci-ok:
+    needs: [pruefen, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ergebnis zusammenfassen
+        run: |
+          echo "pruefen: $PRUEFEN, build: $BUILD (App vorhanden: $APP)"
+          [ "$PRUEFEN" = success ]
+          if [ "$APP" = true ]; then [ "$BUILD" = success ]; fi
+        env:
+          PRUEFEN: ${{ needs.pruefen.result }}
+          BUILD: ${{ needs.build.result }}
+          APP: ${{ needs.pruefen.outputs.app }}

@@ -1,0 +1,97 @@
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version der Pakete
+        type: string
+        default: 0.0.0
+
+permissions:
+  contents: read
+
+env:
+  APP_VERSION: ${{ inputs.version }}
+  QT_VERSION: 6.12.1
+  # Muss zur Qt-Version passen: https://doc.qt.io/qt-6/wasm.html
+  EMSCRIPTEN_VERSION: 5.0.5
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux }
+          - { os: macos-latest, name: macos }
+          - { os: windows-latest, name: windows }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtwebsockets
+          cache: true
+      - name: Konfigurieren
+        shell: bash
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAPP_VERSION="$APP_VERSION"
+      - name: Bauen
+        run: cmake --build build --config Release --parallel
+      - name: Testen
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - name: Paketieren
+        run: cpack --config build/CPackConfig.cmake -C Release -B dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paket-${{ matrix.name }}
+          path: |
+            dist/*.dmg
+            dist/*.AppImage
+            dist/*.exe
+          if-no-files-found: error
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: ${{ env.EMSCRIPTEN_VERSION }}
+      - name: Qt für den Build-Rechner
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtwebsockets
+          cache: true
+      - name: Qt-Pfad merken
+        run: echo "QT_HOST_PATH=$QT_ROOT_DIR" >> "$GITHUB_ENV"
+      - name: Qt für WebAssembly
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: wasm
+          arch: wasm_singlethread
+          modules: qtwebsockets
+          cache: true
+      - name: Konfigurieren
+        run: |
+          chmod +x "$QT_ROOT_DIR/bin/qt-cmake"
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DQT_HOST_PATH="$QT_HOST_PATH" -DAPP_VERSION="$APP_VERSION"
+      - name: Bauen
+        run: cmake --build build --parallel
+      - name: Paketieren
+        run: |
+          cmake --install build --prefix web
+          mkdir dist
+          (cd web && zip -qr "../dist/SchachAnalyse-$APP_VERSION-web.zip" .)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paket-browser
+          path: dist/*.zip
+          if-no-files-found: error
