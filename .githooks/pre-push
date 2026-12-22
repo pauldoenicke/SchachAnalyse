@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Prüft alle neuen Commits vor dem Push. Einmal je Klon aktivieren:
+#   git config core.hooksPath .githooks
+set -uo pipefail
+
+remote=$1
+geheim='ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|gh[ousr]_[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10}|sk-[A-Za-z0-9_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY'
+zuweisung='(password|passwort|secret|token|api[_-]?key)["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"'[:space:]]{8,}["'"'"']'
+fehler=0
+
+melde() {
+  echo "Push gestoppt: $1" >&2
+  fehler=1
+}
+
+while read -r _ lokal _ _; do
+  [[ $lokal =~ ^0+$ ]] && continue # Branch wird gelöscht
+  while read -r commit; do
+    kurz=${commit:0:7}
+    while read -r adresse; do
+      case $adresse in
+        *@users.noreply.github.com | noreply@github.com) ;;
+        *) melde "Commit $kurz enthält eine Adresse, die keine GitHub-noreply-Adresse ist." ;;
+      esac
+    done < <(git show -s --format='%ae%n%ce' "$commit" | sort -u)
+
+    dateien=$(git show --format= --name-only --diff-filter=AMR "$commit" |
+      grep -E '(^|/)\.env(\..*)?$|\.(pem|key|p12|pfx|keystore)$')
+    [[ -n $dateien ]] && melde "Commit $kurz enthält eine Datei für Zugangsdaten: $dateien"
+
+    # Der Fund selbst wird nicht ausgegeben, damit er nicht in Logs landet.
+    neu=$(git show --format= -U0 "$commit" | grep '^+')
+    if grep -qE -e "$geheim" <<<"$neu" || grep -qiE -e "$zuweisung" <<<"$neu"; then
+      melde "Commit $kurz enthält vermutlich Zugangsdaten."
+    fi
+  done < <(git rev-list "$lokal" --not --remotes="$remote")
+done
+
+exit $fehler
