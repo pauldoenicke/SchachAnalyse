@@ -180,7 +180,7 @@ Je Paket ein Subagent und ein Feature-Branch.
 | 1 | CMake-Gerüst, leeres Fenster, `APP_VERSION`, CPack, `cmake --install` für den Browser, Android- und iOS-Build in `build.yml`, Signierung der Release-APK | – | Linux-Tests im PR grün. Paketbau auf `main` grün für alle sechs Ziele, APK startet im Emulator, `.ipa` auf dem iPhone des Nutzers | in Arbeit |
 | 2 | `core/`: Züge, PGN, FEN | 1 | Perft-Tests, echte Partien | umgesetzt |
 | 3 | `engine/` Desktop, Android, iOS und Browser | 1 | Bekannte Matts, Abbruch, Absturz, auf iOS zusätzlich Speicher und Laufzeit am Gerät | umgesetzt, auf Geräten offen |
-| 4 | `app/`: Brett mit Highlights, Zugliste, Themes, responsives Layout, Touch-Bedienung | 2 | UI-Regeln samt H1 bis H5, Partie durchklickbar | offen |
+| 4 | `app/`: Brett mit Highlights, Zugliste, Themes, responsives Layout, Touch-Bedienung | 2 | UI-Regeln samt H1 bis H5, Partie durchklickbar | umgesetzt, auf Geräten offen |
 | 5 | `sources/`: PubAPI, Links, PGN/FEN | 2 | Tests mit gespeicherten Antworten | offen |
 | 6 | Bewertung, Genauigkeit, Graph | 2, 3, 4 | Abweichung zur Accuracy der PubAPI messen | offen |
 | 7 | Coach | 6 | Je Motiv eine Teststellung | offen |
@@ -191,8 +191,9 @@ Je Paket ein Subagent und ein Feature-Branch.
 | 12 | Pakete mit Icons und Lizenzen, Web-Ausgabe | 1–11, 13 | Installation auf sauberem System, Android-Handy und iPhone, Update über die Vorversion | offen |
 | 13 | Handy-Integration: Teilen und Öffnen, Zurück-Geste, Hintergrund, Wiederherstellen, Anleitung zur Installation der `.ipa` | 4, 5, 6, 9 | UI-Regeln H1 bis H7 auf einem Android-Handy und einem iPhone | offen |
 | 14 | Dokumentation abschließen: README mit Bildern, `docs/building.md`, `docs/architecture.md` und `docs/code.md` vollständig, alles auf Englisch | 1–13 | Ein Agent ohne Vorwissen richtet das Projekt allein nach der Doku ein, baut und testet es | offen |
+| 15 | Performance-Prüfung, danach Verbesserungen nach Absprache mit dem Nutzer | 1–14 | Messwerte vorher und nachher, Bericht mit Vorschlägen, Umsetzung nur nach OK | offen |
 
-Nach Paket 1 können 2 und 3 parallel laufen, nach Paket 2 dann 4 und 5. Paket 13 kommt vor Paket 12, Paket 14 zuletzt.
+Nach Paket 1 können 2 und 3 parallel laufen, nach Paket 2 dann 4 und 5. Paket 13 kommt vor Paket 12, dann folgt Paket 14 und als letztes Paket 15.
 
 **Tests**
 
@@ -217,6 +218,13 @@ Alle laufen in CTest, in jedem PR unter Linux, ohne Internet und ohne echte Wart
 - **Entwicklerdoku:** Aufbau des Repos, Bauen und Testen je System, Schnittstellen `Engine` und `GameSource`, Raumserver betreiben, CI, Versionen und Releases, Mitarbeiten.
 
 Jedes Paket hält seinen Teil schon in Stichpunkten fest, damit am Ende nichts aus dem Gedächtnis geschrieben wird. Beschrieben wird nur, was die App wirklich kann.
+
+**Ablauf der Performance-Prüfung (Paket 15)**
+
+1. **Messen, nichts ändern:** Startzeit, Bedienung und Bildrate, Laden großer PGN, Chess.com-Suche mit großer Historie, Analyse neben laufender Oberfläche, Arbeitsspeicher, Akku und Wärme am Handy, Paketgrößen, Ladezeit im Browser, CI-Dauer. Auf echten Geräten, soweit vorhanden.
+2. **Bericht an den Nutzer:** je Fund Messwert, Ursache, Vorschlag, Aufwand und erwarteter Gewinn.
+3. **Absprache:** Der Nutzer wählt aus, was umgesetzt wird.
+4. **Umsetzen und nachmessen:** Verhalten bleibt gleich, alle Tests bleiben grün, Vergleich vorher und nachher.
 
 ## Offen
 

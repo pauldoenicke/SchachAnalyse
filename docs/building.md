@@ -4,7 +4,7 @@
 
 | Tool | Version | Notes |
 |---|---|---|
-| Qt | 6.12 or newer | Qt Quick, plus Qt Test for the tests. The packages use 6.12.1 |
+| Qt | 6.12 or newer | Qt Quick with Controls, Dialogs and Shapes, Qt Svg, plus Qt Test for the tests. All of them are part of the basic installation. The packages use 6.12.1 |
 | CMake | 3.25 or newer | The AppImage needs CPack 4.2 or newer |
 | Compiler | C++20 | MinGW-w64 15.1 on Windows, see below |
 | Ninja | any | Not needed for iOS, which uses Xcode |
@@ -36,6 +36,13 @@ If CMake does not find Qt, add `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<kit>`.
 | `STOCKFISH_DOWNLOADS` | `<build>/downloads` | Folder for the downloaded archives, can be shared by several builds |
 
 The first configuration downloads the official Stockfish for the target, about 80 MB, and for the browser variants the npm package, about 160 MB. `cmake/StockfishVersion.cmake` defines version and SHA-256 checksums. The build stops if a checksum is wrong.
+
+Pictures of the user interface in all important window sizes, in light and dark, without opening a window:
+
+```bash
+cmake --build build --target screenshots
+QT_QUICK_BACKEND=software build/tests/app/screenshots <folder>
+```
 
 ## Android, iOS and browser
 

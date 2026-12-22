@@ -13,7 +13,7 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 | `packaging/` | One folder per platform with everything that is only needed for packages |
 | `cmake/` | Shared CMake modules |
 | `scripts/` | Scripts for generated files |
-| `assets/` | Icons |
+| `assets/` | Icons, pieces, backgrounds and the example game |
 | `licenses/` | License texts that are part of every package |
 
 ```mermaid
@@ -23,12 +23,50 @@ flowchart LR
   engineTests[tests/engine] --> engine
   engine --> qtCore[Qt Core]
   tests[tests/app] --> ui
-  ui --> qt[Qt Quick]
+  ui --> qt[Qt Quick, Qt Svg]
+  ui --> core
   coreTests[tests/core] --> core[SchachCore]
   core --> chess[chess-library]
 ```
 
 `SchachAnalyseUi` is a static library with the QML module `SchachAnalyse`. The executable only adds `main()`. Because of this, the tests load exactly the same window as the app.
+
+### User interface
+
+`app/src/` calculates, `app/qml/` displays. Both have one folder per topic, for example `board/`, `load/` and `settings/`. QML reaches the C++ side through singletons of the module `SchachAnalyse`:
+
+| Singleton | Responsible for |
+|---|---|
+| `GameSession` | The game on the board: position, navigation, moves tried out, drawings |
+| `GameLoader`, `GameSaver` | PGN and FEN from text, file and clipboard, and back |
+| `Appearance`, `PieceSets`, `WindowPlacement` | Settings, stored with `QSettings` |
+| `Theme` (QML) | All colors, sizes and durations. Components contain none of their own |
+
+```mermaid
+flowchart LR
+  source[text, file, clipboard, other sources] --> loader[GameLoader]
+  loader -- setGame --> session[GameSession]
+  session --> board[BoardModel, BoardDrawing]
+  session --> moves[MoveListModel]
+  board --> boardQml[qml/board]
+  moves --> analysisQml[qml/analysis]
+```
+
+- **Loading a game:** Everything ends in `GameSession::setGame(core::Game)`. A source that has PGN calls `GameLoader::loadText()` instead, which also handles messages and the choice between several games.
+- **Unsaved moves:** `GameSession` knows whether the user tried out moves that are not saved. In that case `setGame()` keeps the new game waiting, and the window asks. `confirmReplacement()` or `cancelReplacement()` ends the wait. Closing the window asks as well.
+- **Themes:** `settings/theme_catalog.cpp` is the only list of themes. An entry has the colors of board, accent and areas in light and dark, a set of pieces and a motif from `assets/backdrops/`. Weaker texts and lines are calculated from them. `Appearance` stores the theme and, separately, board, pieces and accent, which the user can change afterwards.
+- **Moves on the board** go through `Game::explore()`. They never change the played moves.
+- **Layout:** `Main.qml` positions three permanent parts: navigation, board and panel. Turning a phone or resizing the window therefore keeps every state. The limits are 980 and 1120 pixels, divided by the text size. A window that is wider than high and lower than 500 pixels counts as a lying phone.
+- **Commands:** `menu/Commands.qml` defines every action once, with text, icon and shortcut. Menu and buttons only refer to it.
+- **Texts** are German in the source code, wrapped in `qsTr()`, `tr()` or `translate()`. Names and comments from games are always shown as plain text, never as markup.
+- **Pieces** are drawn by an image provider in the exact size of the screen pixels. A set consists of twelve files named `wK`, `wQ`, `wR`, `wB`, `wN`, `wP` and the same with `b`. Imported SVG files are checked first, because Qt Svg would load local files they refer to. An imported set is copied into the app data, in the browser into the settings.
+
+| Platform | Difference in the user interface |
+|---|---|
+| macOS | Menu at the top of the screen |
+| Android, iOS | No menu, own pieces are chosen as twelve files instead of a folder |
+| iOS | No dialog for saving, the PGN can be copied. Closing the app does not ask about unsaved moves |
+| Browser | Saving is a download, own pieces are chosen as twelve files. Closing the tab does not ask about unsaved moves |
 
 ### Chess logic
 
@@ -113,4 +151,4 @@ New dependencies need a license that is compatible with GPL-3.0.
 | libgcc, libstdc++ 15.1.0, in Stockfish 15.2.0 | GPL-3.0-or-later with GCC Runtime Library Exception 3.1 | Windows, in Stockfish also Linux |
 | MinGW-w64 runtime 12 with winpthreads | MIT, BSD, public domain parts | Windows |
 
-The icons are original work under GPL-3.0-or-later. `licenses/third-party.txt` contains the full texts and links to source code, `licenses/third-party-android.txt` the additional ones for Android.
+The icons, pieces and backgrounds are original work under GPL-3.0-or-later. `licenses/third-party.txt` contains the full texts and links to source code, `licenses/third-party-android.txt` the additional ones for Android.

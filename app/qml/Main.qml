@@ -1,16 +1,316 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Window
 
-Window {
+ApplicationWindow {
+    id: root
+
     // On phones and in the browser the system determines the size.
     readonly property bool desktop: !["android", "ios", "wasm"].includes(Qt.platform.os)
+    readonly property bool phone: ["android", "ios"].includes(Qt.platform.os)
+
+    // Large text needs the layout of a smaller window.
+    readonly property real textWidth: width / Theme.scale
+    readonly property bool lyingPhone: width > height && height < 500
+    // Board above, everything else below, navigation at the bottom
+    readonly property bool stacked: !lyingPhone && textWidth <= 980
+    readonly property bool iconsOnly: lyingPhone || textWidth <= 1120
+
+    // Name of the view next to or below the board: analysis, load or appearance
+    property string view: "analysis"
+    // Height of the keyboard on the screen, which covers the lower part of the window
+    property real keyboardHeight: Qt.inputMethod.visible
+        ? Qt.inputMethod.keyboardRectangle.height / (Qt.platform.os === "android" ? Screen.devicePixelRatio : 1) : 0
+
+    readonly property bool canGoBack: GameSession.promotionSquare >= 0 || GameLoader.choices.count > 0
+        || view !== "analysis" || actions.draw.checked
+
+    // Unsaved moves are only at risk when leaving if the user has not decided about them yet.
+    property bool leaving: false
+    property bool mayLeave: false
+
+    // Continues with what the question about unsaved moves interrupted.
+    function proceed() {
+        question.close();
+        if (leaving) {
+            mayLeave = true;
+            close();
+        } else {
+            GameSession.confirmReplacement();
+        }
+    }
+
+    // Closes the topmost of the things that cover the board or change its behavior.
+    function goBack() {
+        if (GameSession.promotionSquare >= 0)
+            GameSession.cancelPromotion();
+        else if (GameLoader.choices.count > 0)
+            GameLoader.dismissChoices();
+        else if (view !== "analysis")
+            view = "analysis";
+        else
+            actions.draw.checked = false;
+    }
 
     title: "SchachAnalyse"
-    width: 1120
-    height: 760
+    width: 1360
+    height: 860
     minimumWidth: desktop ? 480 : 0
     minimumHeight: desktop ? 640 : 0
     visible: true
-    // The palette follows the light and dark mode of the system.
-    color: palette.window
+    color: Theme.window
+
+    bottomPadding: Math.max(SafeArea.margins.bottom, keyboardHeight)
+
+    palette {
+        window: Theme.panel
+        windowText: Theme.ink
+        base: Theme.window
+        text: Theme.ink
+        button: Theme.raised
+        buttonText: Theme.ink
+        mid: Theme.line
+        dark: Theme.dim
+        highlight: Theme.accent
+        highlightedText: Theme.accentInk
+        toolTipBase: Theme.panel
+        toolTipText: Theme.ink
+    }
+
+    menuBar: AppMenuBar {
+        id: menu
+
+        commands: actions
+        visible: Qt.platform.os === "osx" || !(root.phone || root.stacked || root.lyingPhone)
+    }
+
+    Component.onCompleted: if (desktop) WindowPlacement.restore(root)
+    onClosing: close => {
+        // The back gesture of Android closes the window.
+        if (phone && canGoBack) {
+            goBack();
+            close.accepted = false;
+            return;
+        }
+        if (GameSession.modified && !mayLeave) {
+            leaving = true;
+            question.open();
+            close.accepted = false;
+            return;
+        }
+        if (desktop)
+            WindowPlacement.store(root);
+    }
+
+    Binding {
+        target: Theme
+        property: "touchLayout"
+        value: root.phone || root.stacked || root.lyingPhone
+    }
+
+    Commands {
+        id: actions
+
+        // Without a dialog for saving there is still copying.
+        save.enabled: dialogs.canSave
+        blocked: question.visible
+        listening: !blocked && !menu.open && GameSession.promotionSquare < 0
+        onOpenRequested: dialogs.open()
+        onSaveRequested: dialogs.save()
+        onInputRequested: {
+            root.view = "load";
+            loadPage.focusInput();
+        }
+        onAppearanceRequested: root.view = "appearance"
+        onFlipRequested: board.flipped = !board.flipped
+        onFullScreenRequested: root.visibility = root.visibility === Window.FullScreen ? Window.AutomaticVisibility : Window.FullScreen
+        onQuitRequested: root.close()
+    }
+    Shortcut {
+        sequences: ["Escape", "Back"]
+        // Otherwise the back gesture has to reach the system, which leaves the app.
+        enabled: actions.listening && root.canGoBack
+        onActivated: root.goBack()
+    }
+
+    Connections {
+        target: GameLoader
+
+        function onInputNeeded() {
+            root.view = "load";
+        }
+    }
+    Connections {
+        target: GameSession
+
+        function onGameChanged() {
+            root.view = "analysis";
+            saveProblem.text = "";
+        }
+        function onReplacementPendingChanged() {
+            if (GameSession.replacementPending)
+                question.open();
+            else if (!root.leaving)
+                question.close();
+        }
+    }
+
+    FileDialogs {
+        id: dialogs
+
+        onSaved: problem => {
+            saveProblem.text = problem;
+            if (question.visible && !problem)
+                root.proceed();
+            else if (question.visible)
+                question.cancelChosen();
+        }
+        onPiecesImported: problem => {
+            appearancePage.importProblem = problem;
+            if (!problem)
+                Appearance.pieceSet = "imported";
+        }
+    }
+
+    UnsavedQuestion {
+        id: question
+
+        canSave: dialogs.canSave
+        leaving: root.leaving
+        // Stays open behind the file dialog, in case that is cancelled.
+        onSaveChosen: {
+            if (canSave) {
+                dialogs.save();
+            } else {
+                GameSaver.copy();
+                root.proceed();
+            }
+        }
+        onDiscardChosen: root.proceed()
+        onCancelChosen: {
+            close();
+            root.leaving = false;
+            GameSession.cancelReplacement();
+        }
+    }
+
+    Backdrop {
+        x: root.stacked ? 0 : navigation.width
+        width: parent.width - x
+        height: parent.height
+        surfaces: Appearance.surfaces
+        // On a phone the board fills the screen.
+        motif: root.stacked || root.lyingPhone ? "" : Appearance.theme.motif
+    }
+    NavigationBar {
+        id: navigation
+
+        x: 0
+        y: root.stacked ? parent.height - height : 0
+        width: root.stacked ? parent.width : implicitWidth
+        height: root.stacked ? implicitHeight : parent.height
+        // Leaves the space to the text field.
+        visible: !(root.stacked && root.keyboardHeight > 0)
+        atBottom: root.stacked
+        iconsOnly: root.iconsOnly && !root.stacked
+        current: root.view
+        onChosen: view => root.view = view
+    }
+
+    Item {
+        id: content
+
+        readonly property real gap: root.stacked || root.lyingPhone ? 8 : 16
+        // The rest of the height belongs to the board.
+        readonly property real panelMinimum: root.view === "analysis" ? Math.max(Theme.px(110) + 80, height * 0.26) : height * 0.5
+        // With little space, controls and one move are enough, so that the board stays usable.
+        readonly property real panelSmallest: root.view === "analysis" ? Theme.px(40) + 72 : panelMinimum
+        readonly property real boardUsable: Math.min(280, width - 2 * gap)
+        readonly property bool dense: height - (root.stacked ? panelSmallest : gap) - 2 * Theme.px(root.lyingPhone ? 36 : 44) < boardUsable
+
+        x: root.stacked ? 0 : navigation.width
+        width: parent.width - x
+        height: parent.height - (root.stacked && navigation.visible ? navigation.height : 0)
+
+        BoardView {
+            id: board
+
+            readonly property real panelWidth: Math.max(Math.min(content.width * 0.4, Theme.px(420)), 280)
+
+            x: content.gap
+            y: root.stacked ? 0 : content.gap / 2
+            width: root.stacked ? content.width - 2 * content.gap : content.width - panelWidth - 3 * content.gap
+            height: root.stacked ? Math.min(width + 2 * rowHeight,
+                                            Math.max(content.height - content.panelMinimum,
+                                                     Math.min(content.boardUsable + 2 * rowHeight, content.height - content.panelSmallest)))
+                                 : content.height - content.gap
+            // Loading a game needs the space for text and keyboard. The settings only show a board that is large enough.
+            visible: !root.stacked || root.view === "analysis" || (root.view === "appearance" && boardSize >= 200)
+            dense: content.dense
+            compact: root.lyingPhone
+            drawingMode: actions.draw.checked
+            drawingColor: analysisPage.drawingColor
+        }
+
+        Rectangle {
+            id: panel
+
+            readonly property real below: board.visible ? board.height + content.gap : content.gap
+
+            x: root.stacked ? content.gap : board.x + board.width + content.gap
+            y: root.stacked ? below : content.gap
+            width: content.width - x - content.gap
+            height: content.height - y - content.gap
+            radius: 12
+            color: Theme.panel
+
+            AnalysisPage {
+                id: analysisPage
+
+                anchors { fill: parent; margins: root.stacked || root.lyingPhone ? 8 : 16 }
+                visible: root.view === "analysis"
+                commands: actions
+                controlsAtBottom: root.stacked || root.lyingPhone
+                drawingMode: actions.draw.checked
+            }
+            LoadPage {
+                id: loadPage
+
+                anchors.fill: parent
+                visible: root.view === "load"
+                commands: actions
+                canSave: dialogs.canSave
+                canGoBack: root.stacked || root.lyingPhone
+                onBack: root.goBack()
+            }
+            AppearancePage {
+                id: appearancePage
+
+                anchors.fill: parent
+                visible: root.view === "appearance"
+                canGoBack: root.stacked || root.lyingPhone
+                canChooseFolder: dialogs.canChooseFolder
+                onBack: root.goBack()
+                onImportRequested: dialogs.importPieces()
+                onResetRequested: {
+                    Appearance.reset();
+                    importProblem = "";
+                    if (root.desktop)
+                        WindowPlacement.reset(root);
+                }
+            }
+        }
+    }
+
+    MessageBox {
+        id: saveProblem
+
+        anchors { left: parent.left; right: parent.right; bottom: content.bottom; margins: 12 }
+        visible: text
+        onDismissed: text = ""
+    }
+    DropTarget {
+        anchors.fill: parent
+    }
 }

@@ -1,18 +1,150 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+set(qml_files
+  qml/Main.qml
+  qml/analysis/AnalysisPage.qml
+  qml/analysis/DrawingTools.qml
+  qml/analysis/MoveButton.qml
+  qml/analysis/MoveControls.qml
+  qml/analysis/MoveList.qml
+  qml/analysis/MoveRow.qml
+  qml/analysis/VariationRow.qml
+  qml/board/Board.qml
+  qml/board/BoardArrow.qml
+  qml/board/BoardPiece.qml
+  qml/board/BoardSquare.qml
+  qml/board/BoardView.qml
+  qml/board/PlayerRow.qml
+  qml/board/PromotionChooser.qml
+  qml/controls/AppButton.qml
+  qml/controls/AppText.qml
+  qml/controls/FocusRing.qml
+  qml/controls/Icon.qml
+  qml/controls/IconButton.qml
+  qml/controls/MessageBox.qml
+  qml/controls/ScrollPage.qml
+  qml/load/FileDialogs.qml
+  qml/load/DropTarget.qml
+  qml/load/GameChoice.qml
+  qml/load/LoadPage.qml
+  qml/load/UnsavedQuestion.qml
+  qml/menu/AppMenu.qml
+  qml/menu/AppMenuBar.qml
+  qml/menu/AppMenuItem.qml
+  qml/menu/Command.qml
+  qml/menu/Commands.qml
+  qml/navigation/NavigationBar.qml
+  qml/navigation/NavigationButton.qml
+  qml/settings/AppearancePage.qml
+  qml/settings/ChoiceButton.qml
+  qml/settings/ChoiceTile.qml
+  qml/settings/ColorRow.qml
+  qml/settings/ThemeTile.qml
+  qml/theme/Backdrop.qml
+  qml/theme/Theme.qml
+)
+set_source_files_properties(qml/theme/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 # A library, so that the tests load the same window as the app.
 qt_add_library(SchachAnalyseUi STATIC)
 qt_add_qml_module(SchachAnalyseUi
   URI SchachAnalyse
-  QML_FILES
-    qml/Main.qml
+  QML_FILES ${qml_files}
   SOURCES
     src/application.cpp
     src/application.h
+    src/board/board_drawing.cpp
+    src/board/board_drawing.h
+    src/board/board_model.cpp
+    src/board/board_model.h
+    src/board/piece_name.cpp
+    src/board/piece_name.h
+    src/game/game_session.cpp
+    src/game/game_session.h
+    src/game/move_list_model.cpp
+    src/game/move_list_model.h
+    src/game/move_text.cpp
+    src/game/move_text.h
+    src/game/player.cpp
+    src/game/player.h
+    src/load/game_choice_model.cpp
+    src/load/game_choice_model.h
+    src/load/game_loader.cpp
+    src/load/game_loader.h
+    src/load/game_saver.cpp
+    src/load/game_saver.h
+    src/load/problem_text.cpp
+    src/load/problem_text.h
+    src/load/text_encoding.cpp
+    src/load/text_encoding.h
+    src/menu/key_names.cpp
+    src/menu/key_names.h
+    src/pieces/drawing_effort.cpp
+    src/pieces/drawing_effort.h
+    src/pieces/piece_image_provider.cpp
+    src/pieces/piece_image_provider.h
+    src/pieces/piece_import.cpp
+    src/pieces/piece_import.h
+    src/pieces/piece_sets.cpp
+    src/pieces/piece_sets.h
+    src/pieces/svg_check.cpp
+    src/pieces/svg_check.h
+    src/settings/app_theme.cpp
+    src/settings/app_theme.h
+    src/settings/appearance.cpp
+    src/settings/appearance.h
+    src/settings/contrast.cpp
+    src/settings/contrast.h
+    src/settings/theme_catalog.cpp
+    src/settings/theme_catalog.h
+    src/settings/tinted_image_provider.cpp
+    src/settings/tinted_image_provider.h
+    src/settings/window_placement.cpp
+    src/settings/window_placement.h
 )
+
+set(icons
+  logo.svg
+  controls/check.svg
+  controls/close.svg
+  drawing/clear.svg
+  drawing/draw.svg
+  navigation/first.svg
+  navigation/flip.svg
+  navigation/last.svg
+  navigation/next.svg
+  navigation/previous.svg
+  views/analysis.svg
+  views/appearance.svg
+  views/load.svg
+)
+list(TRANSFORM icons PREPEND "${PROJECT_SOURCE_DIR}/assets/icons/")
+foreach(set IN ITEMS soft angular)
+  foreach(piece IN ITEMS wK wQ wR wB wN wP bK bQ bR bB bN bP)
+    list(APPEND pieces "${PROJECT_SOURCE_DIR}/assets/pieces/${set}/${piece}.svg")
+  endforeach()
+endforeach()
+foreach(motif IN ITEMS berries dunes facets forest grain stars waves)
+  list(APPEND backdrops "${PROJECT_SOURCE_DIR}/assets/backdrops/${motif}.svg")
+endforeach()
+qt_add_resources(SchachAnalyseUi assets
+  PREFIX /
+  BASE "${PROJECT_SOURCE_DIR}/assets"
+  FILES ${icons} ${pieces} ${backdrops} "${PROJECT_SOURCE_DIR}/assets/games/opera.pgn"
+)
+
 target_compile_definitions(SchachAnalyseUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
 target_include_directories(SchachAnalyseUi PUBLIC src)
-target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick)
+# The code that Qt generates for the QML types includes their headers without the folder.
+foreach(folder IN ITEMS board game load menu pieces settings)
+  target_include_directories(SchachAnalyseUi PRIVATE src/${folder})
+endforeach()
+target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachCore PRIVATE Qt6::Svg)
+if(EMSCRIPTEN)
+  # Offers files as a download. Qt has no public function for that outside of Qt Widgets.
+  find_package(Qt6 6.12 REQUIRED COMPONENTS GuiPrivate)
+  target_link_libraries(SchachAnalyseUi PRIVATE Qt6::GuiPrivate)
+endif()
 
 qt_add_executable(SchachAnalyse src/main.cpp)
 target_link_libraries(SchachAnalyse PRIVATE SchachAnalyseUi SchachAnalyseUiplugin)

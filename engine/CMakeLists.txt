@@ -17,6 +17,8 @@ qt_add_library(SchachAnalyseEngine STATIC
 )
 target_include_directories(SchachAnalyseEngine PUBLIC "${PROJECT_SOURCE_DIR}")
 target_link_libraries(SchachAnalyseEngine PUBLIC Qt6::Core)
+# Changing BUNDLE_STOCKFISH adds sources, but CMake does not run moc again for that in an existing build folder.
+file(REMOVE "${CMAKE_CURRENT_BINARY_DIR}/SchachAnalyseEngine_autogen/timestamp")
 
 if(IOS)
   target_sources(SchachAnalyseEngine PRIVATE embedded/create_engine.cpp)

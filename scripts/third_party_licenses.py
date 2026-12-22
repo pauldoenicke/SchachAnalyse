@@ -15,12 +15,12 @@ import re
 import sys
 import urllib.request
 
-# Qt Quick only needs these two source packages. The included qtsvg lists no parts of its own.
+# Qt Quick with Controls and Dialogs only needs these two source packages. Qt Svg, which is also
+# included, lists no parts of its own.
 REPOS = ("qtbase", "qtdeclarative")
 INCLUDED = ("src/", "util/gradientgen/")
-# Not in the packages: test tools, SQLite driver, Gradle scripts and Qt Quick Controls.
-EXCLUDED = ("src/testlib/", "src/testinternal/", "src/3rdparty/sqlite/", "src/3rdparty/gradle/",
-            "src/quickcontrols/")
+# Not in the packages: test tools, SQLite driver and Gradle scripts.
+EXCLUDED = ("src/testlib/", "src/testinternal/", "src/3rdparty/sqlite/", "src/3rdparty/gradle/")
 ROOT = pathlib.Path(__file__).parent.parent
 VERSIONS = dict(re.findall(r"set\((STOCKFISH\w*VERSION) (\S+)\)",
                            (ROOT / "cmake/StockfishVersion.cmake").read_text(encoding="utf-8")))
