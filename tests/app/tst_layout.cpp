@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app_window.h"
 
+#include <QFontMetricsF>
 #include <QMarginsF>
 #include <QQmlContext>
 #include <QQmlProperty>
@@ -100,10 +101,12 @@ void TestLayout::nothingIsTooWide()
 {
     QFETCH(QString, view);
     QFETCH(int, textSize);
-    // Default fonts differ, some are a quarter wider than others.
+    // Default fonts differ. Stretch the one here to a fixed width, a bit more than DejaVu Sans,
+    // which is one of the widest.
     const QFont font = QGuiApplication::font();
     QFont wide = font;
-    wide.setStretch(125);
+    wide.setPixelSize(100);
+    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
     QGuiApplication::setFont(wide);
     const auto restore = qScopeGuard([&font] { QGuiApplication::setFont(font); });
     app_.appearance()->setTextSize(textSize);

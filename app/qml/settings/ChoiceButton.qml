@@ -7,6 +7,8 @@ AppButton {
 
     property bool chosen: false
 
+    // Wraps its text instead of reaching beyond a narrow page
+    width: parent ? Math.min(implicitWidth, parent.width) : implicitWidth
     primary: chosen
     icon.source: chosen ? "qrc:/icons/controls/check.svg" : ""
     Accessible.role: Accessible.RadioButton
