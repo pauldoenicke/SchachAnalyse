@@ -23,6 +23,14 @@ lint actionlint
 tests/scripts/next-version-test.sh
 
 build=${BUILD_DIR:-build}
-cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release "$@"
-cmake --build "$build" --parallel
-ctest --test-dir "$build" --parallel --output-on-failure --no-tests=error
+options=(-DCMAKE_BUILD_TYPE=Release)
+if command -v node > /dev/null; then
+  options+=(-DSTOCKFISH_WEB_TEST=lite)
+else
+  echo "Skipped, Node.js is not installed: test of the browser engine" >&2
+fi
+cmake -S . -B "$build" "${options[@]}" "$@"
+# With Makefiles, no number means no limit. Dozens of compilers at once then use up all memory.
+jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-$(nproc 2> /dev/null || getconf _NPROCESSORS_ONLN)}
+cmake --build "$build" --parallel "$jobs"
+ctest --test-dir "$build" --parallel "$jobs" --output-on-failure --no-tests=error

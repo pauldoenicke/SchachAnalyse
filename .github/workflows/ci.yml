@@ -51,9 +51,20 @@ jobs:
       - name: Does the change affect more than documentation?
         id: change
         run: |
-          files=$(git diff --name-only HEAD^1 HEAD)
+          # With renames, only the new name would be listed.
+          files=$(git diff --no-renames --name-only HEAD^1 HEAD)
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || grep -qvE '^(docs|\.claude)/|\.md$' <<<"$files"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipped, only documentation changed: build and tests"
+          fi
+          # Building Stockfish as a library for iOS and testing the browser variant take much time.
+          # scripts/check.sh always does both on a developer machine.
+          engine='^(engine|tests/engine|packaging/ios|packaging/web)/|^cmake/(Stockfish|Compiler)|^(tests/)?CMakeLists\.txt$|^\.github/(workflows/ci\.yml|actions/)|^scripts/check\.sh$'
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || grep -qE "$engine" <<<"$files"; then
+            echo "engine=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipped, the engine did not change: Stockfish as a library and in the browser variant"
           fi
       - uses: ./.github/actions/qt
         if: steps.change.outputs.code
@@ -62,7 +73,17 @@ jobs:
         uses: actions/cache@v6
         with:
           path: build/downloads
-          key: stockfish-${{ hashFiles('cmake/StockfishVersion.cmake') }}
+          # Without the engine tests, the archive for the browser is missing.
+          key: stockfish-${{ steps.change.outputs.engine && 'all' || 'desktop' }}-${{ hashFiles('cmake/StockfishVersion.cmake') }}
       - name: Build and test
         if: steps.change.outputs.code
-        run: scripts/check.sh -DSTOCKFISH_WEB_TEST=lite
+        run: |
+          if [ "$ENGINE" ]; then
+            # Explicitly, so that the build fails if Node.js is missing.
+            options=(-DSTOCKFISH_EMBEDDED_TEST=ON -DSTOCKFISH_WEB_TEST=lite)
+          else
+            options=(-DSTOCKFISH_EMBEDDED_TEST=OFF -DSTOCKFISH_WEB_TEST=)
+          fi
+          scripts/check.sh "${options[@]}"
+        env:
+          ENGINE: ${{ steps.change.outputs.engine }}

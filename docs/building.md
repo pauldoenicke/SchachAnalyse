@@ -4,11 +4,13 @@
 
 | Tool | Version | Notes |
 |---|---|---|
-| Qt | 6.12 or newer | Qt Quick, plus Qt Test for the tests. The packages use 6.12.1 |
+| Qt | 6.12 or newer | Qt Quick and Qt Network, plus Qt Test for the tests. The packages use 6.12.1 |
 | CMake | 3.25 or newer | The AppImage needs CPack 4.2 or newer |
 | Compiler | C++20 | MinGW-w64 15.1 on Windows, see below |
 | Ninja | any | Not needed for iOS, which uses Xcode |
 | Node.js | any | Only for the tests of the browser engine |
+| OpenSSL 3 | any | Only for the AppImage, which contains it |
+| Perl, make | any | Only for Android, to build OpenSSL. The build machine has to run Linux or macOS |
 
 **Windows:** The build stops with any compiler other than MinGW. The MSVC runtime is proprietary and must not be part of a GPL package.
 
@@ -32,6 +34,7 @@ If CMake does not find Qt, add `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<kit>`.
 |---|---|---|
 | `APP_VERSION` | `0.0.0` | Version of the app and its packages, set by the release workflow |
 | `BUNDLE_STOCKFISH` | `ON` | Download Stockfish. `OFF` builds faster and offline, but without an engine and without packages |
+| `STOCKFISH_EMBEDDED_TEST` | `ON` | On Linux, also build and test Stockfish as a library, as on iOS |
 | `STOCKFISH_WEB_TEST` | empty | Browser variants to test with Node.js: `lite`, `full` or `"lite;full"` |
 | `STOCKFISH_DOWNLOADS` | `<build>/downloads` | Folder for the downloaded archives, can be shared by several builds |
 
@@ -101,7 +104,7 @@ A Qt from the Linux distribution (prefix `/usr`) is not bundled. Use the Qt from
 
 | Workflow | Runs | Does |
 |---|---|---|
-| `ci.yml` | on pull requests that are not drafts | Checks branch name and title, searches for credentials, runs `scripts/check.sh` unless only documentation changed |
+| `ci.yml` | on pull requests that are not drafts | Checks branch name and title, searches for credentials, runs `scripts/check.sh` unless only documentation changed. Tests Stockfish as a library and in the browser variant only if the change concerns the engine |
 | `build.yml` | manually, only from `main` | Builds test packages for the selected platform, kept for three days |
 | `release.yml` | manually, only from `main` | Builds the packages for all platforms and publishes them as a new version |
 

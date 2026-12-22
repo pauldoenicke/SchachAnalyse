@@ -16,7 +16,12 @@ file(COPY ${LICENSE_TEXTS} "${PROJECT_SOURCE_DIR}/licenses/third-party-android.t
 # Android only starts programs from the folder for native libraries, hence name and place.
 configure_file("${STOCKFISH_PROGRAM}" "${android_package}/libs/${CMAKE_ANDROID_ARCH_ABI}/libstockfish.so" COPYONLY)
 
+# For https. Android itself offers apps no such library.
+include(AndroidOpenSsl)
+add_dependencies(SchachAnalyse AndroidOpenSsl)
+
 set_target_properties(SchachAnalyse PROPERTIES
+  QT_ANDROID_EXTRA_LIBS "${ANDROID_OPENSSL_LIBRARIES}"
   QT_ANDROID_PACKAGE_NAME ${APP_ID}
   QT_ANDROID_PACKAGE_SOURCE_DIR "${android_package}"
   QT_ANDROID_APP_NAME "SchachAnalyse"
