@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Die .ipa packt der Workflow direkt aus dem Build-Ordner.
+# The workflow packs the .ipa directly from the build folder.
 
 include(AppleBundle)
 set(symbole "${CMAKE_CURRENT_LIST_DIR}/Assets.xcassets")

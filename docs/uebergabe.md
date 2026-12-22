@@ -20,7 +20,7 @@ Erledigt: CI für Pull Requests, Repo-Einstellungen (nur Squash-Merge, Commit-Te
 
 ## Was der Nutzer will
 
-- Antworten auf Deutsch.
+- Antworten auf Deutsch. Commits, PR-Titel und Kommentare im Code auf Englisch.
 - Aufbau und Bedienung orientieren sich an gängigen Schachportalen, vor allem Chess.com. Figuren, Icons und Name sind eigene Arbeit, dazu kommt der Import eigener Figurenordner.
 - Alles anpassbar: Brett, Figuren, Farben, Hell und Dunkel.
 - Native Desktop-App für macOS, Linux und Windows, dazu dieselbe Oberfläche im Browser. Responsiv.

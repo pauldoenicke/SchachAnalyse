@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       veroeffentlichen:
-        description: Als neue Version veröffentlichen (sonst nur Pakete zum Testen bauen)
+        description: Publish as a new version (otherwise only build packages for testing)
         type: boolean
         default: false
 

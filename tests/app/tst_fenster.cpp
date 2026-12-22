@@ -35,7 +35,7 @@ void TestFenster::laedtOhneQmlFehler()
     QVERIFY2(!engine.rootObjects().isEmpty(), qPrintable(fehler.join('\n')));
     auto *fenster = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
     QVERIFY(fenster);
-    // Erst beim Zeichnen zeigen sich Fehler, die das Laden allein nicht auslöst.
+    // Some errors only show up when rendering, not when loading.
     QVERIFY(QTest::qWaitForWindowExposed(fenster));
     QVERIFY(!fenster->grabWindow().isNull());
 

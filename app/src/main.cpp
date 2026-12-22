@@ -10,7 +10,7 @@ int main(int argc, char *argv[])
     benenneAnwendung();
 
     QQmlApplicationEngine engine;
-    // Ohne Fenster liefe die App sonst unsichtbar weiter.
+    // Without a window the app would otherwise keep running invisibly.
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     ladeFenster(engine);

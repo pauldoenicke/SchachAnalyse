@@ -7,9 +7,9 @@ install(FILES "${PROJECT_SOURCE_DIR}/assets/icons/app.svg"
 install(FILES ${LIZENZTEXTE} DESTINATION share/doc/schachanalyse)
 
 set(QT_MITLIEFERN_OPTIONEN
-  # Qt liefert sonst nur X11 mit.
+  # By default Qt only includes X11.
   INCLUDE_PLUGINS qwayland
-  # Diese Bibliotheken braucht Qt unter X11, auf vielen Systemen fehlen sie aber.
+  # Qt needs these libraries on X11, but many systems lack them.
   POST_INCLUDE_REGEXES
     "/libxcb-(cursor|icccm|image|keysyms|render-util|util)[.]so" "/libxkbcommon-x11[.]so"
 )
@@ -17,6 +17,6 @@ include(QtMitliefern)
 
 set(CPACK_GENERATOR AppImage)
 set(PAKET_ZIEL linux-x86_64)
-# CPack vergleicht den Namen mit dem Eintrag "Icon" der .desktop-Datei.
+# CPack compares the name with the "Icon" entry of the .desktop file.
 set(CPACK_PACKAGE_ICON ${APP_ID}.svg)
 include(Installer)

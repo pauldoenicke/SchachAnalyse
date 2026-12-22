@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Prüft .github/scripts/next-version.sh in eigenen Repos im Temp-Ordner.
+# Tests .github/scripts/next-version.sh in its own repos in the temp folder.
 set -euo pipefail
 
 skript=$(cd "$(dirname "$0")/../.." && pwd)/.github/scripts/next-version.sh
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 
-# Unabhängig von den Git-Einstellungen des Rechners, etwa Hooks oder Signaturen.
+# Independent of the machine's Git settings, such as hooks or signatures.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
 fehler=0
 
-# pruefe <Fall> <erwartete Version> <Schritt>... Ein Schritt "tag:v1.0.0" setzt einen Tag,
-# alles andere ist der Titel eines Commits.
+# pruefe <case> <expected version> <step>... A step "tag:v1.0.0" sets a tag,
+# anything else is the title of a commit.
 pruefe() {
   local fall=$1 erwartet=$2 repo ergebnis schritt
   shift 2

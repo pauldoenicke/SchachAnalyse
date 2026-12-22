@@ -3,7 +3,7 @@
 
 class QQmlApplicationEngine;
 
-// Setzt Name, Version und Kennung der laufenden Anwendung.
+// Sets name, version and ID of the running application.
 void benenneAnwendung();
 
 void ladeFenster(QQmlApplicationEngine &engine);

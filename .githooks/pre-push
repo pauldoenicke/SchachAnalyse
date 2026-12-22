@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prüft alle neuen Commits vor dem Push. Einmal je Klon aktivieren:
+# Checks all new commits before a push. Enable once per clone:
 #   git config core.hooksPath .githooks
 set -uo pipefail
 
@@ -14,7 +14,7 @@ melde() {
 }
 
 while read -r _ lokal _ _; do
-  [[ $lokal =~ ^0+$ ]] && continue # Branch wird gelöscht
+  [[ $lokal =~ ^0+$ ]] && continue # Branch is being deleted
   while read -r commit; do
     kurz=${commit:0:7}
     while read -r adresse; do
@@ -28,7 +28,7 @@ while read -r _ lokal _ _; do
       grep -E '(^|/)\.env(\..*)?$|\.(pem|key|p12|pfx|keystore|jks|mobileprovision)$')
     [[ -n $dateien ]] && melde "Commit $kurz enthält eine Datei für Zugangsdaten: $dateien"
 
-    # Der Fund selbst wird nicht ausgegeben, damit er nicht in Logs landet.
+    # The finding itself is not printed so that it does not end up in logs.
     neu=$(git show --format= -U0 "$commit" | grep '^+')
     if grep -qE -e "$geheim" <<<"$neu" || grep -qiE -e "$zuweisung" <<<"$neu"; then
       melde "Commit $kurz enthält vermutlich Zugangsdaten."

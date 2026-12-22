@@ -26,6 +26,7 @@ Schachanalyse mit Qt 6 und C++20 für macOS, Linux, Windows, Android, iPhone und
 - Pro Arbeitspaket ein Branch von aktuellem `main`: `feature/…`, `fix/…`, `chore/…` oder `docs/…`, in Kleinbuchstaben.
 - Nach `main` geht es nur per Pull Request mit Squash-Merge, wenn `ci-ok` und `pr-regeln` grün sind.
 - Der PR-Titel ist ein Conventional Commit und bestimmt das Release: `feat:` erhöht Minor, `fix:` und `perf:` erhöhen Patch, `!` steht für eine inkompatible Änderung. Andere Typen lösen kein Release aus.
+- **Commits und Kommentare im Code sind auf Englisch.** Das gilt auch für PR-Titel, denn sie werden beim Squash-Merge zur Commit-Nachricht. Doku und sichtbare Texte der App bleiben Deutsch.
 - Auf Feature-Branches der App-Pakete darf die Hauptsitzung committen, pushen und Pull Requests anlegen. Jeder Merge braucht ein ausdrückliches OK des Nutzers.
 - **Absenderadresse bei jedem Merge prüfen:** Vorher fragen, ob im GitHub-Konto „Keep my email addresses private“ an ist, falls das nicht bestätigt ist. Beim Merge die noreply-Adresse vorgeben: `gh pr merge <Nr> --squash --author-email <noreply-Adresse>`. Direkt danach `git fetch` und `git log origin/main -1 --format='%ae %ce'`: Autor muss die noreply-Adresse des Nutzers sein, Committer `noreply@github.com`. Steht dort eine andere Adresse, nichts weiter mergen und den Nutzer sofort informieren.
 

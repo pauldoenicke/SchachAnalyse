@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Installiert die nötigen Teile von Qt neben der App.
-# QT_MITLIEFERN_OPTIONEN: zusätzliche Angaben der Plattform.
+# Installs the required parts of Qt next to the app.
+# QT_MITLIEFERN_OPTIONEN: additional arguments of the platform.
 
-# Ein Qt aus der Linux-Distribution ist beim Nutzer schon installiert.
+# Users already have Qt installed when it comes from the Linux distribution.
 if(QT6_INSTALL_PREFIX STREQUAL "/usr")
   message(STATUS "Qt kommt vom System und wird bei der Installation nicht mitgeliefert.")
   return()
 endif()
 
-# Sonst landen Sonderzeichen in den Angaben unmaskiert im erzeugten Skript.
+# Otherwise special characters in the arguments end up unescaped in the generated script.
 qt_policy(SET QTP0007 NEW)
 qt_generate_deploy_qml_app_script(
   TARGET SchachAnalyse

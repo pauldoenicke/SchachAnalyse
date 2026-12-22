@@ -4,11 +4,11 @@ on:
   workflow_call:
     inputs:
       version:
-        description: Version der Pakete
+        description: Version of the packages
         type: string
         default: 0.0.0
       signieren:
-        description: APK mit dem Schlüssel aus den Secrets signieren statt mit einer Debug-Signatur
+        description: Sign the APK with the key from the secrets instead of a debug signature
         type: boolean
         default: false
     secrets:
@@ -31,11 +31,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Das AppImage läuft nur auf Systemen, deren glibc mindestens so neu ist wie hier.
+          # The AppImage only runs on systems whose glibc is at least as new as the one here.
           - { os: ubuntu-24.04, name: linux }
           - { os: macos-latest, name: macos }
-          # MinGW, weil die Laufzeit von MSVC einem GPL-Paket nicht beiliegen dürfte. Die Version
-          # des Compilers gibt Qt vor: https://doc.qt.io/qt-6/supported-platforms.html
+          # MinGW, because a GPL package must not include the MSVC runtime. Qt dictates the
+          # compiler version: https://doc.qt.io/qt-6/supported-platforms.html
           - os: windows-latest
             name: windows
             arch: win64_mingw
@@ -46,7 +46,7 @@ jobs:
       - name: CMake und appimagetool installieren
         if: matrix.name == 'linux'
         run: |
-          # CPack kann AppImages erst ab CMake 4.2, Ubuntu 24.04 hat 3.31.
+          # CPack supports AppImages from CMake 4.2 on, Ubuntu 24.04 has 3.31.
           pipx install cmake==4.5.1
           pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"
 
@@ -60,7 +60,7 @@ jobs:
           SUMMEN
           chmod +x appimagetool
           pwd >> "$GITHUB_PATH"
-          # Ohne FUSE entpackt sich das AppImage beim Start selbst.
+          # Without FUSE the AppImage extracts itself on startup.
           echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
       - uses: ./.github/actions/qt
         with:
@@ -73,7 +73,7 @@ jobs:
           case $RUNNER_OS in
             Linux) optionen+=("-DCPACK_APPIMAGE_RUNTIME_FILE=$RUNNER_TEMP/appimage/runtime") ;;
             macOS) optionen+=("-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64") ;;
-            # Fester Pfad, denn auf dem Rechner liegt noch ein anderes MinGW.
+            # Fixed path, because the machine has another MinGW installed.
             Windows) optionen+=(-G Ninja "-DCMAKE_CXX_COMPILER=${IQTA_TOOLS//\\//}/mingw1510_64/bin/g++.exe") ;;
           esac
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAPP_VERSION="$APP_VERSION" "${optionen[@]}"
@@ -91,9 +91,9 @@ jobs:
           "$paket" --appimage-extract > /dev/null
           inhalt=$(realpath squashfs-root)
 
-          # Ohne LD_LIBRARY_PATH, sonst käme Qt vom Build-Rechner statt aus dem Paket.
+          # Without LD_LIBRARY_PATH, otherwise Qt would come from the build machine, not the package.
           for plugin in qxcb qwayland; do
-            # Der Ordner der Plugins hängt davon ab, woher Qt kommt.
+            # The plugin folder depends on where Qt comes from.
             datei=$(find "$inhalt" -path "*/plugins/platforms/lib$plugin.so")
             if [ -z "$datei" ]; then
               echo "::error::Das Plugin $plugin liegt nicht im Paket."
@@ -105,7 +105,7 @@ jobs:
               exit 1
             fi
           done
-          # Der Build-Rechner hat diese Bibliotheken selbst, beim Nutzer fehlen sie oft.
+          # The build machine has these libraries itself, users often do not.
           for name in libxcb-{cursor,icccm,image,keysyms,render-util,util} libxkbcommon-x11 libQt6Gui; do
             if [[ $(grep -F "$name.so" qxcb.txt) != *"=> $inhalt/"* ]]; then
               echo "::error::$name kommt nicht aus dem Paket."
@@ -114,13 +114,13 @@ jobs:
             fi
           done
 
-          # Start ohne Qt-Umgebung. Bibliotheken des Systems bleiben dabei sichtbar.
-          # Das Plugin für den Start ohne Bildschirm liegt nicht im Paket.
+          # Start without the Qt environment. System libraries stay visible.
+          # The plugin for starting without a screen is not part of the package.
           ergebnis=0
           env -i PATH="$PATH" HOME="$HOME" APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen \
             QT_QPA_PLATFORM_PLUGIN_PATH="$QT_ROOT_DIR/plugins/platforms" \
             timeout 15 "$paket" || ergebnis=$?
-          # 124: Die App lief, bis timeout sie beendet hat.
+          # 124: the app was running until timeout stopped it.
           [ "$ergebnis" = 124 ]
       - name: Installer prüfen
         if: matrix.name == 'windows'
@@ -132,15 +132,15 @@ jobs:
             '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$ordner`""
           if ($setup.ExitCode -ne 0) { throw "Der Installer endete mit $($setup.ExitCode)." }
 
-          # Keine Laufzeit von Microsoft, sie dürfte einem GPL-Paket nicht beiliegen. Für Mesa
-          # (opengl32sw.dll) und DXC fehlten die Lizenztexte.
+          # No Microsoft runtime, a GPL package must not include it. For Mesa
+          # (opengl32sw.dll) and DXC the license texts would be missing.
           $verboten = Get-ChildItem $ordner -Recurse -File -Include *.dll, *.exe | Where-Object {
             $_.VersionInfo.CompanyName -match 'Microsoft' -or
             $_.Name -match '^(msvcp|vcruntime|concrt|ucrtbase|api-ms-|vc_?redist|d3dcompiler|dxcompiler|dxil|opengl32sw)'
           }
           if ($verboten) { throw "Gehört nicht ins Paket: $($verboten.Name -join ', ')" }
 
-          # Ohne Qt und Compiler des Build-Rechners starten.
+          # Start without Qt and the compiler of the build machine.
           Remove-Item Env:QT_*, Env:QML* -ErrorAction SilentlyContinue
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $app = Start-Process "$ordner\bin\SchachAnalyse.exe" -PassThru
@@ -179,7 +179,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
         with:
-          # Muss zur Qt-Version passen: https://doc.qt.io/qt-6/wasm.html
+          # Must match the Qt version: https://doc.qt.io/qt-6/wasm.html
           version: 5.0.5
       - uses: ./.github/actions/qt
         with:
@@ -208,7 +208,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     env:
-      # Beides muss zur Qt-Version passen: https://doc.qt.io/qt-6/android.html
+      # Both must match the Qt version: https://doc.qt.io/qt-6/android.html
       NDK_VERSION: 30.0.16248370
       ANDROID_PLATTFORM: android-37.0
     steps:
@@ -229,7 +229,7 @@ jobs:
           if [ "$SIGNIEREN" = true ]; then
             art=-DQT_ANDROID_SIGN_APK=ON
           else
-            # Qt lässt eine Release-APK sonst ganz ohne Signatur, dann ist sie nicht installierbar.
+            # Otherwise Qt leaves a release APK unsigned, and it cannot be installed.
             art=-DQT_ANDROID_DEPLOYMENT_TYPE=Debug
           fi
           chmod +x "$QT_ROOT_DIR/bin/qt-cmake"
@@ -282,7 +282,7 @@ jobs:
             -DQT_HOST_PATH="$QT_HOST_PATH" -DAPP_VERSION="$APP_VERSION"
       - name: Bauen ohne Signatur
         run: |
-          # CMake ruft xcodebuild auf und reicht ihm alles nach "--" weiter.
+          # CMake calls xcodebuild and passes on everything after "--".
           cmake --build build --config Release --target SchachAnalyse -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
       - name: Paketieren
         run: |

@@ -5,7 +5,7 @@ CMakeLists.txt.user
 __pycache__/
 .claude/settings.local.json
 
-# Zugangsdaten
+# Credentials
 .env
 .env.*
 *.pem

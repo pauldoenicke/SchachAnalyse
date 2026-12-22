@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Als Bibliothek, damit die Tests dasselbe Fenster laden wie die App.
+# A library, so that the tests load the same window as the app.
 qt_add_library(SchachAnalyseUi STATIC)
 qt_add_qml_module(SchachAnalyseUi
   URI SchachAnalyse
@@ -31,5 +31,5 @@ else()
   set(plattform linux)
 endif()
 include(Lizenztexte)
-# Per include, denn Qt wertet die Eigenschaften der App am Ende dieses Ordners aus.
+# Via include, because Qt evaluates the app's properties at the end of this folder.
 include("${PROJECT_SOURCE_DIR}/packaging/${plattform}/paket.cmake")

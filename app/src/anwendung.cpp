@@ -8,7 +8,7 @@ void benenneAnwendung()
 {
     QGuiApplication::setApplicationName(QStringLiteral("SchachAnalyse"));
     QGuiApplication::setApplicationVersion(QStringLiteral(APP_VERSION));
-    // Damit ordnet Linux das Fenster der .desktop-Datei und ihrem Icon zu.
+    // Lets Linux match the window to the .desktop file and its icon.
     QGuiApplication::setDesktopFileName(QStringLiteral(APP_ID));
 }
 

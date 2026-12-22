@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Das ZIP packt der Workflow aus dem Installationsordner.
+# The workflow packs the ZIP from the install folder.
 
 set(ausgabe "$<TARGET_FILE_DIR:SchachAnalyse>")
 install(FILES

@@ -1,18 +1,18 @@
 name: Qt installieren
-description: Installiert die Qt-Version der App. Für Android, iOS und Browser kommt Qt für den Build-Rechner dazu.
+description: Installs the Qt version of the app. Android, iOS and the browser also need Qt for the build machine.
 
 inputs:
   host:
-    description: Wie bei install-qt-action, leer für den aktuellen Rechner
+    description: Same as in install-qt-action, empty for the current machine
     default: ""
   target:
-    description: desktop, android, ios oder wasm
+    description: desktop, android, ios or wasm
     default: desktop
   arch:
-    description: Wie bei install-qt-action, leer für den Standard des Rechners
+    description: Same as in install-qt-action, empty for the default of the machine
     default: ""
   tools:
-    description: Compiler aus dem Qt-Archiv, wie bei install-qt-action
+    description: Compiler from the Qt archive, same as in install-qt-action
     default: ""
 
 runs:
@@ -26,6 +26,6 @@ runs:
         arch: ${{ inputs.arch }}
         tools: ${{ inputs.tools }}
         cache: true
-        # aqtinstall 3.3 findet Qt 6.12 für Windows und iOS nicht. Entfernen, sobald ein
-        # Release diesen Commit enthält.
+        # aqtinstall 3.3 cannot find Qt 6.12 for Windows and iOS. Remove this once a
+        # release contains this commit.
         aqtsource: git+https://github.com/miurahr/aqtinstall@8e4ea786f8a4f9dc578516738a137dec80a0362c

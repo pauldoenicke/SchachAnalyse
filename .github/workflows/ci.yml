@@ -42,7 +42,7 @@ jobs:
   build:
     needs: pruefen
     if: needs.pruefen.outputs.app == 'true'
-    # Dasselbe System wie für das AppImage in build.yml. Pakete baut nur release.yml.
+    # Same system as for the AppImage in build.yml. Only release.yml builds packages.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +54,7 @@ jobs:
       - name: Testen
         run: ctest --test-dir build --output-on-failure --no-tests=error
 
-  # Einziger Pflicht-Check der Branch-Regel für den Build.
+  # The only required check of the branch rule for the build.
   ci-ok:
     needs: [pruefen, build]
     if: always()
