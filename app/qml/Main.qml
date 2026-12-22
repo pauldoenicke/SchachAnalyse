@@ -2,7 +2,7 @@
 import QtQuick
 
 Window {
-    // Auf dem Handy und im Browser bestimmt das System die Größe.
+    // On phones and in the browser the system determines the size.
     readonly property bool desktop: !["android", "ios", "wasm"].includes(Qt.platform.os)
 
     title: "SchachAnalyse"
@@ -11,6 +11,6 @@ Window {
     minimumWidth: desktop ? 480 : 0
     minimumHeight: desktop ? 640 : 0
     visible: true
-    // Die Palette folgt Hell und Dunkel des Systems.
+    // The palette follows the light and dark mode of the system.
     color: palette.window
 }

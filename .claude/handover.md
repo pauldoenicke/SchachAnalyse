@@ -1,10 +1,10 @@
 # Übergabe
 
-Für eine neue Sitzung, die den bisherigen Chat nicht kennt. Regeln stehen in [CLAUDE.md](../CLAUDE.md), Architektur und Arbeitspakete im [Plan](plan.md), die Prüfliste in den [UI-Regeln](ui-regeln.md). Hier steht, was dort nicht hingehört. Stand: 22.12.2026.
+Für eine neue Sitzung, die den bisherigen Chat nicht kennt. Regeln stehen in [CLAUDE.md](CLAUDE.md), Architektur und Arbeitspakete im [Plan](plan.md), die Prüfliste in den [UI-Regeln](ui-rules.md). Hier steht, was dort nicht hingehört. Stand: 22.12.2026.
 
 ## Wo wir stehen
 
-- Planung und Entwurf sind fertig. Der Nutzer hat die Umsetzung am 22.12.2026 freigegeben. **Paket 1 ist umgesetzt und geprüft** (PR #1). Offen ist der erste Paketbau auf `main` mit Test der `.ipa` auf dem iPhone.
+- Planung und Entwurf sind fertig. Der Nutzer hat die Umsetzung am 22.12.2026 freigegeben. **Paket 1 ist umgesetzt und geprüft** (PR #1). Offen ist der Test der `.ipa` auf dem iPhone, sobald die App steht.
 - Das Repo ist am 22.12.2026 mit sauberer Historie neu angelegt worden. Die Verweise (#1) bis (#3) in den ersten Commits meinen Pull Requests aus dem Vorgänger, neue Nummern beginnen wieder bei 1.
 - Das Repo ist noch privat. Der Nutzer macht es später selbst öffentlich. Bis dahin arbeiten wir so, als wäre es das schon.
 - „Keep my email addresses private“ ist laut Nutzer an. Die Prüfung bei jedem Merge steht in CLAUDE.md.
@@ -20,7 +20,7 @@ Erledigt: CI für Pull Requests, Repo-Einstellungen (nur Squash-Merge, Commit-Te
 
 ## Was der Nutzer will
 
-- Antworten auf Deutsch.
+- Antworten auf Deutsch. Commits, PR-Titel und Kommentare im Code auf Englisch, ebenso README und `docs/`. Dort steht nur Build, Architektur und Code, nichts Persönliches und nichts über Claude. Das liegt in `.claude/`.
 - Aufbau und Bedienung orientieren sich an gängigen Schachportalen, vor allem Chess.com. Figuren, Icons und Name sind eigene Arbeit, dazu kommt der Import eigener Figurenordner.
 - Alles anpassbar: Brett, Figuren, Farben, Hell und Dunkel.
 - Native Desktop-App für macOS, Linux und Windows, dazu dieselbe Oberfläche im Browser. Responsiv.
@@ -36,12 +36,12 @@ Erledigt: CI für Pull Requests, Repo-Einstellungen (nur Squash-Merge, Commit-Te
 
 ## Entwurf
 
-Es gibt genau ein Artifact, und seine vollständige Quelle ist `docs/entwurf/index.html`. Beide sind identisch, zum Weiterarbeiten reicht also die Datei.
+Es gibt genau ein Artifact, und seine vollständige Quelle ist `.claude/design/index.html`. Beide sind identisch, zum Weiterarbeiten reicht also die Datei.
 
 - **Artifact:** <https://claude.ai/artifact/1jDFqjEvUx3qacof11qV3p>, Titel „SchachAnalyse Entwurf“. Es ist privat und nur mit dem Claude-Konto des Nutzers zu öffnen.
 - **Ändern:** zuerst die Datei im Repo, dann dasselbe Artifact aus dieser Datei aktualisieren, kein zweites anlegen. Geht das mit dem dortigen Konto nicht, aus der Datei ein neues Artifact erstellen und den Link hier ersetzen.
 
-`docs/entwurf/index.html` im Browser öffnen, ein Build ist nicht nötig. `chess.js` und die Schrift kommen vom CDN.
+`.claude/design/index.html` im Browser öffnen, ein Build ist nicht nötig. `chess.js` und die Schrift kommen vom CDN.
 
 - **Echt:** Zugregeln, PGN und FEN laden, Klassen und Genauigkeit der Beispielpartie, Highlights, Themes, Menü, Tastenkürzel, Sperre während der Partie.
 - **Simuliert:** Raum und Freund „Alex“ (Zufallszüge), Uhren. Die Präsentation zeigt immer die Beispielpartie.
@@ -68,7 +68,8 @@ Es gibt genau ein Artifact, und seine vollständige Quelle ist `docs/entwurf/ind
 ## Getestet und nicht getestet
 
 - **Getestet:** `next-version.sh` mit zehn Fällen (nur Doku, erstes `feat`, `fix`, Vorabversionen, inkompatible Änderung vor und nach 1.0.0 und weitere), der Push-Hook mit acht Fällen, der Entwurf in Chromium bei 1360, 900 und 375 px Breite.
-- **Gelaufen:** die Prüfungen in `ci.yml` und `pr-regeln.yml`. **Nie gelaufen:** der Paketbau in `build.yml`, er ist erst nach dem Merge von Paket 1 möglich. Beim ersten Lauf sind Korrekturen wahrscheinlich.
+- **Erster Paketbau am 22.12.2026:** Windows (samt Installation und Start), Android und Browser bauen, nur das Hochladen scheiterte am vollen Artefakt-Speicher des Kontos. Linux baut, die Prüfung des AppImage ist seitdem korrigiert, aber nicht erneut gelaufen. macOS und iPhone sind nie gestartet, GitHub hatte keinen Mac-Rechner frei.
+- **Nächster Paketbau erst, wenn die App steht** (Wunsch des Nutzers, kostenloses Kontingent). Fehler der Systeme werden dann gesammelt behoben.
 - **Nicht geprüft:** Entwurf in Safari und Firefox, 200 % Schriftgröße, Screenreader.
 
 ## Entscheidungen des Nutzers
@@ -104,9 +105,9 @@ Ein unabhängiger Agent ohne Vorwissen hat beide Branches am 22.12.2026 geprüft
 ## Start-Prompt für eine neue Sitzung
 
 ```text
-Du übernimmst SchachAnalyse. Lies zuerst CLAUDE.md, docs/uebergabe.md, docs/plan.md und docs/ui-regeln.md. Liegen die drei letzten noch nicht auf main, findest du sie auf dem Branch docs/plan-entwurf.
+Du übernimmst SchachAnalyse. Lies zuerst .claude/CLAUDE.md, .claude/handover.md, .claude/plan.md und .claude/ui-rules.md. Liegen die drei letzten noch nicht auf main, findest du sie auf dem Branch docs/plan-entwurf.
 
-Arbeite die Liste „Offene Themen“ in docs/uebergabe.md der Reihe nach ab. Prüfe vorher, was davon schon erledigt ist. Mach selbstständig weiter, bis du etwas von mir brauchst.
+Arbeite die Liste „Offene Themen“ in .claude/handover.md der Reihe nach ab. Prüfe vorher, was davon schon erledigt ist. Mach selbstständig weiter, bis du etwas von mir brauchst.
 
 Frag mich ausdrücklich, bevor du etwas nach main mergst, das Ruleset importierst, Repo-Einstellungen änderst oder mit App-Code beginnst. Bei der App bist du Orchestrator: Je Paket setzt ein Subagent um, du prüfst Diff und Tests.
 

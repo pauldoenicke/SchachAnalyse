@@ -1,8 +1,12 @@
 name: CI
 
+# GitHub rounds every job up to a full minute. That is why there is only one job, and drafts
+# do not start it. Run scripts/check.sh locally before pushing.
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
   contents: read
@@ -12,60 +16,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pruefen:
-    runs-on: ubuntu-latest
-    outputs:
-      app: ${{ steps.app.outputs.vorhanden }}
+  # The only required check of the branch rule.
+  ci-ok:
+    if: ${{ !github.event.pull_request.draft }}
+    # Same system as for the AppImage in build.yml. Only release.yml builds packages.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
+      - name: Check branch name and title
+        if: github.event_name == 'pull_request'
+        run: |
+          types='feat|fix|perf|refactor|test|docs|build|ci|chore'
+          ok=0
+          if ! grep -qE '^(feature|fix|chore|docs)/[a-z0-9][a-z0-9._-]*$' <<<"$BRANCH"; then
+            echo "::error::Branch '$BRANCH' must be named feature/…, fix/…, chore/… or docs/… (lower case)."
+            ok=1
+          fi
+          if ! grep -qE "^($types)(\([^)]+\))?!?: .+" <<<"$TITLE"; then
+            echo "::error::The title must be a Conventional Commit, for example 'feat: explain blunders'."
+            ok=1
+          fi
+          exit $ok
+        env:
+          BRANCH: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Nach Zugangsdaten suchen
+      - name: Search for credentials
         run: |
           docker run --rm -v "$PWD:/repo" \
             ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             git /repo --redact --no-banner
-      - name: Skripte prüfen
-        run: shellcheck .github/scripts/*.sh .githooks/pre-push tests/scripts/*.sh
-      - name: Versionsskript testen
-        run: tests/scripts/next-version-test.sh
-      - name: Gibt es schon App-Code?
-        id: app
+      - name: Does the change affect more than documentation?
+        id: change
         run: |
-          if [ -f CMakeLists.txt ]; then
-            echo "vorhanden=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "vorhanden=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Noch kein CMakeLists.txt, der App-Build wird übersprungen."
+          files=$(git diff --name-only HEAD^1 HEAD)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || grep -qvE '^(docs|\.claude)/|\.md$' <<<"$files"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
           fi
-
-  build:
-    needs: pruefen
-    if: needs.pruefen.outputs.app == 'true'
-    # Dasselbe System wie für das AppImage in build.yml. Pakete baut nur release.yml.
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
       - uses: ./.github/actions/qt
-      - name: Konfigurieren
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-      - name: Bauen
-        run: cmake --build build --parallel
-      - name: Testen
-        run: ctest --test-dir build --output-on-failure --no-tests=error
-
-  # Einziger Pflicht-Check der Branch-Regel für den Build.
-  ci-ok:
-    needs: [pruefen, build]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Ergebnis zusammenfassen
-        run: |
-          echo "pruefen: $PRUEFEN, build: $BUILD (App vorhanden: $APP)"
-          [ "$PRUEFEN" = success ]
-          if [ "$APP" = true ]; then [ "$BUILD" = success ]; fi
-        env:
-          PRUEFEN: ${{ needs.pruefen.result }}
-          BUILD: ${{ needs.build.result }}
-          APP: ${{ needs.pruefen.outputs.app }}
+        if: steps.change.outputs.code
+      - name: Build and test
+        if: steps.change.outputs.code
+        run: scripts/check.sh

@@ -1,6 +1,6 @@
 # UI-Regeln
 
-Jede UI-Änderung wird gegen diese Liste geprüft. Eine Regel ist erfüllt, verletzt oder nicht betroffen. Verletzte Regeln blockieren den PR. Maßstab für Aufbau und Verhalten ist der [Entwurf](entwurf/index.html).
+Jede UI-Änderung wird gegen diese Liste geprüft. Eine Regel ist erfüllt, verletzt oder nicht betroffen. Verletzte Regeln blockieren den PR. Maßstab für Aufbau und Verhalten ist der [Entwurf](design/index.html).
 
 ## Layout
 

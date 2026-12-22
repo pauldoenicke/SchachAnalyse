@@ -1,27 +1,27 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 if(NOT MINGW)
-  message(FATAL_ERROR "Unter Windows bitte mit MinGW bauen: "
-    "Die Laufzeit von MSVC dürfte einem GPL-Paket nicht beiliegen.")
+  message(FATAL_ERROR "Please build with MinGW on Windows: "
+    "A GPL package must not include the MSVC runtime.")
 endif()
 
 set_target_properties(SchachAnalyse PROPERTIES WIN32_EXECUTABLE TRUE)
 target_sources(SchachAnalyse PRIVATE "${CMAKE_CURRENT_LIST_DIR}/app.rc")
 
 install(TARGETS SchachAnalyse)
-install(FILES ${LIZENZTEXTE} DESTINATION lizenzen)
-# Die Laufzeit von MinGW legt windeployqt von selbst bei.
-# Qt Quick zeichnet hier mit Direct3D 11. Mesa (opengl32sw.dll) und den Shader-Compiler für
-# Direct3D 12 braucht es dafür nicht. d3dcompiler_47.dll lädt Qt nur aus dem System, dort
-# liegt sie seit Windows 8.1.
-set(QT_MITLIEFERN_OPTIONEN
+install(FILES ${LICENSE_TEXTS} DESTINATION licenses)
+# windeployqt adds the MinGW runtime on its own.
+# Qt Quick renders with Direct3D 11 here. That needs neither Mesa (opengl32sw.dll) nor the
+# shader compiler for Direct3D 12. Qt loads d3dcompiler_47.dll only from the system, which
+# has included it since Windows 8.1.
+set(BUNDLE_QT_OPTIONS
   DEPLOY_TOOL_OPTIONS --no-opengl-sw --no-system-dxc-compiler --no-system-d3d-compiler
 )
-include(QtMitliefern)
+include(BundleQt)
 
 set(CPACK_GENERATOR INNOSETUP)
-set(PAKET_ZIEL windows-x64)
-# Daran erkennt der Installer die Vorversion. Ohne Angabe steckt die Versionsnummer darin.
+set(PACKAGE_TARGET windows-x64)
+# The installer recognizes the previous version by this. By default it contains the version number.
 set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY ${APP_ID})
 set(CPACK_PACKAGE_INSTALL_DIRECTORY ${PROJECT_NAME})
 set(CPACK_PACKAGE_EXECUTABLES SchachAnalyse SchachAnalyse)
@@ -30,6 +30,6 @@ set(CPACK_INNOSETUP_RUN_EXECUTABLES SchachAnalyse)
 set(CPACK_INNOSETUP_LANGUAGES german)
 set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
 set(CPACK_INNOSETUP_ICON_FILE "${CMAKE_CURRENT_LIST_DIR}/app.ico")
-# Die GPL verlangt keine Zustimmung zur Nutzung.
+# The GPL does not require users to accept it.
 set(CPACK_INNOSETUP_IGNORE_LICENSE_PAGE ON)
 include(Installer)

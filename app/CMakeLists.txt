@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Als Bibliothek, damit die Tests dasselbe Fenster laden wie die App.
+# A library, so that the tests load the same window as the app.
 qt_add_library(SchachAnalyseUi STATIC)
 qt_add_qml_module(SchachAnalyseUi
   URI SchachAnalyse
   QML_FILES
     qml/Main.qml
   SOURCES
-    src/anwendung.cpp
-    src/anwendung.h
+    src/application.cpp
+    src/application.h
 )
 target_compile_definitions(SchachAnalyseUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
 target_include_directories(SchachAnalyseUi PUBLIC src)
@@ -18,18 +18,18 @@ qt_add_executable(SchachAnalyse src/main.cpp)
 target_link_libraries(SchachAnalyse PRIVATE SchachAnalyseUi SchachAnalyseUiplugin)
 
 if(ANDROID)
-  set(plattform android)
+  set(platform android)
 elseif(IOS)
-  set(plattform ios)
+  set(platform ios)
 elseif(EMSCRIPTEN)
-  set(plattform web)
+  set(platform web)
 elseif(APPLE)
-  set(plattform macos)
+  set(platform macos)
 elseif(WIN32)
-  set(plattform windows)
+  set(platform windows)
 else()
-  set(plattform linux)
+  set(platform linux)
 endif()
-include(Lizenztexte)
-# Per include, denn Qt wertet die Eigenschaften der App am Ende dieses Ordners aus.
-include("${PROJECT_SOURCE_DIR}/packaging/${plattform}/paket.cmake")
+include(LicenseTexts)
+# Via include, because Qt evaluates the app's properties at the end of this folder.
+include("${PROJECT_SOURCE_DIR}/packaging/${platform}/package.cmake")

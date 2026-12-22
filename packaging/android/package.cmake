@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# versionCode must increase with every version and be at least 1: MMMmmmppp + 1,
+# so 1.2.3 -> 1002004. Unique as long as minor and patch stay below 1000.
+if(PROJECT_VERSION_MINOR GREATER 999 OR PROJECT_VERSION_PATCH GREATER 999)
+  message(FATAL_ERROR "Minor and patch must stay below 1000 for the versionCode.")
+endif()
+math(EXPR version_code
+  "${PROJECT_VERSION_MAJOR} * 1000000 + ${PROJECT_VERSION_MINOR} * 1000 + ${PROJECT_VERSION_PATCH} + 1")
+
+# Qt copies this folder into the APK, where the license texts are in assets/licenses.
+set(android_package "${CMAKE_CURRENT_BINARY_DIR}/android-package")
+file(COPY "${CMAKE_CURRENT_LIST_DIR}/res" DESTINATION "${android_package}")
+file(COPY ${LICENSE_TEXTS} DESTINATION "${android_package}/assets/licenses")
+
+set_target_properties(SchachAnalyse PROPERTIES
+  QT_ANDROID_PACKAGE_NAME ${APP_ID}
+  QT_ANDROID_PACKAGE_SOURCE_DIR "${android_package}"
+  QT_ANDROID_APP_NAME "SchachAnalyse"
+  QT_ANDROID_APP_ICON "@mipmap/ic_launcher"
+  QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
+  QT_ANDROID_VERSION_CODE ${version_code}
+  # Android 10: the official Stockfish is built for it.
+  QT_ANDROID_MIN_SDK_VERSION 29
+  # Newest version supported by Qt 6.12. Without it, Qt would compile against the highest
+  # installed one, which includes betas on the GitHub machines.
+  QT_ANDROID_TARGET_SDK_VERSION 37
+  QT_ANDROID_COMPILE_SDK_VERSION 37.0
+)

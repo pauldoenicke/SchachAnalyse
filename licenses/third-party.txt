@@ -1,8 +1,8 @@
-Drittanbieter-Software in den Paketen mit Qt 6.12.1, erzeugt mit scripts/drittanbieter.py
+Third-party software in the packages with Qt 6.12.1, generated with scripts/third_party_licenses.py
 
 ================================================================================
 D3D12 Memory Allocator v3.1.0
-Lizenz: MIT License
+License: MIT License
 Copyright (c) 2019-2026 Advanced Micro Devices, Inc. All rights reserved.
 
 --------------------------------------------------------------------------------
@@ -28,7 +28,7 @@ THE SOFTWARE.
 
 ================================================================================
 Vulkan Memory Allocator 3.3.0
-Lizenz: MIT License
+License: MIT License
 Copyright (c) 2017-2025 Advanced Micro Devices, Inc. All rights reserved.
 
 --------------------------------------------------------------------------------
@@ -54,7 +54,7 @@ THE SOFTWARE.
 
 ================================================================================
 Native Style for Android
-Lizenz: Apache License 2.0
+License: Apache License 2.0
 Copyright (C) 2005 The Android Open Source Project
 
 --------------------------------------------------------------------------------
@@ -72,7 +72,7 @@ limitations under the License.
 
 ================================================================================
 BLAKE2 (reference implementation) ed1974ea83433eba7b2d95c5dcd9ac33cb847913
-Lizenz: Creative Commons Zero v1.0 Universal or Apache License 2.0
+License: Creative Commons Zero v1.0 Universal or Apache License 2.0
 Copyright 2012, Samuel Neves <sneves@dei.uc.pt>
 
 --------------------------------------------------------------------------------
@@ -398,7 +398,7 @@ For more information, please see
 
 ================================================================================
 Efficient Binary-Decimal and Decimal-Binary Conversion Routines for IEEE Doubles 3.4.0
-Lizenz: BSD 3-clause "New" or "Revised" License
+License: BSD 3-clause "New" or "Revised" License
 Copyright 2006-2012, the V8 project authors
 
 --------------------------------------------------------------------------------
@@ -431,7 +431,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
 Easing Equations by Robert Penner
-Lizenz: BSD 3-clause "New" or "Revised" License
+License: BSD 3-clause "New" or "Revised" License
 Copyright (c) 2001 Robert Penner
 
 --------------------------------------------------------------------------------
@@ -463,11 +463,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
 Emoji Segmenter 0.4.0
-Lizenz: Apache License 2.0
+License: Apache License 2.0
 Copyright 2019 Google LLC
 
 Apache Tika MimeType Definitions c29724782854bb5a319f4a1940d0828a58ace3f9
-Lizenz: Apache License 2.0
+License: Apache License 2.0
 Copyright 2026 The Apache Software Foundation
 
 --------------------------------------------------------------------------------
@@ -535,7 +535,7 @@ limitations under the License.
 
 ================================================================================
 forkfd
-Lizenz: MIT License
+License: MIT License
 Copyright (C) 2016 Intel Corporation
 Copyright (C) 2015 Klarälvdalens Datakonsult AB, a KDAB Group company, info@kdab.com
 
@@ -563,7 +563,7 @@ THE SOFTWARE.
 
 ================================================================================
 Freetype 2 2.15.0
-Lizenz: Freetype Project License or GNU General Public License v2.0 only
+License: Freetype Project License or GNU General Public License v2.0 only
 Copyright (c) 2007-2014 Adobe Systems Incorporated
 Copyright (c) 2004-2026 Albert Chin-A-Young
 Copyright (c) 2018-2026 Armin Hasitzka, David Turner, Robert Wilhelm, and Werner Lemberg
@@ -596,7 +596,7 @@ Copyright (c) 2022-2026 David Turner, Robert Wilhelm, Werner Lemberg, George Wil
 Copyright (C) 2009, 2023  Red Hat, Inc.
 
 Anti-aliasing rasterizer from FreeType 2
-Lizenz: Freetype Project License or GNU General Public License v2.0 only
+License: Freetype Project License or GNU General Public License v2.0 only
 Copyright 2000-2016 by David Turner, Robert Wilhelm, and Werner Lemberg.
 
 --------------------------------------------------------------------------------
@@ -1159,7 +1159,7 @@ Public License instead of this License.
 
 ================================================================================
 Freetype 2 - zlib
-Lizenz: zlib License
+License: zlib License
 Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler
 
 --------------------------------------------------------------------------------
@@ -1186,7 +1186,7 @@ jloup@gzip.org          madler@alumni.caltech.edu
 
 ================================================================================
 Freetype 2 - Bitmap Distribution Format (BDF) support
-Lizenz: MIT License
+License: MIT License
 Copyright (c) 2000 Computing Research Labs, New Mexico State University
 Copyright (c) 2001-2014 Francesco Zappa Nardelli
 
@@ -1237,7 +1237,7 @@ THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 Freetype 2 - Portable Compiled Format (PCF) support
-Lizenz: MIT License and MIT Open Group variant
+License: MIT License and MIT Open Group variant
 Copyright (c) 2001, 2012 David Turner, Robert Wilhelm, and Werner Lemberg
 Copyright (c) 2000-2014 Francesco Zappa Nardelli
 Copyright (c) 1990, 1994, 1998 The Open Group
@@ -1290,7 +1290,7 @@ in this Software without prior written authorization from The Open Group.
 
 ================================================================================
 HarfBuzz-NG 15.1.0
-Lizenz: MIT License
+License: MIT License
 Copyright © 2010-2022  Google, Inc.
 Copyright © 2015-2020  Ebrahim Byagowi
 Copyright © 2019,2020  Facebook, Inc.
@@ -1355,7 +1355,7 @@ PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 
 ================================================================================
 sRGB color profile icc file
-Lizenz: International Color Consortium License
+License: International Color Consortium License
 Copyright International Color Consortium, 2015
 
 --------------------------------------------------------------------------------
@@ -1372,7 +1372,7 @@ shall not be misrepresented as the original profile.
 
 ================================================================================
 LibJPEG-turbo 3.2.1
-Lizenz: Independent JPEG Group License and BSD 3-Clause "New" or "Revised" License
+License: Independent JPEG Group License and BSD 3-Clause "New" or "Revised" License
 
 --------------------------------------------------------------------------------
 libjpeg-turbo Licenses
@@ -1560,7 +1560,7 @@ assumed by the product vendor.
 
 ================================================================================
 LibPNG 1.6.59
-Lizenz: libpng License and PNG Reference Library version 2
+License: libpng License and PNG Reference Library version 2
 Copyright (c) 1995-2026 The PNG Reference Library Authors
 Copyright (c) 2000-2026 Cosmin Truta
 Copyright (c) 1998-2018 Glenn Randers-Pehrson
@@ -1722,7 +1722,7 @@ be appreciated.
 
 ================================================================================
 The Public Suffix List 2026-05-14_08-35-31_UTC
-Lizenz: Mozilla Public License 2.0
+License: Mozilla Public License 2.0
 The list was originally provided by Jo Hermans <jo.hermans@gmail.com>.
 It is now maintained on github (https://github.com/publicsuffix/list).
 
@@ -2103,7 +2103,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 ================================================================================
 libpsl - C library to handle the Public Suffix List 664f3dc85259ec65e30248a61fa1c45b7b0e4c3f
-Lizenz: BSD 3-clause "New" or "Revised" License
+License: BSD 3-clause "New" or "Revised" License
 Copyright 2014-2016 The Chromium Authors. All rights reserved.
 
 --------------------------------------------------------------------------------
@@ -2140,21 +2140,21 @@ Copyright 2014-2016 The Chromium Authors. All rights reserved.
 
 ================================================================================
 MD4
-Lizenz: Public Domain
+License: Public Domain
 Written by Alexander Peslyak - better known as Solar Designer <solar@openwall.com> - in 2001, and placed in the public domain. There's absolutely no warranty.
 
 MD5
-Lizenz: Public Domain
+License: Public Domain
 Written by Colin Plumb in 1993, no copyright is claimed. Ian Jackson <ian@chiark.greenend.org.uk>.
 
 SipHash Algorithm
-Lizenz: Creative Commons Zero v1.0 Universal
+License: Creative Commons Zero v1.0 Universal
 Copyright (C) 2012-2014 Jean-Philippe Aumasson
 Copyright (C) 2012-2014 Daniel J. Bernstein <djb@cr.yp.to>
 Copyright (C) 2016 Intel Corporation
 
 tl::expected 41d3e1f48d682992a2230b2a715bca38b848b269
-Lizenz: Creative Commons Zero v1.0 Universal
+License: Creative Commons Zero v1.0 Universal
 To the extent possible under law, Sy Brand has waived all copyright and related or neighboring rights to the expected library. This work is published from: United Kingdom.
 
 --------------------------------------------------------------------------------
@@ -2282,7 +2282,7 @@ express Statement of Purpose.
 
 ================================================================================
 MD4C 0.6.0
-Lizenz: MIT License
+License: MIT License
 Copyright © 2016-2026 Martin Mitáš
 
 --------------------------------------------------------------------------------
@@ -2310,7 +2310,7 @@ IN THE SOFTWARE.
 
 ================================================================================
 PCRE2 10.49
-Lizenz: BSD 3-clause "New" or "Revised" License with PCRE2 binary-like Packages Exception
+License: BSD 3-clause "New" or "Revised" License with PCRE2 binary-like Packages Exception
 Copyright (c) 1997-2007 University of Cambridge
 Copyright (c) 2007-2024 Philip Hazel
 Copyright (c) 2010-2024 Zoltan Herczeg
@@ -2423,7 +2423,7 @@ PCRE2 independently.
 
 ================================================================================
 PCRE2 - Stack-less Just-In-Time Compiler 10.49
-Lizenz: BSD 2-clause "Simplified" License
+License: BSD 2-clause "Simplified" License
 Copyright Zoltan Herczeg
 
 --------------------------------------------------------------------------------
@@ -2455,7 +2455,7 @@ Copyright Zoltan Herczeg
 
 ================================================================================
 Pixman 0.17.12
-Lizenz: MIT License
+License: MIT License
 Copyright © 2009 Nokia Corporation
 
 --------------------------------------------------------------------------------
@@ -2482,7 +2482,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 Secure Hash Algorithms SHA-384 and SHA-512
-Lizenz: BSD 3-clause "New" or "Revised" License
+License: BSD 3-clause "New" or "Revised" License
 Copyright (c) 2011 IETF Trust and the persons identified as authors of the code.
 
 --------------------------------------------------------------------------------
@@ -2523,7 +2523,7 @@ EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
 Secure Hash Algorithm SHA-1
-Lizenz: Public Domain
+License: Public Domain
 Copyright (C) Dominik Reichl <dominik.reichl@t-online.de>
 Copyright (C) 2016 The Qt Company Ltd
 
@@ -2534,7 +2534,7 @@ Web: http://www.dominik-reichl.de/
 
 ================================================================================
 Secure Hash Algorithm SHA-3 - brg_endian 1.0.0
-Lizenz: BSD 2-clause "Simplified" License
+License: BSD 2-clause "Simplified" License
 Copyright (c) 1998-2013, Brian Gladman, Worcester, UK. All rights reserved.
 
 --------------------------------------------------------------------------------
@@ -2555,7 +2555,7 @@ and fitness for purpose.
 
 ================================================================================
 Secure Hash Algorithm SHA-3 - Keccak 3.2
-Lizenz: Creative Commons Zero v1.0 Universal
+License: Creative Commons Zero v1.0 Universal
 Guido Bertoni, Joan Daemen, Michaël Peeters and Gilles Van Assche.
 To the extent possible under law, the implementers have waived all copyright
 and related or neighboring rights to the source code in this file.
@@ -2663,7 +2663,7 @@ d. Affirmer understands and acknowledges that Creative Commons is not a party to
 
 ================================================================================
 TinyCBOR 7.1
-Lizenz: MIT License
+License: MIT License
 Copyright (C) 2015-2026 Intel Corporation
 
 --------------------------------------------------------------------------------
@@ -2691,7 +2691,7 @@ SOFTWARE.
 
 ================================================================================
 DejaVu Fonts 2.37
-Lizenz: Bitstream Vera Font License
+License: Bitstream Vera Font License
 Copyright (c) 2003 by Bitstream, Inc
 Copyright (c) 2006 by Tavmjong Bah
 (c) American Mathematical Society
@@ -2887,7 +2887,7 @@ $Id$
 
 ================================================================================
 Wayland KDE DBus Menu Protocol 1
-Lizenz: GNU Lesser General Public License 2.1 or later
+License: GNU Lesser General Public License 2.1 or later
 Copyright 2017 David Edmundson
 
 --------------------------------------------------------------------------------
@@ -3362,7 +3362,7 @@ That's all there is to it!
 
 ================================================================================
 Wayland Color Management Protocol 1
-Lizenz: MIT License
+License: MIT License
 Copyright 2019 Sebastian Wick
 Copyright 2019 Erwin Burema
 Copyright 2020 AMD
@@ -3371,110 +3371,110 @@ Copyright 2024 Xaver Hugl
 Copyright 2022-2025 Red Hat, Inc.
 
 Wayland Fractional Scale Protocol 1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2022 Kenny Levinsen
 
 Wayland Fullscreen Shell Protocol unstable v1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2016 Yong Bakos
 Copyright © 2015 Jason Ekstrand
 Copyright © 2015 Jonas Ådahl
 
 Wayland Linux Dmabuf V1 Protocol v1, version 5
-Lizenz: MIT License
+License: MIT License
 Copyright © 2014, 2015 Collabora, Ltd.
 
 Wayland Linux Dmabuf Unstable V1 Protocol unstable v1, version 3
-Lizenz: MIT License
+License: MIT License
 Copyright © 2014, 2015 Collabora, Ltd.
 
 Wayland Pointer Gestures Protocol unstable v1, version 2
-Lizenz: MIT License
+License: MIT License
 Copyright © 2015, 2016 Red Hat
 
 Wayland Pointer Warp Protocol version 1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2024 Neal Gompa
 Copyright © 2024 Xaver Hugl
 Copyright © 2024 Matthias Klumpp
 Copyright © 2024 Vlad Zahorodnii
 
 Presentation Time Protocol 1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2013, 2014 Collabora, Ltd.
 
 Wayland Scaler Protocol 2
-Lizenz: MIT License
+License: MIT License
 Copyright © 2013-2014 Collabora, Ltd.
 
 Wayland Session Management Protocol experimental V1
-Lizenz: MIT License
+License: MIT License
 Copyright 2018 Mike Blumenkrantz
 Copyright 2018 Samsung Electronics Co., Ltd
 Copyright 2018 Red Hat Inc.
 
 Wayland Tablet Protocol unstable v2, version 1
-Lizenz: MIT License
+License: MIT License
 Copyright 2014 © Stephen "Lyude" Chandler Paul
 Copyright 2015-2016 © Red Hat, Inc.
 
 Wayland Text Input Protocol v1 unstable v1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2012, 2013 Intel Corporation
 
 Wayland Text Input Protocol unstable v3
-Lizenz: MIT License
+License: MIT License
 Copyright © 2012, 2013 Intel Corporation
 Copyright © 2015, 2016 Jan Arne Petersen
 Copyright © 2017, 2018 Red Hat, Inc.
 Copyright © 2018       Purism SPC
 
 Wayland Viewporter Protocol 1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2013-2016 Collabora, Ltd.
 
 Wayland Protocol 1.24.0
-Lizenz: MIT License
+License: MIT License
 Copyright © 2008-2011 Kristian Høgsberg
 Copyright © 2010-2011 Intel Corporation
 Copyright © 2012-2013 Collabora, Ltd.
 
 Wayland EGLStream Controller Protocol 1.1.1
-Lizenz: MIT License
+License: MIT License
 Copyright (c) 2017, NVIDIA CORPORATION. All rights reserved.
 
 Wlr Data Control Unstable V1 Protocol 2
-Lizenz: MIT License
+License: MIT License
 Copyright © 2018 Simon Ser
 Copyright © 2019 Ivan Molodetskikht
 
 Wayland Primary Selection Protocol 1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2015, 2016 Red Hat
 
 Wayland xdg-activation Protocol unstable v1, version 1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2020 Aleix Pol Gonzalez &lt;aleixpol@kde.org&gt;
 Copyright © 2020 Carlos Garnacho &lt;carlosg@gnome.org&gt;
 
 Wayland xdg-decoration Protocol unstable v1, version 1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2018 Simon Ser
 
 Wayland Dialog Protocol 1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2023 Carlos Garnacho
 
 Wayland XDG Foreign Protocol 1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2015-2016 Red Hat Inc.
 
 Wayland XDG Output Protocol unstable v1, version 3
-Lizenz: MIT License
+License: MIT License
 Copyright © 2017 Red Hat Inc.
 
 Wayland XDG Shell Protocol 1.18
-Lizenz: MIT License
+License: MIT License
 Copyright © 2008-2013 Kristian Høgsberg
 Copyright © 2013      Rafael Antognolli
 Copyright © 2013      Jasper St. Pierre
@@ -3484,12 +3484,12 @@ Copyright © 2015-2017 Red Hat Inc.
 
 
 Wayland XDG System Bell Protocol 1.18
-Lizenz: MIT License
+License: MIT License
 Copyright © 2016, 2023 Red Hat
 
 
 Wayland xdg-toplevel-icon Protocol version 1
-Lizenz: MIT License
+License: MIT License
 Copyright © 2024 Matthias Klumpp 2024 David Edmundson
 
 --------------------------------------------------------------------------------
@@ -3514,7 +3514,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 Wayland Text Input Protocol v2 unstable v2
-Lizenz: HPND License
+License: HPND License
 Copyright © 2012, 2013 Intel Corporation
 Copyright © 2015, 2016 Jan Arne Petersen
 
@@ -3542,7 +3542,7 @@ THIS SOFTWARE.
 
 ================================================================================
 Wintab API
-Lizenz: LCS-Telegraphics License
+License: LCS-Telegraphics License
 Copyright 1991-1998 by LCS/Telegraphics.
 
 --------------------------------------------------------------------------------
@@ -3551,7 +3551,7 @@ copied, or distributed without compensation or licensing restrictions.
 
 ================================================================================
 XCB-XInput
-Lizenz: MIT License
+License: MIT License
 Copyright (C) 2001-2006 Bart Massey, Jamey Sharp, and Josh Triplett.
 Copyright (C) 2006 Peter Hutterer
 Copyright (C) 2013 Daniel Martin
@@ -3583,7 +3583,7 @@ prior written authorization from the authors.
 
 ================================================================================
 Data Compression Library (zlib) 1.4
-Lizenz: zlib License
+License: zlib License
 (C) 1995-2026 Jean-loup Gailly and Mark Adler
 
 --------------------------------------------------------------------------------
@@ -3617,11 +3617,11 @@ the FAQ for more information on the distribution of modified source versions.
 
 ================================================================================
 QEventDispatcher on macOS
-Lizenz: BSD 3-clause "New" or "Revised" License
+License: BSD 3-clause "New" or "Revised" License
 Copyright (c) 2007-2008, Apple, Inc.
 
 Cocoa Platform Plugin
-Lizenz: BSD 3-clause "New" or "Revised" License
+License: BSD 3-clause "New" or "Revised" License
 Copyright (c) 2007-2008, Apple, Inc.
 
 --------------------------------------------------------------------------------
@@ -3657,11 +3657,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
 Unicode Character Database (UCD) 36
-Lizenz: Unicode License Agreement - Data Files and Software (2016)
+License: Unicode License Agreement - Data Files and Software (2016)
 Copyright (C) 1991-2025 Unicode, Inc.
 
 Unicode Common Locale Data Repository (CLDR) v48.2
-Lizenz: Unicode License v3
+License: Unicode License v3
 Copyright (C) 2004-2025 Unicode, Inc.
 
 --------------------------------------------------------------------------------
@@ -3707,7 +3707,7 @@ authorization of the copyright holder.
 
 ================================================================================
 libdbus-1 headers 1.13.12
-Lizenz: Academic Free License v2.1, or GNU General Public License v2.0 or later
+License: Academic Free License v2.1, or GNU General Public License v2.0 or later
 Copyright (C) 2002, 2003 CodeFactory AB
 Copyright (C) 2004, 2005 Red Hat, Inc.
 
@@ -3872,11 +3872,11 @@ Yoyodyne, Inc., hereby disclaims all copyright interest in the program `Gnomovis
 
 ================================================================================
 OpenGL Headers Revision 27684
-Lizenz: MIT License
+License: MIT License
 Copyright (c) 2013-2014 The Khronos Group Inc.
 
 OpenGL ES 2 Headers Revision 27673
-Lizenz: MIT License
+License: MIT License
 Copyright (c) 2013-2014 The Khronos Group Inc.
 
 --------------------------------------------------------------------------------
@@ -3903,7 +3903,7 @@ MATERIALS OR THE USE OR OTHER DEALINGS IN THE MATERIALS.
 
 ================================================================================
 Smooth Scaling Algorithm
-Lizenz: BSD 2-clause "Simplified" License and Imlib2 License
+License: BSD 2-clause "Simplified" License and Imlib2 License
 Copyright (C) 2004, 2005 Daniel M. Duley.
 (C) Carsten Haitzler and various contributors.
 (C) Willem Monsuwe <willem@stack.nl>
@@ -3972,7 +3972,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 X Server helper
-Lizenz: X11 License and Historical Permission Notice and Disclaimer
+License: X11 License and Historical Permission Notice and Disclaimer
 Copyright (c) 1987, 1988 X Consortium
 Copyright 1987, 1988 by Digital Equipment Corporation, Maynard, Massachusetts.
 
@@ -4023,7 +4023,7 @@ SOFTWARE.
 
 ================================================================================
 Mipmap generator for D3D12 0aa79bad78992da0b6a8279ddb9002c1753cb849
-Lizenz: MIT License
+License: MIT License
 Copyright (c) 2015 Microsoft
 
 --------------------------------------------------------------------------------
@@ -4051,7 +4051,7 @@ SOFTWARE.
 
 ================================================================================
 Adobe Glyph List For New Fonts 1.7
-Lizenz: BSD 3-Clause "New" or "Revised" License
+License: BSD 3-Clause "New" or "Revised" License
 Copyright 2002, 2003, 2005, 2006, 2008, 2010, 2015 Adobe Systems
 
 --------------------------------------------------------------------------------
@@ -4084,7 +4084,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
 XSVG 0.2.1
-Lizenz: Historical Permission Notice and Disclaimer - sell variant
+License: Historical Permission Notice and Disclaimer - sell variant
 Copyright 2002 USC/Information Sciences Institute
 
 --------------------------------------------------------------------------------
@@ -4113,7 +4113,7 @@ PERFORMANCE OF THIS SOFTWARE.
 
 ================================================================================
 Vulkan API Registry 1.4.308
-Lizenz: Apache License 2.0 or MIT License
+License: Apache License 2.0 or MIT License
 Copyright (c) 2015-2025 The Khronos Group Inc.
 
 --------------------------------------------------------------------------------
@@ -4203,7 +4203,7 @@ limitations under the License.
 
 ================================================================================
 WebGradients
-Lizenz: MIT License
+License: MIT License
 Copyright (c) 2017 itmeo
 
 --------------------------------------------------------------------------------
@@ -4231,7 +4231,7 @@ SOFTWARE.
 
 ================================================================================
 JavaScriptCore Macro Assembler
-Lizenz: BSD 2-clause "Simplified" License
+License: BSD 2-clause "Simplified" License
 Copyright (C) 2003-2018 Apple Inc. All rights reserved.
 Copyright (C) 2007 Justin Haygood (jhaygood@reaktix.com)
 Copyright (C) 2007-2009 Torch Mobile, Inc. All rights reserved. (http://www.torchmobile.com/)
@@ -4272,7 +4272,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
 Yoga 2.0.1
-Lizenz: MIT License
+License: MIT License
 Copyright (c) Facebook, Inc. and its affiliates.
 Copyright (c) Meta Platforms, Inc. and affiliates.
 
@@ -4300,10 +4300,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-androidx.core 1.17.0 samt Abhängigkeiten (nur Android)
-Lizenz: Apache License 2.0
-Dazu gehören weitere Teile von androidx, die Kotlin-Standardbibliothek, kotlinx.coroutines,
-org.jetbrains:annotations, JSpecify und Guava ListenableFuture.
+androidx.core 1.17.0 with dependencies (only Android)
+License: Apache License 2.0
+This includes further parts of androidx, the Kotlin standard library, kotlinx.coroutines,
+org.jetbrains:annotations, JSpecify and Guava ListenableFuture.
 Copyright (C) The Android Open Source Project
 Copyright (C) JetBrains s.r.o. and Kotlin Programming Language contributors
 Copyright (C) The JSpecify Authors
@@ -4513,8 +4513,8 @@ Apache License
    limitations under the License.
 
 ================================================================================
-Boost, in der Kotlin-Standardbibliothek (nur Android)
-Lizenz: Boost Software License 1.0
+Boost, in the Kotlin standard library (only Android)
+License: Boost Software License 1.0
 
 --------------------------------------------------------------------------------
 Boost Software License - Version 1.0 - August 17th, 2003
@@ -4542,8 +4542,8 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-LLVM libcxx (nur Android und Browser)
-Lizenz: Apache License 2.0 with LLVM Exceptions
+LLVM libcxx (only Android and browser)
+License: Apache License 2.0 with LLVM Exceptions
 
 --------------------------------------------------------------------------------
 ==============================================================================
@@ -4859,8 +4859,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
-LLVM libcxxabi (nur Android und Browser)
-Lizenz: Apache License 2.0 with LLVM Exceptions
+LLVM libcxxabi (only Android and browser)
+License: Apache License 2.0 with LLVM Exceptions
 
 --------------------------------------------------------------------------------
 ==============================================================================
@@ -5176,8 +5176,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
-LLVM libunwind (nur Android und Browser)
-Lizenz: Apache License 2.0 with LLVM Exceptions
+LLVM libunwind (only Android and browser)
+License: Apache License 2.0 with LLVM Exceptions
 
 --------------------------------------------------------------------------------
 ==============================================================================
@@ -5493,8 +5493,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
-LLVM compiler-rt (nur Android und Browser)
-Lizenz: Apache License 2.0 with LLVM Exceptions
+LLVM compiler-rt (only Android and browser)
+License: Apache License 2.0 with LLVM Exceptions
 
 --------------------------------------------------------------------------------
 ==============================================================================
@@ -5810,8 +5810,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
-LLVM libc (nur Browser)
-Lizenz: Apache License 2.0 with LLVM Exceptions
+LLVM libc (only browser)
+License: Apache License 2.0 with LLVM Exceptions
 
 --------------------------------------------------------------------------------
 ==============================================================================
@@ -6094,8 +6094,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
 SOFTWARE.
 
 ================================================================================
-Emscripten 5.0.5 (nur Browser)
-Lizenz: MIT oder University of Illinois/NCSA
+Emscripten 5.0.5 (only browser)
+License: MIT or University of Illinois/NCSA
 
 --------------------------------------------------------------------------------
 Emscripten is available under 2 licenses, the MIT license and the
@@ -6201,11 +6201,11 @@ used by default, but certain options use it (e.g., the optional closure compiler
 flag will run closure compiler from third_party/).
 
 ================================================================================
-musl (nur Browser)
-Lizenz: MIT
+musl (only browser)
+License: MIT
 
-musl, im AppImage-Startprogramm (nur Linux)
-Lizenz: MIT
+musl, in the AppImage launcher (only Linux)
+License: MIT
 
 --------------------------------------------------------------------------------
 musl as a whole is licensed under the following standard MIT license:
@@ -6403,9 +6403,9 @@ permissive licensing, and of not having licensing issues being an
 obstacle to adoption, that text has been removed.
 
 ================================================================================
-GCC 15.1.0, libgcc und libstdc++ (nur Windows)
-Lizenz: GNU General Public License 3 oder später (siehe LICENSE) mit GCC Runtime Library Exception 3.1
-Quellcode: https://ftp.gnu.org/gnu/gcc/gcc-15.1.0/
+GCC 15.1.0, libgcc and libstdc++ (only Windows)
+License: GNU General Public License 3 or later (see LICENSE) with GCC Runtime Library Exception 3.1
+Source code: https://ftp.gnu.org/gnu/gcc/gcc-15.1.0/
 
 --------------------------------------------------------------------------------
 GCC RUNTIME LIBRARY EXCEPTION
@@ -6482,8 +6482,8 @@ presumption that third-party software is unaffected by the copyleft
 requirements of the license of GCC.
 
 ================================================================================
-winpthreads aus MinGW-w64 12.0.0 (nur Windows)
-Lizenz: MIT und BSD-3-Clause
+winpthreads from MinGW-w64 12.0.0 (only Windows)
+License: MIT and BSD-3-Clause
 
 --------------------------------------------------------------------------------
 Copyright (c) 2011 mingw-w64 project
@@ -6545,8 +6545,8 @@ DEALINGS IN THE SOFTWARE.
  */
 
 ================================================================================
-MinGW-w64 12.0.0, Startcode und C-Laufzeit (nur Windows)
-Lizenz: gemeinfrei, MIT, BSD und andere freie Lizenzen
+MinGW-w64 12.0.0, startup code and C runtime (only Windows)
+License: public domain, MIT, BSD and other free licenses
 
 --------------------------------------------------------------------------------
 MinGW-w64 runtime licensing
@@ -6791,8 +6791,8 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 Lesser General Public License for more details.
 
 ================================================================================
-ICU 73.2 (nur Linux)
-Lizenz: Unicode License
+ICU 73.2 (only Linux)
+License: Unicode License
 
 --------------------------------------------------------------------------------
 UNICODE, INC. LICENSE AGREEMENT - DATA FILES AND SOFTWARE
@@ -7316,8 +7316,8 @@ suitability of this software for any purpose.  It is provided "as is"
 without express or implied warranty.
 
 ================================================================================
-libxcb-cursor (nur Linux)
-Lizenz: MIT
+libxcb-cursor (only Linux)
+License: MIT
 
 --------------------------------------------------------------------------------
 Copyright © 2013 Michael Stapelberg
@@ -7345,8 +7345,8 @@ sale, use or other dealings in this Software without prior written
 authorization from the authors.
 
 ================================================================================
-libxcb-image (nur Linux)
-Lizenz: MIT
+libxcb-image (only Linux)
+License: MIT
 
 --------------------------------------------------------------------------------
 Copyright © 2007-2008 Bart Massey <bart@cs.pdx.edu>
@@ -7378,8 +7378,8 @@ promote the sale, use or other dealings in this Software without
 prior written authorization from the authors.
 
 ================================================================================
-libxcb-keysyms (nur Linux)
-Lizenz: MIT
+libxcb-keysyms (only Linux)
+License: MIT
 
 --------------------------------------------------------------------------------
 Copyright © 2008 Ian Osgood <iano@quirkster.com>
@@ -7412,8 +7412,8 @@ promote the sale, use or other dealings in this Software without
 prior written authorization from the authors.
 
 ================================================================================
-libxcb-render-util (nur Linux)
-Lizenz: MIT
+libxcb-render-util (only Linux)
+License: MIT
 
 --------------------------------------------------------------------------------
 Copyright © 2000 Keith Packard
@@ -7485,8 +7485,8 @@ sale, use or other dealings in this Software without prior written
 authorization from the authors.
 
 ================================================================================
-libxcb-util (nur Linux)
-Lizenz: MIT
+libxcb-util (only Linux)
+License: MIT
 
 --------------------------------------------------------------------------------
 Copyright © 2008 Bart Massey <bart@cs.pdx.edu>
@@ -7520,8 +7520,8 @@ promote the sale, use or other dealings in this Software without
 prior written authorization from the authors.
 
 ================================================================================
-libxcb-wm (nur Linux)
-Lizenz: MIT
+libxcb-wm (only Linux)
+License: MIT
 
 --------------------------------------------------------------------------------
 Copyright © 2008-2011 Arnaud Fontaine <arnau@debian.org>
@@ -7552,8 +7552,8 @@ promote the  sale, use or  other dealings in this  Software without
 prior written authorization from the authors.
 
 ================================================================================
-libxkbcommon-x11 1.6.0 (nur Linux)
-Lizenz: MIT
+libxkbcommon-x11 1.6.0 (only Linux)
+License: MIT
 
 --------------------------------------------------------------------------------
 The following is a list of all copyright notices and license statements which
@@ -7773,9 +7773,9 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE
 OR PERFORMANCE OF THIS SOFTWARE.
 
 ================================================================================
-AppImage type2-runtime 20251108 (nur Linux)
-Lizenz: MIT
-Quellcode: https://github.com/AppImage/type2-runtime/tree/20251108
+AppImage type2-runtime 20251108 (only Linux)
+License: MIT
+Source code: https://github.com/AppImage/type2-runtime/tree/20251108
 
 --------------------------------------------------------------------------------
 MIT License
@@ -7816,10 +7816,10 @@ the following terms:
   https://zlib.net/zlib_license.html
 
 ================================================================================
-libfuse 3.15.0, verändert, im AppImage-Startprogramm (nur Linux)
-Lizenz: GNU Lesser General Public License 2.1
-Quellcode: https://github.com/libfuse/libfuse/releases/tag/fuse-3.15.0
-Änderung und Bauanleitung: https://github.com/AppImage/type2-runtime/tree/20251108
+libfuse 3.15.0, modified, in the AppImage launcher (only Linux)
+License: GNU Lesser General Public License 2.1
+Source code: https://github.com/libfuse/libfuse/releases/tag/fuse-3.15.0
+Changes and build instructions: https://github.com/AppImage/type2-runtime/tree/20251108
 
 --------------------------------------------------------------------------------
 GNU LESSER GENERAL PUBLIC LICENSE
@@ -8335,8 +8335,8 @@ necessary.  Here is a sample; alter the names:
 That's all there is to it!
 
 ================================================================================
-squashfuse 0.5.2, im AppImage-Startprogramm (nur Linux)
-Lizenz: BSD-2-Clause
+squashfuse 0.5.2, in the AppImage launcher (only Linux)
+License: BSD-2-Clause
 
 --------------------------------------------------------------------------------
 The squashfuse distribution as a whole is copyright Dave
@@ -8372,8 +8372,8 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Zstandard, im AppImage-Startprogramm (nur Linux)
-Lizenz: BSD-3-Clause
+Zstandard, in the AppImage launcher (only Linux)
+License: BSD-3-Clause
 
 --------------------------------------------------------------------------------
 BSD License
@@ -8408,8 +8408,8 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-zlib, im AppImage-Startprogramm (nur Linux)
-Lizenz: zlib
+zlib, in the AppImage launcher (only Linux)
+License: zlib
 
 --------------------------------------------------------------------------------
 Copyright notice:
@@ -8436,8 +8436,8 @@ Copyright notice:
   jloup@gzip.org          madler@alumni.caltech.edu
 
 ================================================================================
-mimalloc, im AppImage-Startprogramm (nur Linux)
-Lizenz: MIT
+mimalloc, in the AppImage launcher (only Linux)
+License: MIT
 
 --------------------------------------------------------------------------------
 MIT License
