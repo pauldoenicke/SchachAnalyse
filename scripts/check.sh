@@ -25,4 +25,4 @@ tests/scripts/next-version-test.sh
 build=${BUILD_DIR:-build}
 cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release "$@"
 cmake --build "$build" --parallel
-ctest --test-dir "$build" --output-on-failure --no-tests=error
+ctest --test-dir "$build" --parallel --output-on-failure --no-tests=error
