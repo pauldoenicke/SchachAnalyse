@@ -100,6 +100,12 @@ void TestLayout::nothingIsTooWide()
 {
     QFETCH(QString, view);
     QFETCH(int, textSize);
+    // Default fonts differ, some are a quarter wider than others.
+    const QFont font = QGuiApplication::font();
+    QFont wide = font;
+    wide.setStretch(125);
+    QGuiApplication::setFont(wide);
+    const auto restore = qScopeGuard([&font] { QGuiApplication::setFont(font); });
     app_.appearance()->setTextSize(textSize);
     app_.window()->setProperty("view", view);
     for (const QSize size : {QSize(360, 800), QSize(800, 360), QSize(1024, 768)}) {

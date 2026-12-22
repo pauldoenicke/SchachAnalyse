@@ -41,6 +41,9 @@ AbstractButton {
             font: control.font
             horizontalAlignment: control.vertical ? Text.AlignHCenter : Text.AlignLeft
             wrapMode: Text.WordWrap
+            // At the bottom, long words in wide fonts would not fit beside each other.
+            fontSizeMode: control.vertical ? Text.HorizontalFit : Text.FixedSize
+            minimumPixelSize: 11
         }
     }
     background: Rectangle {
