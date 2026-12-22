@@ -93,7 +93,13 @@ jobs:
 
           # Ohne LD_LIBRARY_PATH, sonst käme Qt vom Build-Rechner statt aus dem Paket.
           for plugin in qxcb qwayland; do
-            env -u LD_LIBRARY_PATH ldd "$inhalt/lib/qt6/plugins/platforms/lib$plugin.so" > "$plugin.txt"
+            # Der Ordner der Plugins hängt davon ab, woher Qt kommt.
+            datei=$(find "$inhalt" -path "*/plugins/platforms/lib$plugin.so")
+            if [ -z "$datei" ]; then
+              echo "::error::Das Plugin $plugin liegt nicht im Paket."
+              exit 1
+            fi
+            env -u LD_LIBRARY_PATH ldd "$datei" > "$plugin.txt"
             if grep "not found" "$plugin.txt"; then
               echo "::error::Dem Plugin $plugin fehlen Bibliotheken."
               exit 1
