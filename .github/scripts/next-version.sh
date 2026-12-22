@@ -4,7 +4,8 @@
 set -euo pipefail
 
 # Nur vollständige Versionen vX.Y.Z zählen, keine Vorabversionen.
-last=$(git tag --merged HEAD --sort=-v:refname | grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
+tags=$(git tag --merged HEAD --sort=-v:refname)
+last=$(grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$tags" || true)
 subjects=$(git log --format=%s "${last:+$last..}HEAD")
 
 if grep -qE '^[a-z]+(\([^)]*\))?!:' <<<"$subjects"; then

@@ -2,6 +2,7 @@ build*/
 dist/
 .DS_Store
 CMakeLists.txt.user
+__pycache__/
 .claude/settings.local.json
 
 # Zugangsdaten
@@ -12,3 +13,5 @@ CMakeLists.txt.user
 *.p12
 *.pfx
 *.keystore
+*.jks
+*.mobileprovision

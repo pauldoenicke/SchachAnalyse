@@ -2,7 +2,7 @@
 
 Schachpartien mit Stockfish analysieren, mit Coach-Erklärungen und gemeinsam mit Freunden. Für macOS, Linux, Windows, Android, iPhone und den Browser.
 
-**Status:** in Planung. Siehe [Plan](docs/plan.md), [UI-Regeln](docs/ui-regeln.md) und [Entwurf](docs/entwurf/index.html).
+**Status:** in Entwicklung, noch ohne Schachfunktionen und ohne Release. Siehe [Plan](docs/plan.md), [UI-Regeln](docs/ui-regeln.md) und [Entwurf](docs/entwurf/index.html).
 
 ## Mitarbeiten
 
@@ -13,6 +13,18 @@ Nach dem Klonen einmal die Prüfung vor dem Push einschalten und für dieses Rep
 ```bash
 git config core.hooksPath .githooks
 ```
+
+## Bauen und Testen
+
+Nötig sind Qt 6.12, CMake ab 3.25, Ninja und ein C++20-Compiler, unter Windows MinGW-w64 15.1.
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Pakete für alle Systeme baut GitHub über den Workflow „Release“, nur von Hand und nur von `main`.
 
 ## Mit Claude Code weiterarbeiten
 

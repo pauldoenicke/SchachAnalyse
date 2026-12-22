@@ -1,0 +1,17 @@
+SchachAnalyse steht unter der GNU General Public License, Version 3 oder nach Wahl jede
+spätere Version (siehe LICENSE).
+
+Dieses Paket enthält Qt @Qt6_VERSION@.
+Copyright (C) The Qt Company Ltd. und weitere Mitwirkende
+
+- Die genutzten Bibliotheken stehen unter der GNU Lesser General Public License, Version 3
+  (LGPL-3.0.txt), die auf der GNU General Public License, Version 3 (LICENSE) aufbaut.
+- Qt for WebAssembly in der Browser-Version steht unter der GNU General Public License, Version 3.
+- Qt und dieses Paket enthalten Software von Drittanbietern. Deren Lizenztexte stehen in
+  drittanbieter.txt.
+
+Qt ist unverändert. Der Quellcode zu genau dieser Version:
+https://download.qt.io/official_releases/qt/@Qt6_VERSION_MAJOR@.@Qt6_VERSION_MINOR@/@Qt6_VERSION@/single/
+
+Der Quellcode von SchachAnalyse:
+https://github.com/pauldoenicke/SchachAnalyse

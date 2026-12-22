@@ -1,6 +1,6 @@
 # Plan
 
-**Stand:** Planung abgeschlossen, App-Code noch nicht freigegeben. Nächster Schritt nach der Freigabe: Paket 1. Alles Weitere zum Stand in der [Übergabe](uebergabe.md).
+**Stand:** Umsetzung am 22.12.2026 freigegeben, Paket 1 ist in Arbeit. Alles Weitere zum Stand in der [Übergabe](uebergabe.md).
 
 ## Ziel
 
@@ -31,9 +31,18 @@ Die App steht unter GPL-3.0-or-later und kann damit Open Source werden. Geprüft
 | `Disservin/chess-library` | MIT | Lizenztext beilegen |
 | Schrift Figtree | OFL-1.1 | Lizenztext beilegen |
 | `chess.js` (nur im Entwurf) | BSD-2-Clause | vom CDN geladen, nicht im Repo |
+| androidx, Kotlin, JSpecify, Guava (Android) | Apache-2.0, Boost-Anteil BSL-1.0 | Text liegt bei |
+| LLVM-Laufzeit (Android, Browser) | Apache-2.0 mit LLVM-Ausnahme | Text liegt bei |
+| Emscripten, musl (Browser) | MIT/NCSA, MIT | Text liegt bei |
+| ICU, xcb-util, libxkbcommon-x11 (Linux) | Unicode, MIT | Text liegt bei |
+| AppImage-Runtime mit squashfuse, zstd, zlib, mimalloc, musl | MIT, BSD, zlib | Text liegt bei |
+| libfuse 3.15.0 in der AppImage-Runtime, verändert | LGPL-2.1 | Text und Links zu Quellcode und Änderung liegen bei |
+| libgcc, libstdc++ 15.1.0 (Windows) | GPL-3.0-or-later mit GCC Runtime Library Exception 3.1 | Text und Link zum Quellcode liegen bei |
+| MinGW-w64-Laufzeit 12 mit winpthreads (Windows) | MIT, BSD, gemeinfreie Teile | Text liegt bei |
+| Laufzeit von MSVC | proprietär | nicht verwenden, Windows wird mit MinGW gebaut |
 | Icons und Figuren | eigene Arbeit, GPL-3.0-or-later | – |
 
-- Jedes Paket, das einen Baustein einführt, legt dessen Lizenztext sofort bei, also Qt ab Paket 1 und Stockfish ab Paket 3. Releases entstehen schon ab dem ersten `feat:`. Paket 12 zeigt alle Texte unter „Über SchachAnalyse“.
+- Jedes Paket, das einen Baustein einführt, legt dessen Lizenztext sofort bei, also Qt ab Paket 1 und Stockfish ab Paket 3. Pakete können schon nach Paket 1 entstehen. Paket 12 zeigt alle Texte unter „Über SchachAnalyse“.
 - Grafiken, Figuren, Sounds und Marken von Chess.com sind ausgeschlossen. Der Name Chess.com erscheint nur beschreibend, etwa beim Import.
 - CI durchsucht jeden PR samt Historie mit gitleaks nach Zugangsdaten.
 - Vor dem Umstellen auf öffentlich: Historie erneut prüfen, Secret Scanning und Push Protection in GitHub einschalten.
@@ -48,6 +57,14 @@ Die App steht unter GPL-3.0-or-later und kann damit Open Source werden. Geprüft
 | `room/` | Client für Räume, Partie und Präsentation |
 | `server/` | Raumserver (Qt WebSockets) |
 | `app/` | QML-Oberfläche, Themes, Einstellungen, Plattformintegration (Menüs, Dateien, Teilen, Zurück-Geste) |
+| `tests/` | Tests, gleich gegliedert wie die Module: `tests/core/`, `tests/app/` und so weiter |
+| `packaging/` | Je System ein Ordner mit allem, was nur zum Paketieren gehört |
+| `cmake/`, `scripts/` | CMake-Module und Hilfsskripte |
+| `assets/`, `licenses/` | Icons, Figuren und Sounds, Lizenztexte |
+
+- Abhängigkeiten zeigen nur in eine Richtung: `app/` nutzt `core/`, `engine/`, `sources/` und `room/`, nie umgekehrt. `core/` kennt keine Oberfläche und kein Netzwerk.
+- In `app/` liegt C++ unter `src/` und QML unter `qml/`, dort nach Ansicht getrennt, zum Beispiel `board/`, `analysis/`, `room/`, `settings/`.
+- Ein Ordner entsteht erst mit dem Paket, das ihn braucht.
 
 ## Desktop
 
@@ -158,7 +175,7 @@ Je Paket ein Subagent und ein Feature-Branch.
 
 | Nr. | Paket | Braucht | Prüfung | Stand |
 |---|---|---|---|---|
-| 1 | CMake-Gerüst, leeres Fenster, `APP_VERSION`, CPack, `cmake --install` für den Browser, Android- und iOS-Build in `build.yml`, Signierung der Release-APK | – | CI grün auf drei Systemen, im Browser, für Android und iOS. APK startet, `.ipa` lässt sich auf einem iPhone installieren und startet | offen |
+| 1 | CMake-Gerüst, leeres Fenster, `APP_VERSION`, CPack, `cmake --install` für den Browser, Android- und iOS-Build in `build.yml`, Signierung der Release-APK | – | Linux-Tests im PR grün. Paketbau auf `main` grün für alle sechs Ziele, APK startet im Emulator, `.ipa` auf dem iPhone des Nutzers | in Arbeit |
 | 2 | `core/`: Züge, PGN, FEN | 1 | Perft-Tests, echte Partien | offen |
 | 3 | `engine/` Desktop, Android, iOS und Browser | 1 | Bekannte Matts, Abbruch, Absturz, auf iOS zusätzlich Speicher und Laufzeit am Gerät | offen |
 | 4 | `app/`: Brett mit Highlights, Zugliste, Themes, responsives Layout, Touch-Bedienung | 2 | UI-Regeln samt H1 bis H5, Partie durchklickbar | offen |
@@ -171,8 +188,34 @@ Je Paket ein Subagent und ein Feature-Branch.
 | 11 | Desktop-Integration: Menüs, Tastenkürzel, Dateien, Fensterzustand | 4, 5 | UI-Regeln D1 bis D5 auf drei Systemen | offen |
 | 12 | Pakete mit Icons und Lizenzen, Web-Ausgabe | 1–11, 13 | Installation auf sauberem System, Android-Handy und iPhone, Update über die Vorversion | offen |
 | 13 | Handy-Integration: Teilen und Öffnen, Zurück-Geste, Hintergrund, Wiederherstellen, Anleitung zur Installation der `.ipa` | 4, 5, 6, 9 | UI-Regeln H1 bis H7 auf einem Android-Handy und einem iPhone | offen |
+| 14 | Dokumentation: vollständiges README mit Bildern, dazu Anleitung und Entwicklerdoku unter `docs/` | 1–13 | Ein Agent ohne Vorwissen richtet das Projekt allein nach der Doku ein, baut und testet es | offen |
 
-Nach Paket 1 können 2 und 3 parallel laufen, nach Paket 2 dann 4 und 5. Paket 13 kommt vor Paket 12.
+Nach Paket 1 können 2 und 3 parallel laufen, nach Paket 2 dann 4 und 5. Paket 13 kommt vor Paket 12, Paket 14 zuletzt.
+
+**Tests**
+
+Alle laufen in CTest, in jedem PR unter Linux, ohne Internet und ohne echte Wartezeiten. Diese Teile müssen abgedeckt sein:
+
+| Bereich | Mindestens getestet |
+|---|---|
+| Regeln | Perft gegen bekannte Werte, Rochade, en passant, Umwandlung, Matt, Patt, Remis |
+| PGN und FEN | einlesen und wieder ausgeben, Varianten, Kommentare, defekte Eingaben ohne Absturz |
+| Engine | bekannte Matts, Abbruch, Absturz, keine Antwort |
+| Import | gespeicherte Antworten von Chess.com, Fehler 404 und 429, offline, laufende Partie abgelehnt |
+| Bewertung | Grenzwerte jeder Zugklasse, Genauigkeit gegen bekannte Partien |
+| Coach | je Motiv eine Teststellung und eine Gegenprobe |
+| Raum | ungültige Züge, Uhr, Trennung und Rückkehr, falsche Codes |
+| **Fairness** | während einer Partie ist die Analyse auf keinem Weg erreichbar, auch nicht nach einer Trennung |
+| Stockfish-Aktualisierung | falsche Prüfsumme, Abbruch, Rückfall auf die alte Version |
+| Oberfläche | jede Ansicht lädt ohne QML-Fehler, Kernabläufe per simuliertem Klick und Touch |
+
+**Inhalt der Dokumentation (Paket 14)**
+
+- **README:** was die App kann, Bilder, Download und Installation je System (auch `.apk` und `.ipa` ohne Store), Schnellstart, Lizenz.
+- **Anleitung:** Partien importieren, Analyse und Zugklassen, Coach, Raumcode und Präsentation, Anpassen, Tastenkürzel, häufige Probleme.
+- **Entwicklerdoku:** Aufbau des Repos, Bauen und Testen je System, Schnittstellen `Engine` und `GameSource`, Raumserver betreiben, CI, Versionen und Releases, Mitarbeiten.
+
+Jedes Paket hält seinen Teil schon in Stichpunkten fest, damit am Ende nichts aus dem Gedächtnis geschrieben wird. Beschrieben wird nur, was die App wirklich kann.
 
 ## Offen
 
@@ -183,11 +226,11 @@ Nach Paket 1 können 2 und 3 parallel laufen, nach Paket 2 dann 4 und 5. Paket 1
 
 ## CI und Release
 
-- `ci.yml` baut und testet jeden PR. Solange es kein `CMakeLists.txt` gibt, wird der App-Build übersprungen.
-- `release.yml` bestimmt nach jedem Merge die nächste Version, baut alle Pakete und veröffentlicht Tag, Release und Prüfsummen.
+- `ci.yml` übersetzt und testet jeden PR unter Linux, ohne Paket. Fehler, die nur andere Systeme betreffen, zeigen sich erst beim Paketbau auf `main`.
+- `release.yml` startet nur von Hand und nur von `main`. Ohne „veröffentlichen“ baut es alle Pakete zum Testen, mit „veröffentlichen“ bestimmt es zusätzlich die nächste Version und legt Tag, Release und Prüfsummen an.
 - Für die Pakete fehlen auf den GitHub-Rechnern laut Image-Listen NSIS (Windows, Inno Setup ist vorhanden) und `appimagetool` (Linux). Paket 1 legt das Werkzeug fest und installiert es in `build.yml`.
-- Paket 1 ergänzt in `build.yml` einen Job für Android. Er baut in jedem PR eine APK, zum Release wird sie signiert. PR-Builds bekommen den Schlüssel nicht. `release.yml` muss die Secrets ausdrücklich an `build.yml` weitergeben. Auf den Runnern sind NDK 27 und JDK 17 voreingestellt, r30 und 21 also gezielt wählen.
-- Paket 1 ergänzt außerdem einen Job für iOS auf `macos-latest`, der in jedem PR eine unsignierte `.ipa` baut. `install-qt-action@v4` kann Qt 6.12 für iOS noch nicht laden, weil die Archive neu aufgeteilt sind. Bis aqtinstall ein neues Release hat, `arch: ios_device` wählen und `aqtsource` auf den Commit `8e4ea78` von `miurahr/aqtinstall` festlegen.
-- **Kosten bei privatem Repo** (Stand 22.12.2026): macOS kostet 0,062 $ je Minute, Linux 0,006 $. GitHub Free enthält 12 $ im Monat, das sind rund 190 macOS-Minuten. Je PR laufen zwei macOS-Jobs (Desktop und iOS), nach dem Merge bei einem Release noch einmal. Bei öffentlichen Repos sind die Standard-Runner kostenlos.
-- Vor dem ersten Handy-Release festlegen: Bundle-ID für iOS. Für Android: Paketname (danach nicht mehr änderbar), Regel für `versionCode`, `targetSdk`.
+- Paket 1 ergänzt in `build.yml` einen Job für Android. Zum Release wird die APK mit dem Schlüssel des Nutzers signiert, sonst nur mit einer Debug-Signatur. `release.yml` muss die Secrets ausdrücklich an `build.yml` weitergeben. Auf den Runnern sind NDK 27 und JDK 17 voreingestellt, r30 und 21 also gezielt wählen.
+- Paket 1 ergänzt außerdem einen Job für iOS auf `macos-latest`, der eine unsignierte `.ipa` baut. `install-qt-action@v4` kann Qt 6.12 für iOS noch nicht laden, weil die Archive neu aufgeteilt sind. Bis aqtinstall ein neues Release hat, `arch: ios_device` wählen und `aqtsource` auf den Commit `8e4ea78` von `miurahr/aqtinstall` festlegen.
+- **Kosten bei privatem Repo** (Stand 22.12.2026): macOS kostet 0,062 $ je Minute, Linux 0,006 $. GitHub Free enthält 12 $ im Monat, das sind rund 190 macOS-Minuten. Je Paketbau laufen zwei macOS-Jobs (Desktop und iOS), deshalb startet er nur von Hand. Bei öffentlichen Repos sind die Standard-Runner kostenlos.
+- App-Kennung auf allen Systemen: `io.github.pauldoenicke.schachanalyse`. Nach dem ersten Release nicht mehr ändern.
 - Mit den App-Paketen erwartet `build.yml`: Testfälle in CTest, `CPACK_GENERATOR` für DMG, AppImage und EXE sowie eine Installationsregel für den Browser.

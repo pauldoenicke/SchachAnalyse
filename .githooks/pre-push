@@ -25,7 +25,7 @@ while read -r _ lokal _ _; do
     done < <(git show -s --format='%ae%n%ce' "$commit" | sort -u)
 
     dateien=$(git show --format= --name-only --diff-filter=AMR "$commit" |
-      grep -E '(^|/)\.env(\..*)?$|\.(pem|key|p12|pfx|keystore)$')
+      grep -E '(^|/)\.env(\..*)?$|\.(pem|key|p12|pfx|keystore|jks|mobileprovision)$')
     [[ -n $dateien ]] && melde "Commit $kurz enthält eine Datei für Zugangsdaten: $dateien"
 
     # Der Fund selbst wird nicht ausgegeben, damit er nicht in Logs landet.
