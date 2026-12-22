@@ -11,13 +11,18 @@ math(EXPR version_code
 # Qt copies this folder into the APK, where the license texts are in assets/licenses.
 set(android_package "${CMAKE_CURRENT_BINARY_DIR}/android-package")
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/res" DESTINATION "${android_package}")
-file(COPY ${LICENSE_TEXTS} DESTINATION "${android_package}/assets/licenses")
+file(COPY ${LICENSE_TEXTS} "${PROJECT_SOURCE_DIR}/licenses/third-party-android.txt"
+  DESTINATION "${android_package}/assets/licenses")
+# Android only starts programs from the folder for native libraries, hence name and place.
+configure_file("${STOCKFISH_PROGRAM}" "${android_package}/libs/${CMAKE_ANDROID_ARCH_ABI}/libstockfish.so" COPYONLY)
 
 set_target_properties(SchachAnalyse PROPERTIES
   QT_ANDROID_PACKAGE_NAME ${APP_ID}
   QT_ANDROID_PACKAGE_SOURCE_DIR "${android_package}"
   QT_ANDROID_APP_NAME "SchachAnalyse"
   QT_ANDROID_APP_ICON "@mipmap/ic_launcher"
+  # Otherwise Stockfish would stay compressed inside the APK and could not be started.
+  QT_ANDROID_LEGACY_PACKAGING TRUE
   QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
   QT_ANDROID_VERSION_CODE ${version_code}
   # Android 10: the official Stockfish is built for it.

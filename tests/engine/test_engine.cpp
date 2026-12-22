@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Small UCI engine for the tests. The first argument selects what goes wrong.
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <thread>
+
+using std::string;
+
+namespace {
+
+int searches = 0;
+
+void reply(const string &line)
+{
+    std::cout << line << std::endl;
+}
+
+// The depth is the number of the search, so the test can tell which one a line belongs to.
+void replyInfo(const string &score = "cp 30")
+{
+    reply("info depth " + std::to_string(searches) + " seldepth 5 multipv 1 score " + score
+          + " nodes 1000 nps 50000 time 20 pv e2e4 e7e5");
+}
+
+[[noreturn]] void hang()
+{
+    std::this_thread::sleep_for(std::chrono::hours(1));
+    std::exit(1);
+}
+
+void replyRubbish()
+{
+    reply("");
+    reply("info");
+    reply("info depth");
+    reply("info depth 99");
+    reply("info depth 99 score");
+    reply("info depth 99 score cp");
+    reply("info depth 99 score cp abc pv e2e4");
+    reply("info depth 99 score cp 99999999999999999999 pv e2e4");
+    reply("info depth 99 score mate -2147483648 pv e2e4");
+    reply("info depth -5 score cp 10 pv e2e4");
+    reply("info depth 99 multipv 0 score cp 10 pv e2e4");
+    reply("info depth 99 multipv 7 score cp 10 pv e2e4");
+    reply("info depth 99 score cp 10 pv e2");
+    reply("info depth 99 score cp 10 pv");
+    reply("info string depth 99 score cp 10 pv e2e4");
+    reply("bestmove");
+    reply("bestmove xyz");
+    reply("option name Hash type spin default 1 min 5 max 2");
+    reply("\xff\xfe\x01 not text");
+    std::cout << "info depth 99 score cp 10 pv" << string(10'000'000, ' ') << "e2e4" << std::endl;
+}
+
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    const string mode = argc > 1 ? argv[1] : "";
+    bool searching = false;
+
+    string line;
+    while (std::getline(std::cin, line)) {
+        if (mode == "logs")
+            std::cerr << line << std::endl;
+
+        if (line == "uci") {
+            if (mode == "silent")
+                hang();
+            if (mode == "exits-at-start")
+                return 3;
+            reply("Test engine 1.0 says hello");
+            reply("id name Testengine 1.0 beta");
+            reply("option name Threads type spin default 1 min 1 max 8");
+            reply("option name Hash type spin default 16 min 1 max 1024");
+            reply("option name Clear Hash type button");
+            reply("option name MultiPV type spin default 1 min 1 max 4");
+            reply("uciok");
+        } else if (line == "isready") {
+            reply("readyok");
+        } else if (line.starts_with("position ") && line.ends_with("a1a1")) {
+            reply("info string CRITICAL ERROR: Command `" + line + "` failed. Reason: Illegal move: a1a1");
+            return 1;
+        } else if (line.starts_with("go ")) {
+            ++searches;
+            searching = true;
+            if (mode == "rubbish")
+                replyRubbish();
+            replyInfo();
+            if (mode == "crashes")
+                std::_Exit(42);
+            if (mode == "hangs")
+                hang();
+            if (mode == "half-line") {
+                std::cout << "info depth 99 score cp 1 pv e2e4" << std::flush;
+                std::_Exit(42);
+            }
+            // With a time limit the search ends on its own, otherwise only with "stop".
+            if (line.find("movetime") != string::npos && mode != "ignores-time") {
+                reply("bestmove e2e4 ponder e7e5");
+                searching = false;
+            }
+        } else if (line == "stop" && searching && mode != "ignores-stop") {
+            // Arrives late and still belongs to the old search.
+            replyInfo("cp 31");
+            reply("bestmove e2e4");
+            searching = false;
+        } else if (line == "quit") {
+            if (mode == "ignores-quit")
+                hang();
+            return 0;
+        }
+    }
+    return 0;
+}
