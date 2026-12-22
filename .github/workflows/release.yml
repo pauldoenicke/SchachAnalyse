@@ -1,8 +1,12 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      veroeffentlichen:
+        description: Als neue Version veröffentlichen (sonst nur Pakete zum Testen bauen)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -11,31 +15,63 @@ concurrency:
   group: release
 
 jobs:
-  version:
+  vorbereiten:
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.next.outputs.version }}
+      version: ${{ steps.version.outputs.version }}
     steps:
+      - name: Nur von main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Pakete entstehen nur aus main. Bitte den Workflow mit dem Branch main starten."
+          exit 1
+      - name: Schlüssel für Android vorhanden?
+        if: inputs.veroeffentlichen
+        run: |
+          fehlt=()
+          [ "$KEYSTORE" = true ] || fehlt+=(ANDROID_KEYSTORE_BASE64)
+          [ "$PASSWORT" = true ] || fehlt+=(ANDROID_KEYSTORE_PASSWORD)
+          [ "$ALIAS" = true ] || fehlt+=(ANDROID_KEY_ALIAS)
+          if [ ${#fehlt[@]} -gt 0 ]; then
+            echo "::error::Ohne Signatur kein Release. Es fehlen die Repository-Secrets: ${fehlt[*]}"
+            exit 1
+          fi
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          PASSWORT: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Nächste Version bestimmen
-        id: next
+      - name: Version bestimmen
+        id: version
         run: |
-          if [ -f CMakeLists.txt ]; then
+          version=0.0.0
+          if [ "$VEROEFFENTLICHEN" = true ]; then
             version=$(.github/scripts/next-version.sh)
-            echo "version=$version" >> "$GITHUB_OUTPUT"
+            if [ -z "$version" ]; then
+              echo "::error::Seit dem letzten Release gibt es kein feat, fix oder perf, also nichts zu veröffentlichen."
+              exit 1
+            fi
           fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        env:
+          VEROEFFENTLICHEN: ${{ inputs.veroeffentlichen }}
 
   build:
-    needs: version
-    if: needs.version.outputs.version != ''
+    needs: vorbereiten
     uses: ./.github/workflows/build.yml
     with:
-      version: ${{ needs.version.outputs.version }}
+      version: ${{ needs.vorbereiten.outputs.version }}
+      signieren: ${{ inputs.veroeffentlichen }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
 
   release:
-    needs: [version, build]
+    needs: [vorbereiten, build]
+    if: inputs.veroeffentlichen
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -51,4 +87,4 @@ jobs:
             --title "SchachAnalyse $VERSION" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.vorbereiten.outputs.version }}

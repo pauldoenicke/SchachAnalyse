@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SchachAnalyse
+Comment=Schachpartien analysieren
+Exec=SchachAnalyse
+Icon=io.github.pauldoenicke.schachanalyse
+Terminal=false
+Categories=Game;BoardGame;

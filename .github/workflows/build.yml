@@ -7,15 +7,23 @@ on:
         description: Version der Pakete
         type: string
         default: 0.0.0
+      signieren:
+        description: APK mit dem Schlüssel aus den Secrets signieren statt mit einer Debug-Signatur
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
 
 permissions:
   contents: read
 
 env:
   APP_VERSION: ${{ inputs.version }}
-  QT_VERSION: 6.12.1
-  # Muss zur Qt-Version passen: https://doc.qt.io/qt-6/wasm.html
-  EMSCRIPTEN_VERSION: 5.0.5
 
 jobs:
   desktop:
@@ -23,28 +31,120 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, name: linux }
+          # Das AppImage läuft nur auf Systemen, deren glibc mindestens so neu ist wie hier.
+          - { os: ubuntu-24.04, name: linux }
           - { os: macos-latest, name: macos }
           - { os: windows-latest, name: windows }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          modules: qtwebsockets
-          cache: true
+      - name: CMake und appimagetool installieren
+        if: matrix.name == 'linux'
+        run: |
+          # CPack kann AppImages erst ab CMake 4.2, Ubuntu 24.04 hat 3.31.
+          pipx install cmake==4.5.1
+          pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"
+
+          mkdir "$RUNNER_TEMP/appimage"
+          cd "$RUNNER_TEMP/appimage"
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          curl -fsSL -o runtime https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          sha256sum --check --strict <<'SUMMEN'
+          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime
+          SUMMEN
+          chmod +x appimagetool
+          pwd >> "$GITHUB_PATH"
+          # Ohne FUSE entpackt sich das AppImage beim Start selbst.
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/qt
       - name: Konfigurieren
         shell: bash
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAPP_VERSION="$APP_VERSION"
+        run: |
+          optionen=()
+          case $RUNNER_OS in
+            Linux) optionen+=("-DCPACK_APPIMAGE_RUNTIME_FILE=$RUNNER_TEMP/appimage/runtime") ;;
+            macOS) optionen+=("-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64") ;;
+          esac
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAPP_VERSION="$APP_VERSION" "${optionen[@]}"
       - name: Bauen
         run: cmake --build build --config Release --parallel
       - name: Testen
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
-        env:
-          QT_QPA_PLATFORM: offscreen
       - name: Paketieren
         run: cpack --config build/CPackConfig.cmake -C Release -B dist
+      - name: AppImage prüfen
+        if: matrix.name == 'linux'
+        run: |
+          paket=$(realpath dist/*.AppImage)
+          cd "$RUNNER_TEMP"
+          "$paket" --appimage-extract > /dev/null
+          inhalt=$(realpath squashfs-root)
+
+          # Ohne LD_LIBRARY_PATH, sonst käme Qt vom Build-Rechner statt aus dem Paket.
+          for plugin in qxcb qwayland; do
+            env -u LD_LIBRARY_PATH ldd "$inhalt/lib/qt6/plugins/platforms/lib$plugin.so" > "$plugin.txt"
+            if grep "not found" "$plugin.txt"; then
+              echo "::error::Dem Plugin $plugin fehlen Bibliotheken."
+              exit 1
+            fi
+          done
+          # Der Build-Rechner hat diese Bibliotheken selbst, beim Nutzer fehlen sie oft.
+          for name in libxcb-{cursor,icccm,image,keysyms,render-util,util} libxkbcommon-x11 libQt6Gui; do
+            if [[ $(grep -F "$name.so" qxcb.txt) != *"=> $inhalt/"* ]]; then
+              echo "::error::$name kommt nicht aus dem Paket."
+              cat qxcb.txt
+              exit 1
+            fi
+          done
+
+          # Start ohne Qt-Umgebung. Bibliotheken des Systems bleiben dabei sichtbar.
+          # Das Plugin für den Start ohne Bildschirm liegt nicht im Paket.
+          ergebnis=0
+          env -i PATH="$PATH" HOME="$HOME" APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen \
+            QT_QPA_PLATFORM_PLUGIN_PATH="$QT_ROOT_DIR/plugins/platforms" \
+            timeout 15 "$paket" || ergebnis=$?
+          # 124: Die App lief, bis timeout sie beendet hat.
+          [ "$ergebnis" = 124 ]
+      - name: Installer prüfen
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $ordner = "$env:RUNNER_TEMP\SchachAnalyse"
+          $installer = (Get-Item dist\*.exe).FullName
+          $setup = Start-Process $installer -Wait -PassThru -ArgumentList `
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$ordner`""
+          if ($setup.ExitCode -ne 0) { throw "Der Installer endete mit $($setup.ExitCode)." }
+
+          # Für diese DLLs lägen sonst Lizenztexte zu wenig bei, siehe packaging/windows.
+          foreach ($name in 'opengl32sw.dll', 'dxcompiler.dll', 'dxil.dll') {
+            if (Test-Path "$ordner\bin\$name") { throw "$name gehört nicht ins Paket." }
+          }
+
+          # Ohne das Qt des Build-Rechners starten.
+          Remove-Item Env:QT_*, Env:QML* -ErrorAction SilentlyContinue
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $app = Start-Process "$ordner\bin\SchachAnalyse.exe" -PassThru
+          if ($app.WaitForExit(10000)) { throw "Die App endete sofort mit $($app.ExitCode)." }
+
+          # Der Build-Rechner hat die Laufzeit von MSVC auch selbst. Es zählt nur die aus dem Paket.
+          $module = Get-Process -Id $app.Id -Module |
+            Where-Object ModuleName -Match '^(Qt6|msvcp140|vcruntime140)'
+          Stop-Process -Id $app.Id
+          $module | Format-Table ModuleName, FileName -AutoSize | Out-String -Width 200
+          foreach ($name in 'Qt6Core.dll', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            if ($module.ModuleName -notcontains $name) { throw "$name ist nicht geladen." }
+          }
+          $fremd = $module | Where-Object { -not $_.FileName.StartsWith($ordner, 'OrdinalIgnoreCase') }
+          if ($fremd) { throw "Nicht aus dem Paket: $($fremd.ModuleName -join ', ')" }
+      - name: DMG prüfen
+        if: matrix.name == 'macos'
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" dist/*.dmg
+          app="$RUNNER_TEMP/dmg/SchachAnalyse.app"
+          lipo "$app/Contents/MacOS/SchachAnalyse" -verify_arch x86_64 arm64
+          codesign --verify --deep --strict "$app"
+          hdiutil detach "$RUNNER_TEMP/dmg"
       - uses: actions/upload-artifact@v7
         with:
           name: paket-${{ matrix.name }}
@@ -53,31 +153,21 @@ jobs:
             dist/*.AppImage
             dist/*.exe
           if-no-files-found: error
+          retention-days: 7
 
   browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: emscripten-core/setup-emsdk@v16
+      - uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
         with:
-          version: ${{ env.EMSCRIPTEN_VERSION }}
-      - name: Qt für den Build-Rechner
-        uses: jurplel/install-qt-action@v4
+          # Muss zur Qt-Version passen: https://doc.qt.io/qt-6/wasm.html
+          version: 5.0.5
+      - uses: ./.github/actions/qt
         with:
-          version: ${{ env.QT_VERSION }}
-          modules: qtwebsockets
-          cache: true
-      - name: Qt-Pfad merken
-        run: echo "QT_HOST_PATH=$QT_ROOT_DIR" >> "$GITHUB_ENV"
-      - name: Qt für WebAssembly
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
           host: all_os
           target: wasm
           arch: wasm_singlethread
-          modules: qtwebsockets
-          cache: true
       - name: Konfigurieren
         run: |
           chmod +x "$QT_ROOT_DIR/bin/qt-cmake"
@@ -95,3 +185,95 @@ jobs:
           name: paket-browser
           path: dist/*.zip
           if-no-files-found: error
+          retention-days: 7
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      # Beides muss zur Qt-Version passen: https://doc.qt.io/qt-6/android.html
+      NDK_VERSION: 30.0.16248370
+      ANDROID_PLATTFORM: android-37.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: JDK und NDK wählen
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "ndk;$NDK_VERSION" "platforms;$ANDROID_PLATTFORM"
+      - uses: ./.github/actions/qt
+        with:
+          host: all_os
+          target: android
+          arch: android_arm64_v8a
+      - name: Konfigurieren
+        run: |
+          if [ "$SIGNIEREN" = true ]; then
+            art=-DQT_ANDROID_SIGN_APK=ON
+          else
+            # Qt lässt eine Release-APK sonst ganz ohne Signatur, dann ist sie nicht installierbar.
+            art=-DQT_ANDROID_DEPLOYMENT_TYPE=Debug
+          fi
+          chmod +x "$QT_ROOT_DIR/bin/qt-cmake"
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DQT_HOST_PATH="$QT_HOST_PATH" -DANDROID_SDK_ROOT="$ANDROID_HOME" \
+            -DANDROID_NDK_ROOT="$ANDROID_HOME/ndk/$NDK_VERSION" -DAPP_VERSION="$APP_VERSION" "$art"
+        env:
+          SIGNIEREN: ${{ inputs.signieren }}
+      - name: Bauen mit Debug-Signatur
+        if: ${{ !inputs.signieren }}
+        run: cmake --build build --parallel --target apk
+      - name: Bauen und signieren
+        if: inputs.signieren
+        run: |
+          export QT_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/android.keystore"
+          trap 'rm -f "$QT_ANDROID_KEYSTORE_PATH"' EXIT
+          (umask 077 && base64 --decode <<<"$KEYSTORE_BASE64" > "$QT_ANDROID_KEYSTORE_PATH")
+          cmake --build build --parallel --target apk
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          QT_ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          QT_ANDROID_KEYSTORE_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          QT_ANDROID_KEYSTORE_KEY_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - name: Paketieren
+        run: |
+          mkdir dist
+          apk="dist/SchachAnalyse-$APP_VERSION-android-arm64.apk"
+          cp build/app/android-build/SchachAnalyse.apk "$apk"
+          werkzeuge=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)
+          "$werkzeuge/apksigner" verify "$apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paket-android
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/qt
+        with:
+          target: ios
+          arch: ios_device
+      - name: Konfigurieren
+        run: |
+          chmod +x "$QT_ROOT_DIR/bin/qt-cmake"
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Xcode \
+            -DQT_HOST_PATH="$QT_HOST_PATH" -DAPP_VERSION="$APP_VERSION"
+      - name: Bauen ohne Signatur
+        run: |
+          # CMake ruft xcodebuild auf und reicht ihm alles nach "--" weiter.
+          cmake --build build --config Release --target SchachAnalyse -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
+      - name: Paketieren
+        run: |
+          mkdir -p dist ipa/Payload
+          cp -R build/app/Release-iphoneos/SchachAnalyse.app ipa/Payload/
+          (cd ipa && zip -qry "../dist/SchachAnalyse-$APP_VERSION-ios-unsigniert.ipa" Payload)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paket-ios
+          path: dist/*.ipa
+          if-no-files-found: error
+          retention-days: 7

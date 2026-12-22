@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>SchachAnalyse</title>
+  <link rel="icon" href="app.svg">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
+    #app { height: 100%; }
+    #laden { height: 100%; display: grid; place-content: center; justify-items: center; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main id="laden">
+    <img src="app.svg" alt="" width="128" height="128">
+    <p id="status" role="status">SchachAnalyse wird geladen …</p>
+    <noscript>Bitte JavaScript einschalten und die Seite neu laden.</noscript>
+  </main>
+  <div id="app" hidden></div>
+
+  <script src="SchachAnalyse.js"></script>
+  <script src="qtloader.js"></script>
+  <script>
+    const app = document.getElementById("app");
+    const laden = document.getElementById("laden");
+
+    function zeige(element, text) {
+      app.hidden = element !== app;
+      laden.hidden = element !== laden;
+      if (text) document.getElementById("status").textContent = text;
+    }
+
+    // Beschreibung der API: https://doc.qt.io/qt-6/wasm.html#using-qtloader
+    qtLoad({
+      qt: {
+        onLoaded: () => zeige(app),
+        onExit: () => zeige(laden, "SchachAnalyse wurde beendet. Zum Neustart die Seite neu laden."),
+        entryFunction: window.SchachAnalyse_entry,
+        containerElements: [app],
+      },
+    }).catch((fehler) => {
+      console.error(fehler);
+      zeige(laden, "SchachAnalyse konnte nicht starten. Bitte die Seite neu laden oder einen aktuellen Browser verwenden.");
+    });
+  </script>
+</body>
+</html>

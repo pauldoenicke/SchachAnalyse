@@ -4,21 +4,19 @@ Für eine neue Sitzung, die den bisherigen Chat nicht kennt. Regeln stehen in [C
 
 ## Wo wir stehen
 
-- Planung und klickbarer Entwurf sind fertig. **App-Code gibt es keinen, und er ist noch nicht freigegeben.**
-- PR #1 (`chore/ci-release`: CI, Build, Release, Versionsskript, Lizenz, README) ist seit dem 22.12.2026 per Squash auf `main`, Absenderadresse geprüft.
-- PR #2 (`docs/plan-entwurf`: Plan, UI-Regeln, Entwurf, Icons, diese Übergabe) ist vom Nutzer zum Mergen freigegeben. Liest du das auf `main`, ist er gemergt.
-- Der Nutzer hat am 22.12.2026 bestätigt, dass „Keep my email addresses private“ an ist. Die Prüfung bei jedem Merge steht in CLAUDE.md.
+- Planung und Entwurf sind fertig. Der Nutzer hat die Umsetzung am 22.12.2026 freigegeben. **Paket 1 ist in Arbeit** auf `feature/paket-1-geruest`.
+- Das Repo ist am 22.12.2026 mit sauberer Historie neu angelegt worden. Die Verweise (#1) bis (#3) in den ersten Commits meinen Pull Requests aus dem Vorgänger, neue Nummern beginnen wieder bei 1.
+- Das Repo ist noch privat. Der Nutzer macht es später selbst öffentlich. Bis dahin arbeiten wir so, als wäre es das schon.
+- „Keep my email addresses private“ ist laut Nutzer an. Die Prüfung bei jedem Merge steht in CLAUDE.md.
 
 ## Offene Themen, in dieser Reihenfolge
 
 1. **Einrichten (je Klon):** `git config core.hooksPath .githooks` und die noreply-Adresse als `git config user.email` setzen.
-2. **Pull Requests:** erledigt, #1 und #2.
-3. **CI:** `ci.yml` und `pr-regeln.yml` laufen. `build.yml` läuft erst mit App-Code.
-4. **Merge:** #1 und #2 freigegeben. Jeder weitere Merge braucht eine neue Erlaubnis.
-5. **Einstellungen:** erledigt am 22.12.2026. Nur Squash-Merge, Commit-Text nur aus dem PR-Titel, Branches werden nach dem Merge gelöscht.
-6. **Ruleset:** `.github/rulesets/main.json` nach beiden Merges importieren. Bei einem privaten Repo ohne GitHub Pro wird es nicht durchgesetzt.
-7. **App:** nach Freigabe die Pakete aus dem Plan, beginnend mit Paket 1.
-8. **Open Source:** vor dem Umstellen auf öffentlich die Checkliste unter „Lizenzen“ im Plan abarbeiten.
+2. **App:** Pakete aus dem Plan, je Paket ein Agent zum Umsetzen und ein zweiter ohne Vorwissen zum Prüfen. Vor jedem Merge den Nutzer fragen.
+3. **Paketbau:** startet nur auf Auftrag des Nutzers und nur von `main`.
+4. **Beim Umstellen auf öffentlich:** Checkliste unter „Lizenzen“ im Plan, Secret Scanning und Push Protection einschalten, `.github/rulesets/main.json` importieren. Vorher verweigert GitHub das Ruleset ohne Pro mit 403.
+
+Erledigt: CI für Pull Requests, Repo-Einstellungen (nur Squash-Merge, Commit-Text aus dem PR-Titel, Branches nach dem Merge löschen).
 
 ## Was der Nutzer will
 
@@ -27,6 +25,7 @@ Für eine neue Sitzung, die den bisherigen Chat nicht kennt. Regeln stehen in [C
 - Alles anpassbar: Brett, Figuren, Farben, Hell und Dunkel.
 - Native Desktop-App für macOS, Linux und Windows, dazu dieselbe Oberfläche im Browser. Responsiv.
 - Auch fürs Handy optimiert, mit eigenem Handy-Build (Wunsch vom 22.12.2026). Der Nutzer will beides: eine `.apk` für Android und eine `.ipa` fürs iPhone. Einzelheiten im Plan unter „Handy“.
+- Am Ende eine vollständige Dokumentation: README und Anleitungen, wie das Repo funktioniert und wie man es nutzt (Paket 14).
 - Die Pakete liegen nur auf GitHub und werden privat installiert. Kein App Store, kein Play Store.
 - Coach-Erklärungen, Highlights wie bei Chess.com, saubere und zentrierte Icons mit Abstand zwischen doppelten Zeichen.
 - Spielen per Raumcode, danach gemeinsame Analyse im Präsentationsmodus.
@@ -69,14 +68,20 @@ Es gibt genau ein Artifact, und seine vollständige Quelle ist `docs/entwurf/ind
 ## Getestet und nicht getestet
 
 - **Getestet:** `next-version.sh` mit zehn Fällen (nur Doku, erstes `feat`, `fix`, Vorabversionen, inkompatible Änderung vor und nach 1.0.0 und weitere), der Push-Hook mit acht Fällen, der Entwurf in Chromium bei 1360, 900 und 375 px Breite.
-- **Gelaufen:** `ci.yml` (gitleaks, shellcheck) und `pr-regeln` auf PR #1, `release.yml` nach dem Merge, alle grün. Ohne App-Code überspringt `release.yml` Build und Veröffentlichung. **Nie gelaufen:** `build.yml`. Der App-Build in `build.yml` ist ohne App-Code nur entworfen, vor allem der Browser-Teil kann beim ersten Lauf Korrekturen brauchen.
+- **Gelaufen:** die Prüfungen in `ci.yml` und `pr-regeln.yml`. **Nie gelaufen:** der Paketbau in `build.yml`, er ist erst nach dem Merge von Paket 1 möglich. Beim ersten Lauf sind Korrekturen wahrscheinlich.
 - **Nicht geprüft:** Entwurf in Safari und Firefox, 200 % Schriftgröße, Screenreader.
 
-## Offene Entscheidungen des Nutzers
+## Entscheidungen des Nutzers
 
-- Freigabe zum Start der App
-- Am 22.12.2026 entschieden: Das Repo wird öffentlich, die Lizenz ist GPL-3.0-or-later. Vorher die Checkliste im Plan abarbeiten und den ersetzten Commit mit der privaten Adresse von GitHub entfernen lassen. Das Konto hat kein Pro: Die Ruleset-API antwortet mit 403, der Import geht also erst danach. Auch die macOS-Builds hängen daran, Kosten im Plan unter „CI und Release“
-- Weg für die Android-Entwicklerprüfung (vor dem ersten Android-Release)
+**Getroffen am 22.12.2026**
+
+- Lizenz GPL-3.0-or-later, App-Kennung `io.github.pauldoenicke.schachanalyse`
+- Pull Requests nur mit günstigem Linux-Test, Pakete nur auf Auftrag und von `main`
+- Zum Testen gibt es ein iPhone, aber kein Android-Gerät. Die `.apk` wird im Emulator geprüft
+
+**Offen**
+
+- Weg für die Android-Entwicklerprüfung und Signaturschlüssel (vor dem ersten Android-Release)
 - Ort des Raumservers (vor Paket 9) und der Browser-Version, beides auf später verschoben
 
 ## Review der Branches
