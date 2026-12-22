@@ -10,6 +10,34 @@
 
 `APP_VERSION` and `APP_ID` come from the top-level `CMakeLists.txt` as compile definitions.
 
+## Chess logic (`core/`)
+
+| File | Purpose |
+|---|---|
+| `rules/position.h` | `Position`: legal moves, `after()` a move, check, end of the game on the board, `fen()` |
+| `rules/move.h`, `rules/piece.h`, `rules/square.h` | Basic types. Castling is a king move of two squares |
+| `rules/ending.h` | `Ending` applies automatically, `DrawClaims` only once a player claims the draw |
+| `game/game.h` | `Game`: headers, result, tree of moves, comments, annotation glyphs, clock times, repetitions |
+| `game/result.h` | `Result` and its text |
+| `notation/fen.h` | `readFen()` with the reason for a rejection |
+| `notation/uci.h`, `notation/san.h` | Read and write moves. SAN is read tolerantly, but only unambiguous legal moves are accepted |
+| `notation/pgn_reader.h`, `notation/pgn_tokenizer.h` | `readPgn()` returns all readable games and a list of issues |
+| `notation/pgn_writer.h` | `writePgn()` |
+| `notation/clock.h` | Clock times in `[%clk]` comments |
+
+`Game` has four functions for adding moves:
+
+| Function | Use |
+|---|---|
+| `play()` | A played move. Refuses moves after the game has ended on the board |
+| `record()` | A played move from a file |
+| `explore()` | An analysis move, becomes the last alternative |
+| `extend()` | An analysis move, becomes the continuation |
+
+If a move in the main line cannot be read, `readPgn()` leaves out the game. In a variation it only leaves out the rest of that variation. If header and end of a game contradict each other, its result is open. If the result at the end is missing, the header applies.
+
+`writePgn()` stores analysis after the last played move as a variation of that move: `1. e4 (1. e4 e5) *`. Without a played move it writes `(1. e4 e5) *`, which `readPgn()` understands, but other programs may not.
+
 ## CMake (`cmake/`)
 
 | File | Purpose |
@@ -25,9 +53,12 @@
 | Test | Checks |
 |---|---|
 | `app/tst_window.cpp` | The version is correct and the window loads and renders without QML errors |
+| `core/rules/` | Move generation against published perft results, special moves, ends of the game |
+| `core/game/` | Tree of moves, repetitions, draw claims and when a game is finished |
+| `core/notation/` | FEN, UCI, SAN and PGN, damaged and huge input, random changes with a fixed seed |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
-C++ tests use Qt Test and run through CTest. They need no screen, because they use the `offscreen` platform and the software renderer. The script test runs separately:
+C++ tests use Qt Test and run through CTest. The window test needs no screen, because it uses the `offscreen` platform and the software renderer. The script test runs separately:
 
 ```bash
 tests/scripts/next-version-test.sh

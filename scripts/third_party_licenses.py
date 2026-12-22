@@ -34,6 +34,9 @@ Copyright (C) The Guava Authors"""
 
 # Parts that are not listed in the qt_attribution.json files. The URLs point to fixed versions.
 EXTRA = [
+    # Same commit as in core/CMakeLists.txt.
+    ("chess-library 0.9.13\nLicense: MIT\nSource code: https://github.com/Disservin/chess-library",
+     GITHUB + "Disservin/chess-library/19b1ba5988df79135383892bd9c5131a7d2ce7b8/LICENSE"),
     # Qt's build.gradle pulls in androidx.core.
     (ANDROIDX, "https://www.apache.org/licenses/LICENSE-2.0.txt"),
     ("Boost, in the Kotlin standard library (only Android)\nLicense: Boost Software License 1.0",

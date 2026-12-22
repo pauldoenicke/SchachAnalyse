@@ -16,6 +16,7 @@ qt_standard_project_setup(REQUIRES 6.12)
 # The QML modules has the same name as the app. In the same folder it would clash with the binary.
 set(QT_QML_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/qml")
 
+add_subdirectory(core)
 add_subdirectory(app)
 if(NOT CMAKE_CROSSCOMPILING)
   enable_testing()
