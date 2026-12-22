@@ -57,6 +57,12 @@ jobs:
           fi
       - uses: ./.github/actions/qt
         if: steps.change.outputs.code
+      - name: Restore Stockfish from the cache
+        if: steps.change.outputs.code
+        uses: actions/cache@v6
+        with:
+          path: build/downloads
+          key: stockfish-${{ hashFiles('cmake/StockfishVersion.cmake') }}
       - name: Build and test
         if: steps.change.outputs.code
-        run: scripts/check.sh
+        run: scripts/check.sh -DSTOCKFISH_WEB_TEST=lite

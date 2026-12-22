@@ -10,4 +10,5 @@ install(FILES
   "${PROJECT_SOURCE_DIR}/assets/icons/app.svg"
   DESTINATION .
 )
+install(DIRECTORY "${STOCKFISH_WEB_FOLDER}" DESTINATION .)
 install(FILES ${LICENSE_TEXTS} DESTINATION licenses)

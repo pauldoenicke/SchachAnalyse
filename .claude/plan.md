@@ -85,6 +85,7 @@ Die Handy-Versionen sind dieselbe Qt-App mit demselben QML. Das Layout folgt im 
 
 - **Build:** Qt 6.12.1 für `arm64_v8a`, laut Qt mit NDK r30 und JDK 21. Läuft ab Android 10 (API 29), denn dafür ist das offizielle Stockfish gebaut. Das Ergebnis ist eine APK am GitHub-Release.
 - **Engine:** Stockfish 19 gibt es offiziell als `stockfish-android-arm64-universal.tar.gz` (rund 80 MB). Android verbietet Apps, Programme aus ihrem Datenordner zu starten. Stockfish liegt deshalb als `libstockfish.so` unter `libs/arm64-v8a` in der APK und startet aus `nativeLibraryDir`. Dafür muss `QT_ANDROID_LEGACY_PACKAGING` auf `TRUE` stehen, sonst wird die Datei nicht entpackt. `QT_ANDROID_EXTRA_LIBS` passt nicht, es lädt Dateien als Bibliothek. Neue Versionen kommen nur mit einem App-Release. Paket 3 weist den Start mit einer Release-APK auf einem echten Gerät nach.
+- **Offen, Geräte mit 16-KB-Speicherseiten:** Das offizielle Stockfish ist auf 4-KB-Seiten ausgerichtet und startet dort voraussichtlich nicht. Abhilfe wäre ein eigener Bau aus dem Quellcode. Vor Paket 13 entscheiden.
 - **Sparsam:** weniger Threads und Hash als auf dem Desktop. Im Hintergrund pausiert die Analyse.
 - **Dateien:** PGN über „Öffnen mit“ und „Teilen“, Links von Chess.com ebenso über „Teilen“.
 - **Signierung:** Der Schlüssel liegt nur in GitHub Secrets und als Sicherung beim Nutzer, nie im Repo. Alle Releases nutzen denselben, sonst lassen sich Updates nicht installieren. Fehlt er, veröffentlicht `release.yml` keine APK und bricht ab.
@@ -154,6 +155,7 @@ Der Entwurf markiert drei Züge der Opernpartie als brillant. Bei bereits klar g
 - **Desktop:** Die App liefert Stockfish 19 mit, prüft GitHub auf neue Releases und fragt vor dem Download. Danach SHA-256 prüfen, Engine probeweise starten, umschalten. Die alte Version bleibt als Rückfall.
 - **Android und iPhone:** in der App mitgeliefert, neue Versionen nur mit einem App-Release.
 - **Browser:** `stockfish` von npm (19.0.2, GPL-3.0). Neue Versionen kommen mit einem App-Release.
+- **Auswahl:** Der Nutzer wählt in den Einstellungen, welches Stockfish rechnet. Im Browser sind das „klein“ (1,2 MB, Voreinstellung) und „groß“ (79 MB, stärker, lädt erst nach der Auswahl, die Größe steht dabei). Auf dem Desktop kommen mit Paket 8 die installierten Versionen dazu. Auf Android und iPhone gibt es nur die mitgelieferte.
 - Threads, Hash und MultiPV werden über UCI ausgelesen, auf iOS über die Klasse `Engine`. Analysen werden je Engine-Version gespeichert.
 - Jedem Paket liegen Lizenztext und Link zum passenden Stockfish-Quellcode bei.
 
@@ -177,7 +179,7 @@ Je Paket ein Subagent und ein Feature-Branch.
 |---|---|---|---|---|
 | 1 | CMake-Gerüst, leeres Fenster, `APP_VERSION`, CPack, `cmake --install` für den Browser, Android- und iOS-Build in `build.yml`, Signierung der Release-APK | – | Linux-Tests im PR grün. Paketbau auf `main` grün für alle sechs Ziele, APK startet im Emulator, `.ipa` auf dem iPhone des Nutzers | in Arbeit |
 | 2 | `core/`: Züge, PGN, FEN | 1 | Perft-Tests, echte Partien | offen |
-| 3 | `engine/` Desktop, Android, iOS und Browser | 1 | Bekannte Matts, Abbruch, Absturz, auf iOS zusätzlich Speicher und Laufzeit am Gerät | offen |
+| 3 | `engine/` Desktop, Android, iOS und Browser | 1 | Bekannte Matts, Abbruch, Absturz, auf iOS zusätzlich Speicher und Laufzeit am Gerät | umgesetzt, auf Geräten offen |
 | 4 | `app/`: Brett mit Highlights, Zugliste, Themes, responsives Layout, Touch-Bedienung | 2 | UI-Regeln samt H1 bis H5, Partie durchklickbar | offen |
 | 5 | `sources/`: PubAPI, Links, PGN/FEN | 2 | Tests mit gespeicherten Antworten | offen |
 | 6 | Bewertung, Genauigkeit, Graph | 2, 3, 4 | Abweichung zur Accuracy der PubAPI messen | offen |

@@ -11,6 +11,7 @@ change of the Qt version or of the modules in use:
 import json
 import pathlib
 import posixpath
+import re
 import sys
 import urllib.request
 
@@ -20,6 +21,10 @@ INCLUDED = ("src/", "util/gradientgen/")
 # Not in the packages: test tools, SQLite driver, Gradle scripts and Qt Quick Controls.
 EXCLUDED = ("src/testlib/", "src/testinternal/", "src/3rdparty/sqlite/", "src/3rdparty/gradle/",
             "src/quickcontrols/")
+ROOT = pathlib.Path(__file__).parent.parent
+VERSIONS = dict(re.findall(r"set\((STOCKFISH\w*VERSION) (\S+)\)",
+                           (ROOT / "cmake/StockfishVersion.cmake").read_text(encoding="utf-8")))
+STOCKFISH = f"official-stockfish/Stockfish/sf_{VERSIONS['STOCKFISH_VERSION']}/"
 GITHUB = "https://raw.githubusercontent.com/"
 EMSCRIPTEN = GITHUB + "emscripten-core/emscripten/5.0.5/"  # same as in build.yml
 XCB = "https://gitlab.freedesktop.org/xorg/lib/{}/-/raw/{}/COPYING"
@@ -34,6 +39,19 @@ Copyright (C) The Guava Authors"""
 
 # Parts that are not listed in the qt_attribution.json files. The URLs point to fixed versions.
 EXTRA = [
+    (f"Stockfish {VERSIONS['STOCKFISH_VERSION']}\nLicense: GNU General Public License 3 or later\n"
+     "Copyright (C) 2004-2026 The Stockfish developers\n"
+     f"Source code: https://github.com/official-stockfish/Stockfish/tree/sf_{VERSIONS['STOCKFISH_VERSION']}",
+     GITHUB + STOCKFISH + "Copying.txt"),
+    (f"Stockfish.js {VERSIONS['STOCKFISH_WEB_VERSION']} (only browser)\nLicense: GNU General Public License 3\n"
+     f"Source code: https://github.com/nmrugg/stockfish.js/tree/v{VERSIONS['STOCKFISH_WEB_VERSION']}",
+     GITHUB + STOCKFISH + "Copying.txt"),
+    ("incbin, in Stockfish\nLicense: Unlicense", GITHUB + STOCKFISH + "src/incbin/UNLICENCE"),
+    # Statically linked into the official programs, "strings" shows the compiler versions.
+    ("GCC 15.2.0, libgcc and libstdc++, in Stockfish (only Linux and Windows)\n"
+     "License: GNU General Public License 3 or later (see LICENSE) with GCC Runtime Library Exception 3.1\n"
+     "Source code: https://ftp.gnu.org/gnu/gcc/gcc-15.2.0/",
+     GITHUB + "gcc-mirror/gcc/releases/gcc-15.2.0/COPYING.RUNTIME"),
     # Qt's build.gradle pulls in androidx.core.
     (ANDROIDX, "https://www.apache.org/licenses/LICENSE-2.0.txt"),
     ("Boost, in the Kotlin standard library (only Android)\nLicense: Boost Software License 1.0",
@@ -81,6 +99,12 @@ EXTRA = [
         ("musl", "MIT", "kraj/musl/v1.2.5/COPYRIGHT"))),
 ]
 
+# Separate file, because these long texts only concern the Android package.
+ANDROID = [
+    (f"Android Bionic {name}, in Stockfish\nLicense: BSD and other free licenses",
+     f"{GITHUB}aosp-mirror/platform_bionic/ndk-r27c/{name}/NOTICE") for name in ("libc", "libm")
+]
+
 
 def fetch(url):
     with urllib.request.urlopen(url) as response:
@@ -115,22 +139,37 @@ def parts(repo, version):
             yield "\n".join(header + as_list(part.get("Copyright"))), text
 
 
+def collect(parts_with_url, texts):
+    project_license = (ROOT / "LICENSE").read_text(encoding="utf-8").strip()
+    for header, url in parts_with_url:
+        text = fetch(url).strip()
+        if text == project_license:
+            text = "See LICENSE, it contains the same text."
+        texts.setdefault(text, []).append(header)
+
+
+def write(name, title, texts):
+    separator = "=" * 80
+    blocks = [f"{title}, generated with scripts/third_party_licenses.py"]
+    blocks += ["\n\n".join(headers) + "\n\n" + "-" * 80 + "\n" + text for text, headers in texts.items()]
+    output = f"\n\n{separator}\n".join(blocks) + "\n"
+    (ROOT / "licenses" / name).write_text(
+        "\n".join(line.rstrip() for line in output.splitlines()) + "\n", encoding="utf-8")
+    print(f"{name}: {sum(map(len, texts.values()))} parts, {len(texts)} license texts")
+
+
 def main():
     version = sys.argv[1]
     texts = {}
     for repo in REPOS:
         for header, text in parts(repo, version):
             texts.setdefault(text, []).append(header)
-    for header, url in EXTRA:
-        texts.setdefault(fetch(url).strip(), []).append(header)
+    collect(EXTRA, texts)
+    write("third-party.txt", f"Third-party software in the packages with Qt {version}", texts)
 
-    separator = "=" * 80
-    blocks = [f"Third-party software in the packages with Qt {version}, generated with scripts/third_party_licenses.py"]
-    blocks += ["\n\n".join(headers) + "\n\n" + "-" * 80 + "\n" + text for text, headers in texts.items()]
-    target = pathlib.Path(__file__).parent.parent / "licenses/third-party.txt"
-    output = f"\n\n{separator}\n".join(blocks) + "\n"
-    target.write_text("\n".join(line.rstrip() for line in output.splitlines()) + "\n", encoding="utf-8")
-    print(f"{target.name}: {sum(map(len, texts.values()))} parts, {len(texts)} license texts")
+    texts = {}
+    collect(ANDROID, texts)
+    write("third-party-android.txt", "Further third-party software in the Android package", texts)
 
 
 main()

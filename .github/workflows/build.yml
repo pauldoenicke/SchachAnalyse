@@ -123,6 +123,8 @@ jobs:
             fi
           done
 
+          env -u LD_LIBRARY_PATH "$contents/libexec/schachanalyse/stockfish" go depth 5 | grep bestmove
+
           # Start without the Qt environment. System libraries stay visible.
           # The plugin for starting without a screen is not part of the package.
           result=0
@@ -152,6 +154,8 @@ jobs:
           # Start without Qt and the compiler of the build machine.
           Remove-Item Env:QT_*, Env:QML* -ErrorAction SilentlyContinue
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $move = & "$folder\libexec\schachanalyse\stockfish.exe" go depth 5 | Select-String bestmove
+          if (-not $move) { throw 'Stockfish from the package does not work.' }
           $app = Start-Process "$folder\bin\SchachAnalyse.exe" -PassThru
           if ($app.WaitForExit(10000)) { throw "The app exited immediately with $($app.ExitCode)." }
 
@@ -171,6 +175,14 @@ jobs:
           app="$RUNNER_TEMP/dmg/SchachAnalyse.app"
           lipo "$app/Contents/MacOS/SchachAnalyse" -verify_arch x86_64 arm64
           codesign --verify --deep --strict "$app"
+
+          # A changed signature would break the Intel slice, see packaging/macos/package.cmake.
+          engine="$app/Contents/Resources/stockfish"
+          cmp "$engine" build/libexec/schachanalyse/stockfish
+          sudo softwareupdate --install-rosetta --agree-to-license
+          for architecture in arm64 x86_64; do
+            arch "-$architecture" "$engine" go depth 5 | grep bestmove
+          done
           hdiutil detach "$RUNNER_TEMP/dmg"
       - uses: actions/upload-artifact@v7
         with:
@@ -206,6 +218,10 @@ jobs:
       - name: Package
         run: |
           cmake --install build --prefix web
+          # The script ends together with its input, so keep that open during the search.
+          for variant in lite full; do
+            (echo "go depth 5"; sleep 5) | node "web/stockfish/$variant/stockfish.js" | grep bestmove
+          done
           mkdir dist
           (cd web && zip -qr "../dist/SchachAnalyse-$APP_VERSION-web.zip" .)
       - uses: actions/upload-artifact@v7
@@ -271,6 +287,14 @@ jobs:
           cp build/app/android-build/SchachAnalyse.apk "$apk"
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)
           "$tools/apksigner" verify "$apk"
+
+          unzip -p "$apk" lib/arm64-v8a/libstockfish.so | cmp - build/libexec/schachanalyse/stockfish
+          # Android could not start a program that stays inside the APK.
+          if "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" |
+              grep "extractNativeLibs.*false"; then
+            echo "::error::Android would not extract Stockfish."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: package-android
@@ -300,6 +324,7 @@ jobs:
         run: |
           mkdir -p dist ipa/Payload
           cp -R build/app/Release-iphoneos/SchachAnalyse.app ipa/Payload/
+          cmp ipa/Payload/SchachAnalyse.app/nn-*.nnue build/stockfish/*/nn-*.nnue
           (cd ipa && zip -qry "../dist/SchachAnalyse-$APP_VERSION-ios-unsigniert.ipa" Payload)
       - uses: actions/upload-artifact@v7
         with:

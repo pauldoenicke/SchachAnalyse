@@ -6,6 +6,13 @@ target_sources(SchachAnalyse PRIVATE "${icon}")
 set_source_files_properties("${icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 set_target_properties(SchachAnalyse PROPERTIES MACOSX_BUNDLE_ICON_FILE app.icns)
 
+# Not into Contents/MacOS, where macdeployqt would sign it again. The Intel slice reads the
+# network from the ARM slice at a fixed file offset, which a new signature would shift.
+if(BUNDLE_STOCKFISH)
+  target_sources(SchachAnalyse PRIVATE "${STOCKFISH_PROGRAM}")
+  set_source_files_properties("${STOCKFISH_PROGRAM}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+endif()
+
 install(TARGETS SchachAnalyse BUNDLE DESTINATION .)
 include(BundleQt)
 

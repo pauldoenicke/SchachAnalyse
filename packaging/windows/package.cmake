@@ -9,6 +9,7 @@ set_target_properties(SchachAnalyse PROPERTIES WIN32_EXECUTABLE TRUE)
 target_sources(SchachAnalyse PRIVATE "${CMAKE_CURRENT_LIST_DIR}/app.rc")
 
 install(TARGETS SchachAnalyse)
+install(PROGRAMS ${STOCKFISH_PROGRAM} DESTINATION libexec/schachanalyse)
 install(FILES ${LICENSE_TEXTS} DESTINATION licenses)
 # windeployqt adds the MinGW runtime on its own.
 # Qt Quick renders with Direct3D 11 here. That needs neither Mesa (opengl32sw.dll) nor the

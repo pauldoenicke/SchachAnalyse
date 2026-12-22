@@ -7,6 +7,7 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 | Folder | Contents |
 |---|---|
 | `app/` | Application: QML user interface in `qml/`, C++ in `src/` |
+| `engine/` | Chess engine: interface `Engine` and one implementation per kind of platform |
 | `tests/` | Tests, structured like the modules |
 | `packaging/` | One folder per platform with everything that is only needed for packages |
 | `cmake/` | Shared CMake modules |
@@ -17,11 +18,39 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 ```mermaid
 flowchart LR
   main[main.cpp] --> ui[SchachAnalyseUi]
+  main --> engine[SchachAnalyseEngine]
+  engineTests[tests/engine] --> engine
+  engine --> core[Qt Core]
   tests[tests/app] --> ui
   ui --> qt[Qt Quick]
 ```
 
 `SchachAnalyseUi` is a static library with the QML module `SchachAnalyse`. The executable only adds `main()`. Because of this, the tests load exactly the same window as the app.
+
+## Engine
+
+The app only knows the interface `Engine`. Positions are passed as FEN plus moves in UCI notation, so `engine/` does not depend on the chess logic. All calls return immediately, results arrive as signals.
+
+| Folder | Platform | Stockfish runs as |
+|---|---|---|
+| `engine/uci/` | Linux, Windows, macOS, Android | official program in its own process, controlled through UCI |
+| `engine/embedded/` | iOS, which does not allow other processes | library built from the official source code, in its own threads |
+| `engine/web/` | Browser | npm package `stockfish` in a web worker, also controlled through UCI |
+
+- **Scores** are always from White's point of view.
+- **Searches** have a number. A new search replaces the running one, nothing more arrives for the old one.
+- **Positions** are checked for their form before the engine gets them. Stockfish exits on an impossible position. The process then restarts, and the search fails with `InvalidPosition`.
+- **Variants:** `engineVariants()` lists what the user can choose, `createEngine(id)` creates it. The browser has `lite` (default) and `full`, which is stronger and only downloaded when it is chosen. All other platforms have exactly one.
+
+| Platform | Location of Stockfish in the package |
+|---|---|
+| Linux, Windows | `libexec/schachanalyse/` |
+| macOS | `Contents/Resources/stockfish`, because signing it again would break the Intel half |
+| Android | `lib/arm64-v8a/libstockfish.so`, extracted during installation |
+| iOS | Part of the app, the network is a file in the bundle |
+| Browser | `stockfish/lite/` and `stockfish/full/` |
+
+The official Android program is aligned to 4 KB memory pages. It is not expected to start on devices with 16 KB pages.
 
 ## Rules
 
@@ -51,13 +80,16 @@ New dependencies need a license that is compatible with GPL-3.0.
 | Component | License | Used on |
 |---|---|---|
 | Qt | LGPL-3.0, Qt for WebAssembly GPL-3.0 | all platforms |
+| Stockfish 19 with incbin | GPL-3.0-or-later, Unlicense | all platforms |
+| Stockfish.js 19.0.2 | GPL-3.0 | browser |
+| Android Bionic, in Stockfish | BSD and other free licenses | Android |
 | androidx, Kotlin, JSpecify, Guava | Apache-2.0, Boost code in Kotlin BSL-1.0 | Android |
 | LLVM runtime | Apache-2.0 with LLVM exception | Android, browser |
 | Emscripten, musl | MIT/NCSA, MIT | browser |
 | ICU, xcb-util, libxkbcommon-x11 | Unicode, MIT | Linux |
 | AppImage runtime with squashfuse, zstd, zlib, mimalloc, musl | MIT, BSD, zlib | Linux |
 | libfuse 3.15.0 (modified, in the AppImage runtime) | LGPL-2.1 | Linux |
-| libgcc, libstdc++ 15.1.0 | GPL-3.0-or-later with GCC Runtime Library Exception 3.1 | Windows |
+| libgcc, libstdc++ 15.1.0, in Stockfish 15.2.0 | GPL-3.0-or-later with GCC Runtime Library Exception 3.1 | Windows, in Stockfish also Linux |
 | MinGW-w64 runtime 12 with winpthreads | MIT, BSD, public domain parts | Windows |
 
-The icons are original work under GPL-3.0-or-later. `licenses/third-party.txt` contains the full texts and links to source code.
+The icons are original work under GPL-3.0-or-later. `licenses/third-party.txt` contains the full texts and links to source code, `licenses/third-party-android.txt` the additional ones for Android.
