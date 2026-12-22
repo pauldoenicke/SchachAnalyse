@@ -1,6 +1,6 @@
 # SchachAnalyse
 
-Schachpartien mit Stockfish analysieren, mit Coach-Erklärungen und gemeinsam mit Freunden. Für macOS, Linux, Windows und den Browser.
+Schachpartien mit Stockfish analysieren, mit Coach-Erklärungen und gemeinsam mit Freunden. Für macOS, Linux, Windows, Android, iPhone und den Browser.
 
 **Status:** in Planung. Siehe [Plan](docs/plan.md), [UI-Regeln](docs/ui-regeln.md) und [Entwurf](docs/entwurf/index.html).
 
@@ -26,4 +26,4 @@ Den geklonten Ordner in Claude Code öffnen und schreiben: „Lies CLAUDE.md und
 
 ## Lizenz
 
-[GPL-3.0](LICENSE). SchachAnalyse ist nicht mit Chess.com verbunden.
+[GPL-3.0-or-later](LICENSE): Version 3 der GNU General Public License oder nach Wahl jede spätere Version. SchachAnalyse ist nicht mit Chess.com verbunden.

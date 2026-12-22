@@ -1,6 +1,6 @@
 # SchachAnalyse
 
-Schachanalyse mit Qt 6 und C++20 für macOS, Linux, Windows und den Browser. Lizenz: GPL-3.0.
+Schachanalyse mit Qt 6 und C++20 für macOS, Linux, Windows, Android, iPhone und den Browser. Lizenz: GPL-3.0-or-later.
 
 - Plan, Architektur und Arbeitspakete: [docs/plan.md](docs/plan.md)
 - Neue Sitzung? Zuerst die Übergabe lesen: [docs/uebergabe.md](docs/uebergabe.md)
@@ -11,6 +11,9 @@ Schachanalyse mit Qt 6 und C++20 für macOS, Linux, Windows und den Browser. Liz
 
 - **Startfreigabe:** App-Code erst schreiben, wenn der Nutzer den Start ausdrücklich freigibt.
 - **Orchestrator:** Die Hauptsitzung plant, verteilt und prüft. App-Code schreiben Subagents, je Arbeitspaket aus `docs/plan.md` einer. Der Auftrag nennt Dateien, Schnittstellen, Grenzen und die Prüfung des Pakets.
+- Auch umfangreiches Lesen, Recherche und die unabhängige Prüfung eines Diffs gehen an Subagents. Sie melden nur Ergebnis, Belege und offene Punkte, damit die Hauptsitzung den Überblick behält. Kleine Änderungen und einzelne Befehle macht sie selbst.
+- Wer ein Paket umgesetzt hat, prüft es nicht selbst: Vor jedem PR mit App-Code liest ein zweiter Subagent ohne Vorwissen den Diff.
+- Merges, Einstellungen, Freigaben und Rückfragen an den Nutzer bleiben immer bei der Hauptsitzung.
 - Subagents laufen nur parallel, wenn ihre Pakete keine gemeinsamen Dateien ändern und nicht voneinander abhängen.
 - Die Hauptsitzung liest jeden Diff und lässt die Tests selbst laufen, bevor ein Paket als fertig gilt.
 - Nach jedem Paket den Stand in `docs/plan.md` und `docs/uebergabe.md` nachtragen, damit eine neue Sitzung dort weitermachen kann.
@@ -38,7 +41,10 @@ Das Repo wird später öffentlich, samt vollständiger Historie. Jeder Commit wi
 
 ## Produktregeln
 
-- Jede Funktion läuft auf dem Desktop und im Browser. Unterschiede liegen nur hinter den Schnittstellen `Engine` und `GameSource`.
+- Jede Funktion läuft auf dem Desktop, auf dem Handy und im Browser. Unterschiede liegen nur hinter den Schnittstellen `Engine` und `GameSource`.
+- **Handy von Anfang an:** Jede Oberfläche wird auch für das Handy entworfen und geprüft, nicht nachträglich angepasst. Es gelten die Regeln H1 bis H7 in `docs/ui-regeln.md`. Alles, was Rechtsklick, Hover oder Tastatur braucht, hat einen gleichwertigen Weg per Touch.
+- **Verteilung:** Installierbare Pakete gibt es nur über GitHub Releases, zur privaten Installation. Nichts wird in einem App-Store veröffentlicht.
+- **Handy-Build:** Sobald es App-Code gibt, baut die CI bei jedem PR auch die Android-App (`.apk`) und die iPhone-App (`.ipa`). Schlägt einer dieser Builds fehl, ist `ci-ok` rot und es wird nicht gemergt.
 - Jede UI-Änderung wird gegen `docs/ui-regeln.md` geprüft. Das Ergebnis mit Screenshots steht im PR.
 - Keine Grafiken, Figuren, Sounds, Texte oder Marken von Chess.com ins Repo. Eigene Dateien oder solche mit GPL-kompatibler Lizenz samt Quellenangabe verwenden.
 - Bei einer Partie gegen einen Freund ist die Analyse erst nach dem Ende verfügbar. Bis dahin sind Engine, Bewertungsbalken, Coach und das Laden anderer Partien in beiden Apps gesperrt.

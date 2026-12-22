@@ -8,7 +8,7 @@ Jede UI-Änderung wird gegen diese Liste geprüft. Eine Regel ist erfüllt, verl
 |---|---|---|
 | L1 | Ab 1120 px: Seitenleiste mit Text, Brett und Panel nebeneinander | Screenshot bei 1360 × 860 |
 | L2 | 981 bis 1120 px: Seitenleiste nur mit Icons, Brett und Panel nebeneinander | Screenshot bei 1024 × 768 |
-| L3 | Bis 980 px: Brett oben, Panel darunter, Navigation unten | Screenshot bei 768 × 1024 und 375 × 812 |
+| L3 | Bis 980 px, außer auf dem Handy im Querformat (H2): Brett oben, Panel darunter, Navigation unten | Screenshot bei 768 × 1024 und 375 × 812 |
 | L4 | Kein seitliches Scrollen ab 360 px Breite | Inhalt ist nicht breiter als das Fenster |
 | L5 | Das Brett ist immer quadratisch und mit beiden Spielerzeilen vollständig sichtbar | Screenshots aus L1 bis L3 |
 | L6 | Kein Text ist abgeschnitten oder überlappt, auch bei 200 % Schriftgröße | Screenshot mit 200 % |
@@ -46,6 +46,20 @@ Jede UI-Änderung wird gegen diese Liste geprüft. Eine Regel ist erfüllt, verl
 | D4 | Fenstergröße, Position und letzte Partien bleiben nach einem Neustart erhalten | Neustart |
 | D5 | Scharfe Darstellung bei 100, 150 und 200 % Skalierung, Dialoge sind die des Systems | Screenshots je Skalierung |
 
+## Handy
+
+Gilt für die Apps auf Android und iPhone und den Browser auf dem Handy. Geprüft wird bei 360 × 800 (Android), 393 × 852 (iPhone) und 412 × 915 (Android), vor einem Release auch auf einem echten Gerät.
+
+| Nr. | Regel | Prüfung |
+|---|---|---|
+| H1 | Hochformat: Brett über die ganze Breite, darunter Zugliste und Coach, die wichtigsten Knöpfe unten in Daumennähe | Screenshots in allen drei Größen |
+| H2 | Querformat (breiter als hoch und unter 500 px hoch): Brett und Panel nebeneinander, das Brett ist vollständig sichtbar. Beim Drehen bleiben Stellung, Zug und Eingaben erhalten | Screenshots in allen drei Größen quer, Gerät drehen |
+| H3 | Jede Funktion ist per Touch erreichbar, nichts hängt an Rechtsklick, Hover oder Tastatur. Felder und Pfeile gehen über den Zeichenmodus | Bedienung nur mit dem Finger |
+| H4 | Züge gehen per Tippen und per Ziehen. Beim Ziehen bleiben Figur und Zielfeld neben dem Finger erkennbar, das Brett scrollt die Seite nicht mit | Bedientest auf dem Gerät |
+| H5 | Nichts liegt unter Statusleiste, Kameraausschnitt, Dynamic Island, Gestenleiste oder Bildschirmtastatur | Screenshot mit offener Tastatur |
+| H6 | Die Zurück-Geste von Android und das Wischen vom linken Rand auf dem iPhone schließen zuerst Dialog oder Menü. Auf dem iPhone gibt es zusätzlich einen sichtbaren Zurück-Knopf. Aus einer laufenden Partie führt sie nur nach Rückfrage | Bedientest |
+| H7 | Im Hintergrund pausiert die Analyse. Nach der Rückkehr sind Partie, Zug und Raumverbindung wieder da | App wechseln, zwei Minuten warten, zurückkehren |
+
 ## Anpassung
 
 | Nr. | Regel | Prüfung |
@@ -63,5 +77,5 @@ Jede UI-Änderung wird gegen diese Liste geprüft. Eine Regel ist erfüllt, verl
 | T2 | Coach-Texte haben höchstens drei Sätze und nennen den Grund, nicht nur die Klasse | Sichtprüfung |
 | T3 | Leer, lädt, offline und Fehler sind gestaltet. Fehlertexte sagen, was man tun kann | Jeden Zustand auslösen |
 | T4 | Im Präsentationsmodus ist jederzeit sichtbar, wer führt und ob das eigene Brett folgt | Test mit zwei Instanzen |
-| T5 | Während einer Partie gegen einen Freund ist nichts sichtbar oder erreichbar, das die Stellung bewertet, auch nicht per Menü, Tastenkürzel oder Datei | Partie mit zwei Instanzen, alle Wege probieren |
+| T5 | Während einer Partie gegen einen Freund ist nichts sichtbar oder erreichbar, das die Stellung bewertet, auch nicht per Menü, Tastenkürzel, Datei, „Teilen“ oder „Öffnen mit“ | Partie mit zwei Instanzen, alle Wege probieren |
 | T6 | Coach und Präsentation erscheinen nur bei beendeten Partien. Sonst steht dort, warum sie fehlen | Beendete Partie, offene PGN und FEN laden |

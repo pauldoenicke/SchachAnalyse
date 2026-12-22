@@ -15,7 +15,7 @@ Für eine neue Sitzung, die den bisherigen Chat nicht kennt. Regeln stehen in [C
 2. **Pull Requests:** erledigt, #1 und #2.
 3. **CI:** `ci.yml` und `pr-regeln.yml` laufen. `build.yml` läuft erst mit App-Code.
 4. **Merge:** #1 und #2 freigegeben. Jeder weitere Merge braucht eine neue Erlaubnis.
-5. **Einstellungen:** nur Squash-Merge, Commit-Text aus dem PR-Titel, Branches nach dem Merge löschen.
+5. **Einstellungen:** erledigt am 22.12.2026. Nur Squash-Merge, Commit-Text nur aus dem PR-Titel, Branches werden nach dem Merge gelöscht.
 6. **Ruleset:** `.github/rulesets/main.json` nach beiden Merges importieren. Bei einem privaten Repo ohne GitHub Pro wird es nicht durchgesetzt.
 7. **App:** nach Freigabe die Pakete aus dem Plan, beginnend mit Paket 1.
 8. **Open Source:** vor dem Umstellen auf öffentlich die Checkliste unter „Lizenzen“ im Plan abarbeiten.
@@ -26,6 +26,8 @@ Für eine neue Sitzung, die den bisherigen Chat nicht kennt. Regeln stehen in [C
 - Aufbau und Bedienung orientieren sich an gängigen Schachportalen, vor allem Chess.com. Figuren, Icons und Name sind eigene Arbeit, dazu kommt der Import eigener Figurenordner.
 - Alles anpassbar: Brett, Figuren, Farben, Hell und Dunkel.
 - Native Desktop-App für macOS, Linux und Windows, dazu dieselbe Oberfläche im Browser. Responsiv.
+- Auch fürs Handy optimiert, mit eigenem Handy-Build (Wunsch vom 22.12.2026). Der Nutzer will beides: eine `.apk` für Android und eine `.ipa` fürs iPhone. Einzelheiten im Plan unter „Handy“.
+- Die Pakete liegen nur auf GitHub und werden privat installiert. Kein App Store, kein Play Store.
 - Coach-Erklärungen, Highlights wie bei Chess.com, saubere und zentrierte Icons mit Abstand zwischen doppelten Zeichen.
 - Spielen per Raumcode, danach gemeinsame Analyse im Präsentationsmodus.
 - Analyse bei Partien gegen Freunde erst nach dem Ende. „Teach-Modus“ meint nach unserer Auslegung Coach und Präsentation und gilt nur für beendete Partien.
@@ -56,6 +58,8 @@ Es gibt genau ein Artifact, und seine vollständige Quelle ist `docs/entwurf/ind
 |---|---|
 | Stockfish | 19, Tag `sf_19` vom 05.09.2026. Die GitHub-API liefert je Datei `digest` mit SHA-256 |
 | Stockfish-Dateien | `stockfish-macos-universal.tar.gz`, `stockfish-linux-x86-64-universal.tar.gz`, `stockfish-linux-arm64-universal.tar.gz`, `stockfish-windows-x86-64-universal.zip`, `stockfish-windows-arm64-universal.zip`, je rund 80 MB |
+| Stockfish für Handys | Android: `stockfish-android-arm64-universal.tar.gz` und `stockfish-android-armv7-neon.tar.gz`. Für iOS gibt es keine Datei |
+| Qt für Handys | 6.12.1 im Qt-Archiv für Android (`arm64_v8a`, `armv7`, `x86`, `x86_64`) und iOS (Gerät und Simulator) vorhanden. iOS braucht Xcode 16 und iOS 18 oder neuer |
 | PubAPI-Archiv | Felder je Partie: `url`, `uuid`, `pgn`, `time_control`, `rated`, `time_class`, `rules`, `accuracies` (nicht immer), `white` und `black` mit `rating`, `result`, `username`. Antwort mit ETag |
 | Partie finden | `url` endet auf die numerische ID, das `Link`-Feld im PGN enthält dagegen die `uuid`. Beim Suchen beides vergleichen |
 | Callback | `game.id`, `game.uuid`, `game.isFinished`, `game.pgnHeaders` (mit `Date`, `White`, `Black`) |
@@ -71,9 +75,9 @@ Es gibt genau ein Artifact, und seine vollständige Quelle ist `docs/entwurf/ind
 ## Offene Entscheidungen des Nutzers
 
 - Freigabe zum Start der App
-- Repo öffentlich machen oder GitHub Pro nutzen. Bei einem privaten Repo ohne Pro setzt GitHub das Ruleset nicht durch
-- „GPL-3.0-only“ oder „GPL-3.0-or-later“ (Stockfish nutzt „or later“)
-- Ort des Raumservers (vor Paket 9) und der Browser-Version
+- Am 22.12.2026 entschieden: Das Repo wird öffentlich, die Lizenz ist GPL-3.0-or-later. Vorher die Checkliste im Plan abarbeiten und den ersetzten Commit mit der privaten Adresse von GitHub entfernen lassen. Das Konto hat kein Pro: Die Ruleset-API antwortet mit 403, der Import geht also erst danach. Auch die macOS-Builds hängen daran, Kosten im Plan unter „CI und Release“
+- Weg für die Android-Entwicklerprüfung (vor dem ersten Android-Release)
+- Ort des Raumservers (vor Paket 9) und der Browser-Version, beides auf später verschoben
 
 ## Review der Branches
 
