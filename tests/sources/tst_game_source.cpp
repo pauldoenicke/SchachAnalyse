@@ -14,7 +14,7 @@ using State = GameSource::State;
 
 namespace {
 
-const QString link = "https://www.chess.com/game/live/%1";
+const QString gameLink = "https://www.chess.com/game/live/%1";
 
 QJsonObject infoFor(const FakeGame &game)
 {
@@ -230,7 +230,7 @@ void TestGameSource::findsLinkedGame()
         m_archive.months["2020/05"].removeLast(); // Otherwise the UUID would exist twice.
     m_archive.add({});
     m_archive.liveInfo[id] = infoFor({});
-    QCOMPARE(open(link.arg(id)), std::nullopt);
+    QCOMPARE(open(gameLink.arg(id)), std::nullopt);
     QCOMPARE(m_loaded.size(), 1);
     QCOMPARE(m_loaded.first().games.first().summary->id, 1000);
     QCOMPARE(m_loaded.first().games.first().game.mainLine().size(), std::size_t(4));
@@ -244,7 +244,7 @@ void TestGameSource::findsGameAtTheEndOfTheMonth()
                         .end = QDateTime(QDate(2020, 6, 1), QTime(5, 0), QTimeZone::UTC)};
     m_archive.months["2020/05"] = {game};
     m_archive.liveInfo["1000"] = infoFor(game);
-    QCOMPARE(open(link.arg(1000)), std::nullopt);
+    QCOMPARE(open(gameLink.arg(1000)), std::nullopt);
     // The archive of White does not exist, that of Black contains the game.
     QCOMPARE(m_server->paths().mid(1), (QStringList{"/pub/player/unknown_1/games/2020/05", "/pub/player/testplayer/games/2020/05"}));
 }
@@ -256,7 +256,7 @@ void TestGameSource::findsGameInNeighboringMonth()
     m_archive.months["2020/05"] = {};
     m_archive.months["2020/06"] = {game};
     m_archive.liveInfo["1000"] = infoFor(game);
-    QCOMPARE(open(link.arg(1000)), std::nullopt);
+    QCOMPARE(open(gameLink.arg(1000)), std::nullopt);
     QCOMPARE(m_loaded.size(), 1);
 }
 
@@ -265,7 +265,7 @@ void TestGameSource::refusesRunningGame()
     m_archive.add({});
     m_archive.liveInfo["1000"] = infoFor({});
     m_archive.liveInfo["1000"]["isFinished"] = false;
-    QCOMPARE(open(link.arg(1000)), Code::GameNotFinished);
+    QCOMPARE(open(gameLink.arg(1000)), Code::GameNotFinished);
     QCOMPARE(m_server->requests.size(), 1);
 }
 
@@ -273,11 +273,11 @@ void TestGameSource::neverReusesGameInfo()
 {
     m_archive.add({});
     m_archive.liveInfo["1000"] = infoFor({});
-    QCOMPARE(open(link.arg(1000)), std::nullopt);
+    QCOMPARE(open(gameLink.arg(1000)), std::nullopt);
     m_archive.liveInfo["1000"]["isFinished"] = false;
-    QCOMPARE(open(link.arg(1000)), Code::GameNotFinished);
+    QCOMPARE(open(gameLink.arg(1000)), Code::GameNotFinished);
     m_archive.special["/callback/live/game/1000"] = {500};
-    open(link.arg(1000));
+    open(gameLink.arg(1000));
     QCOMPARE(m_source->state(), State::WaitingForUsername);
 }
 
@@ -285,20 +285,20 @@ void TestGameSource::refusesVariant()
 {
     m_archive.liveInfo["1000"] = infoFor({});
     m_archive.liveInfo["1000"]["type"] = "chess960";
-    QCOMPARE(open(link.arg(1000)), Code::UnsupportedVariant);
+    QCOMPARE(open(gameLink.arg(1000)), Code::UnsupportedVariant);
 }
 
 void TestGameSource::reportsMissingGame()
 {
-    QCOMPARE(open(link.arg(1000)), Code::GameNotFound);
+    QCOMPARE(open(gameLink.arg(1000)), Code::GameNotFound);
 }
 
 void TestGameSource::reportsGameThatIsNotArchivedYet()
 {
     m_archive.liveInfo["1000"] = infoFor({.end = QDateTime::currentDateTimeUtc().addSecs(-60)});
-    QCOMPARE(open(link.arg(1000)), Code::GameNotArchivedYet);
+    QCOMPARE(open(gameLink.arg(1000)), Code::GameNotArchivedYet);
     m_archive.liveInfo["1000"] = infoFor({});
-    QCOMPARE(open(link.arg(1000)), Code::GameNotFound);
+    QCOMPARE(open(gameLink.arg(1000)), Code::GameNotFound);
 }
 
 void TestGameSource::asksForUsername_data()
@@ -315,7 +315,7 @@ void TestGameSource::asksForUsername()
     QFETCH(TestResponse, response);
     m_archive.add({});
     m_archive.special["/callback/live/game/1000"] = response;
-    QCOMPARE(open(link.arg(1000)), std::nullopt);
+    QCOMPARE(open(gameLink.arg(1000)), std::nullopt);
     QCOMPARE(m_source->state(), State::WaitingForUsername);
     QVERIFY(m_loaded.isEmpty());
 
@@ -332,13 +332,13 @@ void TestGameSource::usesNameInLinkWithoutGameInfo()
 {
     m_archive.add({});
     m_archive.special["/callback/live/game/1000"] = {403, "<html>"};
-    QCOMPARE(open(link.arg(1000) + "?username=testplayer"), std::nullopt);
+    QCOMPARE(open(gameLink.arg(1000) + "?username=testplayer"), std::nullopt);
     QCOMPARE(m_loaded.size(), 1);
 
-    // The name in the link can be wrong.
+    // The name in the gameLink can be wrong.
     for (const bool canIdentifyGames : {true, false}) {
         create(canIdentifyGames);
-        QCOMPARE(open(link.arg(1000) + "?username=nobody"), std::nullopt);
+        QCOMPARE(open(gameLink.arg(1000) + "?username=nobody"), std::nullopt);
         QCOMPARE(m_source->state(), State::WaitingForUsername);
         m_source->openWithUsername("nobody");
         QCOMPARE(wait(), Code::PlayerNotFound);
@@ -349,12 +349,12 @@ void TestGameSource::asksForUsernameInTheBrowser()
 {
     m_archive.add({});
     create(false);
-    QCOMPARE(open(link.arg(1000)), std::nullopt);
+    QCOMPARE(open(gameLink.arg(1000)), std::nullopt);
     QCOMPARE(m_source->state(), State::WaitingForUsername);
     QVERIFY(m_server->requests.isEmpty());
 
     // Some links already contain a name.
-    QCOMPARE(open(link.arg(1000) + "?username=testplayer"), std::nullopt);
+    QCOMPARE(open(gameLink.arg(1000) + "?username=testplayer"), std::nullopt);
     QCOMPARE(m_loaded.size(), 1);
 }
 
@@ -362,11 +362,11 @@ void TestGameSource::findsGameByUsername_data()
 {
     QTest::addColumn<QString>("text");
     QTest::addColumn<QString>("id");
-    QTest::newRow("oldest month") << link.arg(10000) << "10000";
-    QTest::newRow("middle") << link.arg(11001) << "11001";
-    QTest::newRow("next to a month without a live game") << link.arg(13001) << "13001";
-    QTest::newRow("newest month") << link.arg(15000) << "15000";
-    QTest::newRow("UUID") << link.arg(FakeGame{.id = 13000}.uuid()) << "13000";
+    QTest::newRow("oldest month") << gameLink.arg(10000) << "10000";
+    QTest::newRow("middle") << gameLink.arg(11001) << "11001";
+    QTest::newRow("next to a month without a live game") << gameLink.arg(13001) << "13001";
+    QTest::newRow("newest month") << gameLink.arg(15000) << "15000";
+    QTest::newRow("UUID") << gameLink.arg(FakeGame{.id = 13000}.uuid()) << "13000";
     QTest::newRow("daily") << "https://www.chess.com/game/daily/500" << "500";
     QTest::newRow("daily with a low number in a late month") << "https://www.chess.com/game/daily/90" << "90";
 }
@@ -419,7 +419,7 @@ void TestGameSource::findsOldGameWithFewRequests()
         m_archive.add({.id = 1000 + month, .end = end});
     }
     create(false);
-    open(link.arg(1003));
+    open(gameLink.arg(1003));
     m_source->openWithUsername("testplayer");
     QCOMPARE(wait(), std::nullopt);
     QCOMPARE(m_loaded.size(), 1);
@@ -434,8 +434,8 @@ void TestGameSource::doesNotFindGameOfOthers()
     }
     create(false);
     const QList<std::pair<QString, Code>> cases{
-        {link.arg(1051), Code::GameNotFound},
-        {link.arg(FakeGame{.id = 1051}.uuid()), Code::GameNotAmongRecent},
+        {gameLink.arg(1051), Code::GameNotFound},
+        {gameLink.arg(FakeGame{.id = 1051}.uuid()), Code::GameNotAmongRecent},
         {"https://www.chess.com/game/daily/1051", Code::GameNotAmongRecent},
     };
     for (const auto &[text, code] : cases) {
@@ -450,7 +450,7 @@ void TestGameSource::doesNotFindGameOfOthers()
 void TestGameSource::reportsMissingConnection()
 {
     m_server->stop();
-    QCOMPARE(open(link.arg(1000)), Code::NoConnection);
+    QCOMPARE(open(gameLink.arg(1000)), Code::NoConnection);
 }
 
 void TestGameSource::replacesPreviousCall()
@@ -458,7 +458,7 @@ void TestGameSource::replacesPreviousCall()
     m_archive.add({});
     m_archive.liveInfo["1000"] = infoFor({});
     m_source->open("1. e4 Ke7");
-    m_source->open(link.arg(1000));
+    m_source->open(gameLink.arg(1000));
     QTRY_VERIFY(!m_server->requests.isEmpty());
     QCOMPARE(open("1. d4 d5 2. c4 1-0"), std::nullopt);
     QTest::qWait(50);
@@ -470,7 +470,7 @@ void TestGameSource::replacesPreviousCall()
 void TestGameSource::cancels()
 {
     m_archive.special["/callback/live/game/1000"] = {.hangs = true};
-    m_source->open(link.arg(1000));
+    m_source->open(gameLink.arg(1000));
     QTRY_VERIFY(!m_server->requests.isEmpty());
     m_source->cancel();
     QCOMPARE(m_source->state(), State::Idle);

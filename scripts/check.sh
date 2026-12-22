@@ -24,6 +24,11 @@ tests/scripts/next-version-test.sh
 
 build=${BUILD_DIR:-build}
 options=(-DCMAKE_BUILD_TYPE=Release)
+if [[ $(uname) == Linux ]]; then
+  # Older standard libraries, as in CI, include this header everywhere. Its functions, such as
+  # link(), then collide with names of ours.
+  options+=("-DCMAKE_CXX_FLAGS=-include unistd.h")
+fi
 if command -v node > /dev/null; then
   options+=(-DSTOCKFISH_WEB_TEST=lite)
 else
