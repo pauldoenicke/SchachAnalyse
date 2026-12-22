@@ -1,0 +1,29 @@
+name: PR-Regeln
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, edited, synchronize]
+
+permissions: {}
+
+jobs:
+  pr-regeln:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Branch-Name und PR-Titel prüfen
+        run: |
+          typen='feat|fix|perf|refactor|test|docs|build|ci|chore'
+          ok=0
+          if ! grep -qE '^(feature|fix|chore|docs)/[a-z0-9][a-z0-9._-]*$' <<<"$BRANCH"; then
+            echo "::error::Branch '$BRANCH' muss feature/…, fix/…, chore/… oder docs/… heißen (Kleinbuchstaben)."
+            ok=1
+          fi
+          if ! grep -qE "^($typen)(\([^)]+\))?!?: .+" <<<"$TITEL"; then
+            echo "::error::PR-Titel muss ein Conventional Commit sein, z. B. 'feat: Coach erklärt Patzer'."
+            ok=1
+          fi
+          exit $ok
+        env:
+          BRANCH: ${{ github.head_ref }}
+          TITEL: ${{ github.event.pull_request.title }}
