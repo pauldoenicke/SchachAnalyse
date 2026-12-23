@@ -30,22 +30,9 @@ struct Material
     Material operator-(const Material &other) const { return *this + -other; }
 };
 
-int valueOf(PieceType type)
-{
-    switch (type) {
-    case PieceType::Pawn: return 1;
-    case PieceType::Knight:
-    case PieceType::Bishop: return 3;
-    case PieceType::Rook: return 5;
-    case PieceType::Queen: return 9;
-    case PieceType::King: break;
-    }
-    return 0;
-}
-
 Material captureOf(PieceType type)
 {
-    return {valueOf(type), type == PieceType::Pawn ? 0 : valueOf(type)};
+    return {pieceValue(type), type == PieceType::Pawn ? 0 : pieceValue(type)};
 }
 
 Material gainOf(const Position &position, const Move &move)
@@ -56,7 +43,7 @@ Material gainOf(const Position &position, const Move &move)
     else if (position.pieceAt(move.from)->type == PieceType::Pawn && move.from.file() != move.to.file())
         gain = captureOf(PieceType::Pawn); // en passant
     if (move.promotion)
-        gain = gain + Material{valueOf(*move.promotion) - valueOf(PieceType::Pawn), 0, valueOf(*move.promotion)};
+        gain = gain + Material{pieceValue(*move.promotion) - pieceValue(PieceType::Pawn), 0, pieceValue(*move.promotion)};
     return gain;
 }
 
@@ -121,6 +108,24 @@ bool acceptsOffer(const Position &position, const Move &reply)
 }
 
 } // namespace
+
+int pieceValue(PieceType type)
+{
+    switch (type) {
+    case PieceType::Pawn: return 1;
+    case PieceType::Knight:
+    case PieceType::Bishop: return 3;
+    case PieceType::Rook: return 5;
+    case PieceType::Queen: return 9;
+    case PieceType::King: break;
+    }
+    return 0;
+}
+
+int winnableMaterial(const Position &position)
+{
+    return settle(position).total;
+}
 
 int materialGain(const Position &position, const Move &move)
 {

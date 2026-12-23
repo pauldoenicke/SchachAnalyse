@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "coach/summary_text.h"
+
+#include "coach/noun_phrase.h"
+#include "game/move_text.h"
+
+#include <QCoreApplication>
+#include <QStringList>
+
+namespace {
+
+struct Text
+{
+    Q_DECLARE_TR_FUNCTIONS(CoachSummary)
+};
+
+using Problem = core::GameSummary::Problem;
+using KeyMoment = core::GameSummary::KeyMoment;
+
+core::Color opponentOf(core::Color color)
+{
+    return color == core::Color::White ? core::Color::Black : core::Color::White;
+}
+
+// With its number, for example 9… b5
+QString numberedMove(const core::Game &game, std::size_t ply)
+{
+    const core::Game::NodeId id = game.mainLine()[ply];
+    const core::Position &before = game.node(game.node(id).parent).position;
+    const bool white = before.sideToMove() == core::Color::White;
+    return QString::number(before.fullmoveNumber()) + (white ? QStringLiteral(". ") : QStringLiteral("… ")) + moveText(game, id);
+}
+
+QString keyMomentText(const core::Game &game, const KeyMoment &moment)
+{
+    const QString move = numberedMove(game, moment.ply);
+    const QString winner = sideName(moment.winner);
+    switch (moment.kind) {
+    case KeyMoment::Kind::Mistake:
+        return Text::tr("Der entscheidende Moment war %1 von %2: Danach stand %3 bis zum Ende auf Gewinn.")
+            .arg(move, sideName(opponentOf(moment.winner)), winner);
+    case KeyMoment::Kind::Turn: return Text::tr("Ab %1 stand %2 bis zum Ende auf Gewinn.").arg(move, winner);
+    case KeyMoment::Kind::MissedWin:
+        return Text::tr("Der entscheidende Moment war %1: Davor stand %2 auf Gewinn, danach nicht mehr.").arg(move, winner);
+    }
+    return {};
+}
+
+QString sideText(core::Color color, const core::GameSummary::Side &side)
+{
+    const QString name = sideName(color);
+    if (side.moves > 0 && side.weakMoves == 0)
+        return Text::tr("%1 blieb ohne Fehler.").arg(name);
+    if (!side.problem)
+        return {};
+    const int count = side.problemCount;
+    switch (*side.problem) {
+    case Problem::LostMaterial:
+        return Text::tr("Das häufigste Problem von %1: Mit %n Zügen ging unnötig Material verloren.", "always at least two", count).arg(name);
+    case Problem::MissedMaterial:
+        return Text::tr("Das häufigste Problem von %1: %n Gelegenheiten, Material zu gewinnen, blieben ungenutzt.", "always at least two", count).arg(name);
+    case Problem::MissedMate:
+        return Text::tr("Das häufigste Problem von %1: Ein erzwungenes Matt blieb %n Mal ungenutzt.", "always at least two", count).arg(name);
+    case Problem::KingInDanger:
+        return Text::tr("Das häufigste Problem von %1: %n Züge brachten den eigenen König in Gefahr.", "always at least two", count).arg(name);
+    case Problem::SlowDevelopment:
+        return Text::tr("Das häufigste Problem von %1: %n Züge gingen für die Entwicklung verloren.", "always at least two", count).arg(name);
+    }
+    return {};
+}
+
+} // namespace
+
+QString summaryText(const core::Game &game, const core::GameSummary &summary)
+{
+    QStringList sentences;
+    if (summary.keyMoment)
+        sentences << keyMomentText(game, *summary.keyMoment);
+    sentences << sideText(core::Color::White, summary.white) << sideText(core::Color::Black, summary.black);
+    sentences.removeAll(QString());
+    return sentences.join(u' ');
+}

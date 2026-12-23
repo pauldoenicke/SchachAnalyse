@@ -29,6 +29,39 @@ configure_file(evaluation/opening_list.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/openi
 
 add_library(SchachCore STATIC
   "${CMAKE_CURRENT_BINARY_DIR}/opening_list.cpp"
+  coach/activity.cpp
+  coach/activity.h
+  coach/attacks.cpp
+  coach/attacks.h
+  coach/castling_rights.cpp
+  coach/castling_rights.h
+  coach/drawbacks.cpp
+  coach/drawbacks.h
+  coach/effects.cpp
+  coach/effects.h
+  coach/exchanges.cpp
+  coach/exchanges.h
+  coach/explanation.cpp
+  coach/explanation.h
+  coach/game_summary.cpp
+  coach/game_summary.h
+  coach/king_play.cpp
+  coach/king_play.h
+  coach/loose_piece.cpp
+  coach/loose_piece.h
+  coach/material_gain.cpp
+  coach/material_gain.h
+  coach/pawns.cpp
+  coach/pawns.h
+  coach/played_line.cpp
+  coach/played_line.h
+  coach/reason.h
+  coach/standing.cpp
+  coach/standing.h
+  coach/tactics.cpp
+  coach/tactics.h
+  coach/threats.cpp
+  coach/threats.h
   evaluation/accuracy.cpp
   evaluation/accuracy.h
   evaluation/expected_points.cpp

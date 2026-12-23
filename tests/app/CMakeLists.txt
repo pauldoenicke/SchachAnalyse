@@ -27,3 +27,4 @@ if(BUNDLE_STOCKFISH)
 endif()
 
 add_subdirectory(analysis)
+add_subdirectory(coach)

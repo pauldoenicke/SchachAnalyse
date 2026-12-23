@@ -1,0 +1,89 @@
+[White "Donald Byrne"]
+[Black "Robert James Fischer"]
+[Result "0-1"]
+
+1. Nf3 Nf6 2. c4 g6 3. Nc3 Bg7 4. d4 O-O 5. Bf4 d5 6. Qb3 dxc4 7. Qxc4 c6 8. e4 Nbd7 9. Rd1 Nb6 10. Qc5 Bg4 11. Bg5 Na4 12. Qa3 Nxc3 13. bxc3 Nxe4 14. Bxe7 Qb6 15. Bc4 Nxc3 16. Bc5 Rfe8+ 17. Kf1 Be6 18. Bxb6 Bxc4+ 19. Kg1 Ne2+ 20. Kf1 Nxd4+ 21. Kg1 Ne2+ 22. Kf1 Nc3+ 23. Kg1 axb6 24. Qb4 Ra4 25. Qxb6 Nxd1 26. h3 Rxa2 27. Kh2 Nxf2 28. Re1 Rxe1 29. Qd8+ Bf8 30. Nxe1 Bd5 31. Nf3 Ne4 32. Qb8 b5 33. h4 h5 34. Ne5 Kg7 35. Kg1 Bc5+ 36. Kf1 Ng3+ 37. Ke1 Bb4+ 38. Kd1 Bb3+ 39. Kc1 Ne2+ 40. Kb1 Nc3+ 41. Kc1 Rc2# 0-1
+
+cp 23 alt cp 15 pv e2e4 e7e6 d2d4 d7d5 b1c3 g8f6 c1g5 h7h6 g5f6 d8f6 e4d5 f8b4
+cp 12 alt cp 13 pv g8f6 d2d4 e7e6 g2g3 d7d5 c2c4 f8e7 f1g2 e8g8 e1g1 d5c4 f3e5
+cp 15 alt cp 15 pv c2c4 e7e6 g2g3 f8e7 f1g2 e8g8 d2d4 d7d5 e1g1 d5c4 f3e5 b8c6
+cp 15 alt cp 20 pv e7e6 d2d4 d7d5 g2g3 f8e7 f1g2 e8g8 e1g1 d5c4 f3e5 b8c6 e5c6
+cp 24 alt cp 20 pv b1c3 d7d5 c4d5 f6d5 d1b3 d5b6 d2d4 f8g7 e2e4 c8g4 d4d5 c7c6
+cp 33 alt cp 52 pv d7d5 c4d5 f6d5 d1b3 d5b6 d2d4 f8g7 e2e4 c8g4 f1b5 c7c6 f3g5
+cp 55 alt cp 22 pv e2e4 e7e5 f3e5 e8g8 d2d3 f6e4 c3e4 g7e5 c1g5 f7f6 d3d4 e5d4
+cp 36 alt cp 57 pv d7d5 d1b3 d5c4 b3c4 b8a6 e2e4 c7c5 d4d5 e8g8 c4b3 e7e6 f1a6
+cp 55 alt cp 16 pv e2e4 d7d6 f1e2 e7e5 e1g1 e5d4 f3d4 b8c6 c1e3 f6d7 f2f3 d7c5
+cp -1 alt cp 1 pv d7d5 a1c1 d5c4 e2e3 c8e6 f3g5 e6d5 e3e4 h7h6 e4d5 h6g5 f4g5
+cp -4 alt cp -8 pv a1c1 d5c4 e2e3 c8e6 f3g5 e6d5 e3e4 h7h6 e4d5 h6g5 f4g5 c7c6
+cp -29 alt cp -8 pv c7c5 c4d5 c5d4 f3d4 f6d5 b3d5 g7d4 e1c1 b8c6 d5d8 f8d8 e2e3
+cp -5 alt cp -117 pv b3c4 c7c6 e2e4 d8a5 b2b4 a5d8 a1d1 b7b5 c4b3 a7a5 a2a3 c8e6
+cp -5 alt cp 5 pv c7c6 e2e4 d8a5 b2b4 a5d8 a1d1 b7b5 c4b3 a7a5 a2a3 c8e6 b3b2
+cp -1 alt cp -21 pv e2e4 d8a5 b2b4 a5d8 a1d1 b7b5 c4b3 a7a5 a2a3 f6h5 f4e3 b8a6
+cp 2 alt cp 19 pv d8a5 b2b4 a5d8 e4e5 f6d5 c3d5 c6d5 c4d3 b8c6 b4b5 c6a5
+cp 59 alt cp 58 pv f1e2 d7b6 c4d3 f6h5 f4e3 c8g4 a1d1 d8c7 g2g3 a8d8 a2a4 b6d7
+cp 60 alt cp 74 pv d8b6 c4e2 b6a5 e2c2 f6h5 f4e3 e7e5 h2h3 f8d8 f1e2 e5d4 f3d4
+cp 71 alt cp 58 pv c4b3 f6h5 f4e3 d8c7 h2h3 e7e5 d4e5 c8e6 b3b4 g7e5 f3e5 c7e5
+cp 16 alt cp 27 pv c8g4 f1e2 g4f3 e2f3 f6d7 c5b4 e7e5 d4e5 a7a5 b4a3 g7e5 f4e5
+cp 8 alt cp -6 pv f1e2 g4f3 e2f3 f6d7 c5a3 e7e5 d4e5 d8c7 a3d6 c7d6 e5d6 b6c4
+cp -284 alt cp -7 pv b6a4 c5a3 a4c3 b2c3 f6e4 g5e3 d8d6 a3d6 e7d6 d1c1 f8e8 f1e2
+cp -279 alt cp -394 pv c5a3 a4c3 b2c3 f6e4 g5e3 d8d6 a3d6 e7d6 d1c1 f8e8 f1e2 e4f6
+cp -280 alt cp -5 pv a4c3 b2c3 f6e4 g5e3 g4f3 g2f3 e4f6 c3c4 d8d7 h2h4 b7b5 f1e2
+cp -297 alt cp -670 pv b2c3 f6e4 g5e3 d8d6 a3d6 e7d6 d1c1 f8e8 f1d3 g4f5 e1g1 e4g3
+cp -278 alt cp -54 pv f6e4 g5e3 d8d6 a3d6 e7d6 d1c1 a8e8 f1c4 b7b5 c4b3 a7a5 a2a4
+cp -266 alt cp -333 pv g5e3 d8d6 a3d6 e7d6 d1c1 a8e8 f3d2 e4f6 d2c4 e8e7 f1d3 f6d5
+cp -366 alt cp -338 pv d8b6 f1c4 e4c3 a3c3 a8e8 e1g1 e8e7 c4b3 f8e8 f1e1 b6d8 g1f1
+cp -353 alt cp -407 pv f1c4 e4c3 a3c3 a8e8 e1g1 e8e7 c4b3 g4f3 c3f3 g7d4 f1e1 b6c7
+cp -330 alt cp -162 pv e4c3 e7c5 f8e8 e1f1 g4e6 a3c3 b6c5 d4c5 g7c3 c4e6 e8e6 g2g3
+cp -368 alt cp -379 pv a3c3 a8e8 e1g1 e8e7 h2h4 f8d8 f1e1 e7e1 c3e1 g4f3 g2f3 g7d4
+cp -377 alt cp -236 pv f8e8 e1f1 g4e6 a3c3 b6c5 d4c5 g7c3 c4e6 e8e6 g2g3 a8e8 d1b1
+cp -371 alt cp -582 pv e1f1 g4e6 a3c3 b6c5 d4c5 g7c3 c4e6 e8e6 g2g3 a8e8 d1b1 e8e7
+cp -344 alt cp 80 pv g4e6 a3c3 b6c5 d4c5 g7c3 c4e6 e8e6 g2g3 a8e8 d1b1 e8e7 b1b3
+cp -326 alt cp -542 pv a3c3 b6c5 d4c5 g7c3 c4e6 e8e6 g2g3 b7b5 d1d7 a7a5 f1g2 e6e2
+cp -824 alt cp 650 pv e6c4 f1g1 c3e2 g1f1 e2d4 f1g1 d4e2 g1f1 e2c3 f1g1 a7b6 a3b4
+cp -808 alt cp -903 pv f1g1 c3e2 g1f1 e2d4 f1g1 d4e2 g1f1 a7b6 a3b4 b6b5 f3e1
+cp -828 alt cp -119 pv c3e2 g1f1 e2d4 f1g1 d4e2 g1f1 a7b6 a3b4 b6b5 g2g4 g7f8 b4d2
+cp -823 pv g1f1 e2d4 f1g1 d4e2 g1f1 e2c3 f1g1 a7b6 a3b4 c3e2 g1f1 b6b5
+cp -818 alt cp -803 pv e2d4 f1g1 d4e2 g1f1 a7b6 a3b4 b6b5 g2g3 g7f8 b4b2 a8a2 b2a2
+cp -819 alt cp -862 pv f1g1 d4e2 g1f1 a7b6 a3b4 b6b5 g2g3 g7f8 b4b2 a8a2 b2f6 e2c3
+cp -819 alt cp -764 pv d4e2 g1f1 a7b6 a3b4 b6b5 g2g3 g7f8 b4d2 a8a2 f1g2 a2d2 d1d2
+cp -811 pv g1f1 a7b6 a3b4 b6b5 g2g3 g7f8 b4d2 a8a2 d2a2 c4a2 f1g2 a2d5
+cp -817 alt cp -817 pv e2d4 f1g1 d4e2 g1f1 e2f4 f1g1 a7b6 a3b4 f4e2 g1f1 b6b5 d1e1
+cp -794 alt cp -1047 pv f1g1 c3e2 g1f1 a7b6 a3d6 e2c3 f1g1 c3d1 h2h4 d1c3 g1h2 c3e4
+cp -753 alt cp -745 pv a7b6 a3b4 a8a4 b4a4 c3a4 h2h4 b6b5 h4h5 c4a2 h1h3 a2e6 d1e1
+cp -746 alt cp -837 pv a3b4 a8a4 b4a4 c3a4 d1e1 e8a8 h2h4 b6b5 h4h5 c4a2 h5g6 h7g6
+cp -748 alt cp -732 pv a8a4 b4a4 c3a4 d1e1 c4e6 f3g5 g7c3 e1e3 c3d2 g5e4 d2e3 e4f6
+cp -760 alt cp -796 pv b4a4 c3a4 h2h4 a4c3 d1e1 c3e2 g1h2 b6b5 e1d1 c4e6 h1e1 e2c3
+cp -890 alt cp -890 pv c3e2 g1f1 e2c3 f1g1 c3d1 a2a3 a4a3 h2h4 a3a2 b6b7 c4d5 b7d7
+cp -851 alt cp -861 pv a2a3 a4a3 b6c5 a3c3 h2h3 c4d5 c5a7 g7f8 g1h2 f8d6 g2g3
+cp -944 alt cp -872 pv a4a2 g1h2 d1f2 h1e1 e8e1 b6d8 g7f8 f3e1 c4d5 h2g1 b7b5 e1f3
+cp -936 alt cp -960 pv g1h2 d1f2 h1c1 c4d5 b6b1 g7f8 c1c2 a2c2 b1c2 f2e4 h2h1 b7b5
+cp -923 alt cp -794 pv d1f2 b6b7 c4d5 b7d7 e8a8 h1e1 g7f8 e1e8 f2e4 h3h4 e4f6 e8a8
+cp -893 alt cp -932 pv b6b7 c4d5 b7d7 e8a8 h1e1 g7f8 e1e8 f2e4 h2g1 e4f6 e8f8 a8f8
+cp -967 alt cp -824 pv e8e1 f3e1 g7f8 b6b7 f8d6 h2g1 f2h3 g1h1 h3f2 h1g1 c4d5 e1f3
+cp -960 alt cp -1072 pv f3e1 g7f8 b6c7 c4d5 c7d8 b7b5 h2g3 f2e4 g3f3 g8g7 e1d3 e4f6
+cp -1082 alt cp -825 pv g7f8 f3e1 c4d5 d8b8 b7b5 h2g3 a2e2 e1f3 f2e4 g3f4 e4f6 g2g4
+cp -1043 alt cp -1236 pv f3e1 c4d5 g2g4 f2d3 h2g3 d3e1 d8b8 a2g2 g3f4 g2e2 f4g3 f7f6
+cp -1038 alt cp -951 pv c4d5 h3h4 h7h5 d8b6 f2g4 h2h3 a2a1 e1d3 a1a3 b6b2 a3d3 g2g3
+cp -1011 alt cp -1042 pv d8e8 b7b5 h2g3 f2e4 g3f4 e4f6 e8d8 g8g7 d8c7 a2e2 c7e5 e2e5
+cp -1085 alt cp -944 pv f2e4 d8b8 b7b5 f3d4 b5b4 h2g1 a2a1 g1h2 b4b3 h3h4 h7h5 d4e2
+cp -1079 alt cp -1096 pv d8e8 b7b5 e8b8 b5b4 f3e1 b4b3 e1d3 a2d2 d3e1 b3b2 e1f3 d2d1
+cp -1048 alt cp -976 pv b7b5 f3e1 b5b4 e1d3 b4b3 d3f4 h7h5 h3h4 b3b2 f4d3 g8h7 b8b2
+cp -978 alt cp -1048 pv f3e1 b5b4 e1d3 b4b3 d3f4 b3b2 f4d3 a2a3 d3b2 a3b3 b8b3 d5b3
+cp -1139 alt cp -1082 pv h7h5 h2g1 b5b4 f3d4 b4b3 d4b3 a2b2 g1f1 d5c4 f1g1 b2b3 b8a8
+cp -1048 alt cp -1050 pv h2h1 b5b4 f3d4 b4b3 h1h2 e4f6 h2h3 b3b2 d4c2 f6d7 b8b7 f8d6
+cp -1381 alt cp -918 pv g8g7 b8b6 f8c5 b6c5 e4c5 h2g1 a2g2 g1f1 g2a2 f1g1 c5e4 e5d3
+cp -1399 alt cp -1406 pv e5f7 g7f7 b8f4 e4f6 h2g3 a2g2 g3h3 g2a2 f4e5 f8e7 e5h5 a2a3
+cp -2597 alt cp -1356 pv f8c5 g1h2 c5d6 b8d6 e4d6 h2g1 a2g2 g1f1 d6f5 e5d3 g2g4 f1f2
+cp -1347 alt mate -5 pv g1h2 c5d6 b8d6 e4d6 h2g1 a2g2 g1f1 g2h2 f1e1 h2h4 e5d7 b5b4
+mate -5 alt mate -7 pv e4g3 f1e1 a2e2 e1d1 d5b3 d1c1 c5a3 c1b1 e2e1
+mate -4 pv f1e1 a2e2 e1d1 d5b3 d1c1 c5a3 c1b1 e2e1
+mate -4 alt mate -5 pv a2e2 e1d1 d5b3 d1c1 c5a3 c1b1 e2e1
+mate -4 pv e1d1 d5b3 d1c1 g3e2 c1b1 e2c3 b1c1 a2c2
+mate -4 alt mate -5 pv d5b3 d1c1 g3e2 c1b1 e2c3 b1c1 a2c2
+mate -3 pv d1c1 g3e2 c1b1 e2c3 b1c1 a2c2
+mate -3 alt mate -4 pv g3e2 c1b1 e2c3 b1c1 a2c2
+mate -2 pv c1b1 e2c3 b1c1 a2c2
+mate -2 alt mate -4 pv e2c3 b1c1 a2c2
+mate -1 pv b1c1 a2c2
+mate -1 alt mate -1 pv a2c2
+end

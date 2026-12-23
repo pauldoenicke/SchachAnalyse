@@ -109,6 +109,21 @@ qt_add_qml_module(SchachAnalyseUi
     src/board/board_model.h
     src/board/piece_name.cpp
     src/board/piece_name.h
+    src/coach/board_hints.cpp
+    src/coach/board_hints.h
+    src/coach/coach.cpp
+    src/coach/coach.h
+    src/coach/coach_comment.h
+    src/coach/explanation_text.cpp
+    src/coach/explanation_text.h
+    src/coach/move_name.cpp
+    src/coach/move_name.h
+    src/coach/noun_phrase.cpp
+    src/coach/noun_phrase.h
+    src/coach/reason_text.cpp
+    src/coach/reason_text.h
+    src/coach/summary_text.cpp
+    src/coach/summary_text.h
     src/game/game_session.cpp
     src/game/game_session.h
     src/game/move_list_model.cpp
@@ -219,7 +234,7 @@ qt_add_resources(SchachAnalyseUi assets
 target_compile_definitions(SchachAnalyseUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
 target_include_directories(SchachAnalyseUi PUBLIC src)
 # The code that Qt generates for the QML types includes their headers without the folder.
-foreach(folder IN ITEMS analysis board game load menu pieces search settings)
+foreach(folder IN ITEMS analysis board coach game load menu pieces search settings)
   target_include_directories(SchachAnalyseUi PRIVATE src/${folder})
 endforeach()
 target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachAnalyseEngine SchachAnalyseSources SchachCore PRIVATE Qt6::Svg)

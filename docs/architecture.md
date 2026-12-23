@@ -7,7 +7,7 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 | Folder | Contents |
 |---|---|
 | `app/` | Application: QML user interface in `qml/`, C++ in `src/` |
-| `core/` | Chess logic: positions, moves, games, FEN, PGN and the evaluation of moves. Plain C++ without Qt |
+| `core/` | Chess logic: positions, moves, games, FEN, PGN, the evaluation of moves and the reasons behind it. Plain C++ without Qt |
 | `engine/` | Chess engine: interface `Engine` and one implementation per kind of platform |
 | `sources/` | Where games come from: Chess.com, links, PGN and FEN |
 | `tests/` | Tests, structured like the modules |
@@ -183,6 +183,53 @@ The pixels are multiplied by the text size. The evaluation bar stands beside the
 
 - **Colors of the classes** are part of the SVG files, because the symbols look the same in every theme. `Theme.moveClasses` repeats them for the board, and `tst_themes` compares both. On the board, best, excellent and good moves share a lighter green, because their own color would hardly be visible on a green board. A dark frame helps on boards in a similar color.
 - **In the background** a phone pauses the analysis and continues it afterwards.
+
+### Coach
+
+The coach explains in words why a move was good or bad. It works offline, with rules instead of a language model. `core/coach/` finds the reasons as data, `app/src/coach/` puts them into sentences.
+
+```mermaid
+flowchart LR
+  evaluations[Evaluations of the game] --> explain["explainMove()"]
+  explain --> explanation[MoveExplanation: motifs, pieces, moves, numbers]
+  explanation --> text["explanationText()"]
+  explanation --> hints[squares and arrows]
+  text --> comment[CoachComment]
+  hints --> comment
+  comment --> coach[Coach, for QML]
+```
+
+**A claim must be proven** by the position and the engine's line. Otherwise the coach says something simpler. `PlayedLine` holds what is needed for that: the last positions before the move, the move, and at most ten half-moves of the continuation.
+
+- **Material** only counts in positions without an open exchange, and with the smallest gain after the first one. It is compared with the best of the last five positions, so taking back is not a gain.
+- **Threats** are found by letting the same side move twice. The capture must win material on the square itself and must not lose it elsewhere.
+- **Standing** divides the score into lost, worse, equal, better and won. The limits are 0.7 and 3 pawns.
+
+| Motif | Mentioned only if |
+|---|---|
+| Fork, double attack | The piece attacks two targets that are worth more than itself or not protected, takes one of them within its next two moves, and the material stays won |
+| Discovered attack, skewer | The piece behind takes its target in the line, and the material stays won |
+| Removed or overloaded defender | The second piece was safe before, falls with the next move, and the material stays won |
+| Loose piece | Nobody can take back, and the line keeps the gain |
+| Pin | King, or a piece worth more than the pinned one and the attacker, on the same line. The attacker is safe, cannot be taken by the pinned piece, and the pinned piece does not simply leave |
+| Sacrifice | Same rule as for brilliant moves, and the player is not worse afterwards |
+| Mate found, missed or allowed | Score of the engine. In a decided game, a missed mate only counts up to five moves |
+| Only good move | Class great, with the score of the second-best move |
+| Weakened king | The reply is a check that was impossible before the pawn move |
+| Lost castling | The right is gone for good, and the opponent still has a queen |
+| Lost time | A developed piece moves again without need, two others wait at home, and the best move would have developed one or castled |
+| Piece in safety | It was attacked before, and the opponent does not take it in the next three moves |
+| Passed pawn | No pawn can stop it, and the opponent does not take it in the next three moves |
+
+The remaining motifs are facts of the position, for example castling, development, an open file, or a threatened mate in one. The enum `Motif` lists all of them, the most important first.
+
+**Selection:** A move gets at most two reasons. Two motifs about the same topic do not go together. A weak move gets what it does, its drawback or the reply that punishes it, and the better move with its own strongest reason. Damage that the best move would not have avoided either is not blamed on the move.
+
+**Texts:** Every sentence is a complete template in `tr()`. Pieces are inserted as complete phrases, for example „den Springer auf %1“, and the template only chooses the role: subject, object or recipient. A translation therefore never deals with German articles or cases. English gives all roles the same text, "the knight on %1", and every template may put its parts in another order. `asSentence()` adds the capital letter at the end. Where a whole sentence follows a colon, both parts are sentences of their own. The number of the move chooses between equivalent sentences, so the same move always gets the same text. Names of openings are English, as in the list they come from.
+
+**Fairness:** `reviewMove()` in `core/` returns nothing for open games and plain positions, and so do `explainMove()` and `summarize()`. `Coach` checks the end of the game and the lock again whenever somebody reads it. Moves that the user tried out are not explained.
+
+**Limit:** The texts are as good as the search. If a deeper search changes the score, statements such as "White is winning" can change as well.
 
 ### Engine
 
