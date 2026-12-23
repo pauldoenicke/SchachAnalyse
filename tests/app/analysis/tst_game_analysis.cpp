@@ -3,12 +3,14 @@
 
 #include "core/notation/fen.h"
 
+#include <QPointer>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QThread>
 
 namespace {
 
@@ -46,6 +48,12 @@ private slots:
     void lockEndsEverything();
     void lockPreventsEverything();
     void levelStartsAgain();
+    void evaluatesTriedMovesAfterTheAnalysis();
+    void moreLinesDoNotChangeClasses();
+    void findsMovesOfAClass();
+    void retriesThePosition();
+    void showsDownloadAndChangesTheEngine();
+    void settingsAreStoredWithinLimits();
     void reusesResults();
     void worksInQml();
 };
@@ -247,7 +255,7 @@ void TestGameAnalysis::reportsMissingEngine()
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Analysis failed"));
     QVERIFY(setup.waitFor(GameAnalysis::Failed));
     QCOMPARE(setup.starts, 1);
-    QCOMPARE(setup.analysis.errorText(), "Stockfish fehlt in dieser Installation.");
+    QCOMPARE(setup.analysis.errorText(), "Stockfish fehlt in dieser Installation. Installiere SchachAnalyse neu.");
 }
 
 void TestGameAnalysis::lockEndsEverything()
@@ -320,6 +328,147 @@ void TestGameAnalysis::levelStartsAgain()
     QCOMPARE(setup.analysis.state(), GameAnalysis::Running);
     QVERIFY(!setup.analysis.position().valid);
     QCOMPARE(AnalysisSetup(TEST_ENGINE).analysis.level(), GameAnalysis::Fast);
+}
+
+void TestGameAnalysis::evaluatesTriedMovesAfterTheAnalysis()
+{
+    AnalysisSetup setup(TEST_ENGINE);
+    setup.session.setGame(gameFromPgn(kFinished));
+    setup.analysis.start();
+    QVERIFY(setup.waitFor(GameAnalysis::Finished));
+    setup.session.exploreLine({"d2d4", "d7d5", "a1a8", "e2e4"}); // Everything after the illegal move is left out.
+    QCOMPARE(setup.session.lastMove(), "1. d4");
+    QVERIFY(setup.session.isModified());
+    QVERIFY(QTest::qWaitFor([&] { return setup.analysis.position().complete; }));
+    QCOMPARE(setup.analysis.state(), GameAnalysis::Finished);
+    QCOMPARE(setup.analysis.moves()->ofNode(setup.session.currentNode()).moveClass, MoveEvaluation::Unrated);
+    QCOMPARE(setup.analysis.moves()->rowOf(setup.session.currentNode()), 0);
+    setup.session.goForward();
+    QCOMPARE(setup.session.lastMove(), "1… d5");
+    QVERIFY(setup.session.atEnd());
+}
+
+void TestGameAnalysis::moreLinesDoNotChangeClasses()
+{
+    AnalysisSetup setup(TEST_ENGINE);
+    setup.settings.setLineCount(4);
+    setup.session.setGame(gameFromPgn(kFinished));
+    setup.analysis.setFollowsBoard(true);
+    QSignalSpy results(&setup.analyzer, &PositionAnalyzer::finished);
+    QVERIFY(QTest::qWaitFor([&] { return results.size() == 2; })); // two variations for the class, then four
+    const auto variations = [&](int i) { return results.at(i).constFirst().value<Analysis>().variations.size(); };
+    QCOMPARE(variations(0), 2);
+    // The test engine only knows one or two variations.
+    QCOMPARE(variations(1), 1);
+    QCOMPARE(setup.analysis.position().lines.size(), 1);
+    QVERIFY(setup.move(0).evaluated);
+    // Fewer need no search.
+    setup.settings.setLineCount(1);
+    QCOMPARE(setup.analysis.position().lines.size(), 1);
+    QTest::qWait(20);
+    QCOMPARE(results.size(), 2);
+}
+
+void TestGameAnalysis::findsMovesOfAClass()
+{
+    AnalysisSetup setup(TEST_ENGINE, [] { return QStringList("mates"); });
+    setup.session.setGame(gameFromPgn("1. e4 e5 2. a3 h5 3. a4 h4 1-0"));
+    setup.analysis.start();
+    QVERIFY(setup.waitFor(GameAnalysis::Finished));
+    const MoveEvaluationModel *moves = setup.analysis.moves();
+    QCOMPARE(moves->count(0, MoveEvaluation::Miss), 2);
+    QCOMPARE(moves->count(1, MoveEvaluation::Miss), 3);
+    QCOMPARE(moves->next(0, -1, MoveEvaluation::Miss), moves->at(2).node);
+    QCOMPARE(moves->next(moves->at(3).node, 1, MoveEvaluation::Miss), moves->at(4).node);
+    QCOMPARE(moves->next(moves->at(5).node, 0, MoveEvaluation::Miss), moves->at(3).node); // starts again
+    QCOMPARE(moves->next(0, 0, MoveEvaluation::Great), -1);
+    QCOMPARE(moves->at(0).scoreText, "M3");
+    QCOMPARE(moves->at(1).scoreText, "-M3");
+    QCOMPARE(setup.analysis.position().scoreName, "Matt in 3 für Weiß");
+}
+
+void TestGameAnalysis::retriesThePosition()
+{
+    QString mode = "crashes";
+    AnalysisSetup setup(TEST_ENGINE, [&] { return QStringList(mode); });
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Analysis failed"));
+    setup.analysis.setFollowsBoard(true);
+    QVERIFY(QTest::qWaitFor([&] { return !setup.analysis.errorText().isEmpty(); }));
+    QCOMPARE(setup.analysis.state(), GameAnalysis::Idle);
+    mode.clear();
+    setup.analysis.retry();
+    QVERIFY(setup.analysis.errorText().isEmpty());
+    QVERIFY(QTest::qWaitFor([&] { return setup.analysis.position().complete; }));
+}
+
+void TestGameAnalysis::showsDownloadAndChangesTheEngine()
+{
+    // Never becomes ready
+    class Downloading : public Engine
+    {
+    public:
+        void start() override { setStarting(); }
+        void beginSearch(SearchId, const Position &, const SearchLimit &) override {}
+        void endSearch() override {}
+    };
+    QStringList created;
+    QPointer<Engine> engine;
+    AnalysisSettings settings;
+    settings.setProvider({.variants = {{"lite", 7'300'000}, {"full", 110'000'000}}, .create = [&](const QString &id) {
+        created << id;
+        auto downloading = std::make_unique<Downloading>();
+        engine = downloading.get();
+        return downloading;
+    }});
+    QCOMPARE(settings.engines().constFirst().text, "Kompakt (Download 7,3 MB)");
+    QCOMPARE(settings.engine(), "lite");
+    GameSession session;
+    PositionAnalyzer analyzer([&] { return settings.createEngine(); }, AnalysisCache({}, 1000));
+    GameAnalysis analysis(&session, &settings, &analyzer);
+    session.setGame(gameFromPgn(kFinished));
+    analysis.start();
+    QCOMPARE(analysis.download(), -1.0);
+    emit engine->loading(50, 200);
+    QCOMPARE(analysis.download(), 0.25);
+
+    settings.setEngine("full");
+    QCOMPARE(created, QStringList({"lite", "full"}));
+    QCOMPARE(analysis.state(), GameAnalysis::Running);
+    QCOMPARE(analysis.download(), -1.0);
+    emit engine->loading(1, 0); // unknown size
+    QCOMPARE(analysis.download(), 0.0);
+
+    settings.reset();
+    QCOMPARE(settings.engine(), "lite");
+}
+
+void TestGameAnalysis::settingsAreStoredWithinLimits()
+{
+    {
+        AnalysisSettings settings;
+        QVERIFY(settings.threads() >= 1 && settings.threads() <= QThread::idealThreadCount());
+        settings.setLineCount(3);
+        settings.setMemory(64);
+        settings.setShowsBar(false);
+        settings.setThreads(1);
+        AnalysisSetup(TEST_ENGINE).analysis.setFollowsBoard(true);
+    }
+    const AnalysisSettings stored;
+    QCOMPARE(stored.lineCount(), 3);
+    QCOMPARE(stored.memory(), 64);
+    QCOMPARE(stored.threads(), 1);
+    QVERIFY(!stored.showsBar());
+    QVERIFY(AnalysisSetup("/does/not/exist").analysis.followsBoard());
+
+    QSettings().setValue("analysis/threads", 100'000);
+    QSettings().setValue("analysis/memory", -5);
+    QSettings().setValue("analysis/lines", "rubbish");
+    QSettings().setValue("analysis/engine", "unknown");
+    const AnalysisSettings damaged;
+    QCOMPARE(damaged.threads(), QThread::idealThreadCount());
+    QCOMPARE(damaged.memory(), 16);
+    QCOMPARE(damaged.lineCount(), 1);
+    QCOMPARE(damaged.engine(), "bundled");
 }
 
 void TestGameAnalysis::reusesResults()

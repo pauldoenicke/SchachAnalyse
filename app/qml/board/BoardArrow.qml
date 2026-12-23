@@ -9,13 +9,15 @@ Shape {
     required property list<point> outline
     required property color color
     required property real squareSize
+    property color line: "transparent"
 
     preferredRendererType: Shape.CurveRenderer
     opacity: Theme.drawingOpacity
 
     ShapePath {
         fillColor: root.color
-        strokeWidth: -1
+        strokeColor: root.line
+        strokeWidth: root.line.a > 0 ? Math.max(1.5, root.squareSize * 0.035) : -1
         scale: Qt.size(root.squareSize, root.squareSize)
 
         PathPolyline { path: root.outline }

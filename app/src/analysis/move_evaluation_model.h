@@ -71,6 +71,12 @@ public:
 
     // Moves outside the main line are never evaluated.
     Q_INVOKABLE MoveEvaluation ofNode(int node) const;
+    // Row with this position. For a variation, the row where it leaves the game.
+    Q_INVOKABLE int rowOf(int node) const;
+    Q_INVOKABLE MoveEvaluation at(int row) const { return rows_.value(row); }
+    // The next move of this class after the node, starting again at the beginning. -1 if there is none.
+    // side: 0 for White, 1 for Black, -1 for both
+    Q_INVOKABLE int next(int node, int side, MoveEvaluation::Class moveClass) const;
     // side: 0 for White, 1 for Black
     Q_INVOKABLE int count(int side, MoveEvaluation::Class moveClass) const;
 
@@ -81,6 +87,7 @@ public:
     core::GameAccuracy accuracy() const { return core::reviewAccuracy(*game_, evaluations_); }
 
 private:
+    int sideOf(int row) const; // who made the move that led to this position
     void review(int row);
 
     const core::Game *game_ = nullptr;

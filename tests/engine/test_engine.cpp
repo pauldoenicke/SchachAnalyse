@@ -75,7 +75,8 @@ int main(int argc, char *argv[])
             if (mode == "exits-at-start")
                 return 3;
             reply("Test engine 1.0 says hello");
-            reply("id name Testengine 1.0 beta");
+            // Another version, so that the cache of the app tells the results apart.
+            reply(mode == "mates" ? "id name Testengine 1.0 mates" : "id name Testengine 1.0 beta");
             reply("option name Threads type spin default 1 min 1 max 8");
             reply("option name Hash type spin default 16 min 1 max 1024");
             reply("option name Clear Hash type button");
@@ -93,7 +94,8 @@ int main(int argc, char *argv[])
             searching = true;
             if (mode == "rubbish")
                 replyRubbish();
-            replyInfo();
+            // Whoever is to move wins, so every move misses that.
+            replyInfo(mode == "mates" ? "mate 3" : "cp 30");
             if (mode == "crashes")
                 std::_Exit(42);
             if (mode == "hangs")

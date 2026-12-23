@@ -3,7 +3,6 @@
 
 #include "analysis/engine_error_text.h"
 #include "analysis/engine_result.h"
-#include "engine/create_engine.h"
 
 #include <QSettings>
 #include <QStandardPaths>
@@ -13,6 +12,7 @@
 namespace {
 
 const auto kLevelKey = QStringLiteral("analysis/level");
+const auto kFollowsBoardKey = QStringLiteral("analysis/followsBoard");
 constexpr qint64 kCacheBytes = 8 * 1024 * 1024; // some hundred games
 
 QString cacheFile()
@@ -29,16 +29,18 @@ QString cacheFile()
 GameAnalysis *GameAnalysis::create(QQmlEngine *engine, QJSEngine *)
 {
     auto *session = engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession");
-    auto *analyzer = new PositionAnalyzer([] { return createEngine(); }, AnalysisCache(cacheFile(), kCacheBytes));
-    auto *analysis = new GameAnalysis(session, analyzer);
+    auto *settings = engine->singletonInstance<AnalysisSettings *>("SchachAnalyse", "AnalysisSettings");
+    auto *analyzer = new PositionAnalyzer([settings] { return settings->createEngine(); }, AnalysisCache(cacheFile(), kCacheBytes));
+    auto *analysis = new GameAnalysis(session, settings, analyzer);
     analyzer->setParent(analysis);
     return analysis;
 }
 
-GameAnalysis::GameAnalysis(GameSession *session, PositionAnalyzer *analyzer, QObject *parent)
-    : QObject(parent), session_(session), analyzer_(analyzer)
+GameAnalysis::GameAnalysis(GameSession *session, AnalysisSettings *settings, PositionAnalyzer *analyzer, QObject *parent)
+    : QObject(parent), session_(session), settings_(settings), analyzer_(analyzer)
 {
     level_ = static_cast<Level>(std::clamp<int>(QSettings().value(kLevelKey, Normal).toInt(), Fast, Thorough));
+    followsBoard_ = QSettings().value(kFollowsBoardKey, false).toBool();
 
     connect(session_, &GameSession::gameChanged, this, [this] {
         reset();
@@ -47,15 +49,21 @@ GameAnalysis::GameAnalysis(GameSession *session, PositionAnalyzer *analyzer, QOb
     // Queued, because a new game first reports its position and only then gameChanged(). Until then, the
     // results still belong to the old game.
     connect(session_, &GameSession::positionChanged, this, &GameAnalysis::handlePosition, Qt::QueuedConnection);
+    connect(settings_, &AnalysisSettings::changed, this, [this] {
+        showPosition();
+        searchNext();
+    });
+    connect(settings_, &AnalysisSettings::engineChanged, this, [this] {
+        analyzer_->discardEngine();
+        startAgain();
+    });
+    connect(analyzer_, &PositionAnalyzer::loading, this, [this](qint64 received, qint64 total) {
+        setDownload(total > 0 ? static_cast<double>(received) / static_cast<double>(total) : 0);
+    });
     connect(analyzer_, &PositionAnalyzer::updated, this, &GameAnalysis::handleUpdate);
     connect(analyzer_, &PositionAnalyzer::finished, this, &GameAnalysis::handleResult);
     connect(analyzer_, &PositionAnalyzer::failed, this, &GameAnalysis::handleFailure);
     reset();
-}
-
-double GameAnalysis::progress() const
-{
-    return static_cast<double>(moves_.evaluatedCount()) / moves_.rowCount();
 }
 
 void GameAnalysis::setLevel(Level level)
@@ -65,7 +73,12 @@ void GameAnalysis::setLevel(Level level)
     level_ = level;
     QSettings().setValue(kLevelKey, static_cast<int>(level));
     emit levelChanged();
-    // Results of different levels must not be mixed.
+    startAgain();
+}
+
+// Results of different levels or engines must not be mixed.
+void GameAnalysis::startAgain()
+{
     const bool wasRunning = state_ == Running;
     reset();
     if (wasRunning)
@@ -77,7 +90,9 @@ void GameAnalysis::setFollowsBoard(bool follows)
     if (follows == followsBoard_)
         return;
     followsBoard_ = follows;
+    QSettings().setValue(kFollowsBoardKey, follows);
     emit followsBoardChanged();
+    showPosition();
     searchNext();
 }
 
@@ -98,6 +113,19 @@ void GameAnalysis::pause()
     searchNext();
 }
 
+void GameAnalysis::retry()
+{
+    failed_.reset();
+    setState(state_ == Failed ? Running : state_);
+    searchNext();
+}
+
+int GameAnalysis::longestSeconds(Level level) const
+{
+    const auto perPosition = *searchSettings(static_cast<AnalysisLevel>(level)).limit.time;
+    return static_cast<int>(std::chrono::ceil<std::chrono::seconds>(perPosition * positionCount()).count());
+}
+
 void GameAnalysis::setLocked(bool locked)
 {
     if (locked == isLocked())
@@ -113,6 +141,8 @@ void GameAnalysis::reset()
     searched_.reset();
     failed_.reset();
     results_.clear();
+    details_.clear();
+    setDownload(-1);
     accuracy_ = {};
     moves_.show(session_->game());
     setState(Idle);
@@ -126,31 +156,37 @@ void GameAnalysis::searchNext()
 {
     if (isLocked())
         return;
-    const std::optional<NodeId> next = nextNode();
+    const std::optional<Search> next = nextSearch();
     if (!next && state_ == Running)
         setState(Finished);
     if (next == searched_)
         return;
     searched_ = next;
-    if (next)
-        analyzer_->analyze(enginePosition(session_->game(), *next), searchSettings(static_cast<AnalysisLevel>(level_)));
-    else
+    if (!next) {
         analyzer_->cancel();
+        return;
+    }
+    SearchSettings search = searchSettings(static_cast<AnalysisLevel>(level_));
+    search.options = {.threads = settings_->threads(), .hashMb = settings_->memory(), .multiPv = next->variations};
+    analyzer_->analyze(enginePosition(session_->game(), next->node), search);
 }
 
-std::optional<GameAnalysis::NodeId> GameAnalysis::nextNode()
+std::optional<GameAnalysis::Search> GameAnalysis::nextSearch()
 {
     const NodeId shown = session_->currentNode();
     const std::vector<NodeId> &line = session_->game().mainLine();
-    const bool belongsToGame = session_->game().node(shown).played || shown == core::Game::kStart;
-    if ((followsBoard_ || (state_ == Running && belongsToGame)) && shown != failed_ && !isKnown(shown))
-        return shown;
+    if ((followsBoard_ || state_ == Running || state_ == Finished) && shown != failed_) {
+        if (!isKnown(shown))
+            return Search{shown, kGameVariations};
+        if (followsBoard_ && !hasEnoughLines(shown))
+            return Search{shown, settings_->lineCount()};
+    }
     if (state_ != Running)
         return std::nullopt;
     // Backwards, because the engine still remembers the later positions when it evaluates the earlier ones.
     // Lichess does the same.
     const auto open = std::find_if(line.rbegin(), line.rend(), [this](NodeId id) { return !isKnown(id); });
-    return open == line.rend() ? std::nullopt : std::optional(*open);
+    return open == line.rend() ? std::nullopt : std::optional(Search{*open, kGameVariations});
 }
 
 bool GameAnalysis::isKnown(NodeId id)
@@ -161,6 +197,21 @@ bool GameAnalysis::isKnown(NodeId id)
     if (end)
         store(id, toAnalysis(*end));
     return end.has_value();
+}
+
+bool GameAnalysis::hasEnoughLines(NodeId id) const
+{
+    const auto details = details_.constFind(id);
+    return settings_->lineCount() <= (details == details_.cend() ? kGameVariations : details->first)
+        || results_.value(id).variations.size() < kGameVariations; // There are no more legal moves.
+}
+
+const Analysis *GameAnalysis::known(NodeId id) const
+{
+    if (const auto details = details_.constFind(id); details != details_.cend())
+        return &details->second;
+    const auto result = results_.constFind(id);
+    return result == results_.cend() ? nullptr : &*result;
 }
 
 void GameAnalysis::store(NodeId id, const Analysis &analysis)
@@ -183,14 +234,28 @@ void GameAnalysis::showPosition()
     openingName_.clear();
     openingCode_.clear();
     if (!isLocked()) {
-        if (const auto known = results_.constFind(shown); known != results_.cend())
-            position_ = positionEvaluation(session_->game().node(shown).position, *known, true);
+        if (const Analysis *analysis = known(shown))
+            setPosition(*analysis, true);
         if (const std::optional<core::Opening> opening = core::openingAt(session_->game(), shown)) {
             openingName_ = QString::fromUtf8(opening->name.data(), opening->name.size());
             openingCode_ = QString::fromUtf8(opening->eco.data(), opening->eco.size());
         }
     }
     emit positionChanged();
+}
+
+void GameAnalysis::setPosition(const Analysis &analysis, bool complete)
+{
+    position_ = positionEvaluation(session_->game().node(session_->currentNode()).position, analysis, complete);
+    position_.lines = position_.lines.first(qMin<qsizetype>(position_.lines.size(), settings_->lineCount()));
+}
+
+void GameAnalysis::setDownload(double share)
+{
+    if (share == download_)
+        return;
+    download_ = share;
+    emit downloadChanged();
 }
 
 void GameAnalysis::setState(State state, const QString &errorText)
@@ -213,24 +278,37 @@ void GameAnalysis::handlePosition()
 
 void GameAnalysis::handleUpdate(const Analysis &analysis)
 {
-    if (searched_ != static_cast<NodeId>(session_->currentNode()))
+    setDownload(-1);
+    const NodeId shown = session_->currentNode();
+    if (searched_->node != shown)
         return;
-    position_ = positionEvaluation(session_->board()->position(), analysis, false);
+    // A search for more variations starts at the beginning, but does not replace what is already better.
+    if (const Analysis *better = known(shown); better && better->depth > analysis.depth)
+        return;
+    setPosition(analysis, false);
     emit positionChanged();
 }
 
 void GameAnalysis::handleResult(const Analysis &analysis)
 {
-    const NodeId id = *searched_;
+    setDownload(-1);
+    const auto [id, variations] = *searched_;
     searched_.reset();
-    store(id, analysis);
+    if (results_.contains(id)) {
+        details_.insert(id, {variations, analysis});
+        if (id == static_cast<NodeId>(session_->currentNode()))
+            showPosition();
+    } else {
+        store(id, analysis);
+    }
     searchNext();
 }
 
 void GameAnalysis::handleFailure(const EngineError &error)
 {
     qWarning("Analysis failed: %s", qPrintable(error.details));
-    failed_ = searched_;
+    setDownload(-1);
+    failed_ = searched_ ? std::optional(searched_->node) : std::nullopt;
     searched_.reset();
     setState(state_ == Running ? Failed : state_, engineErrorText(error.code));
 }

@@ -5,5 +5,5 @@
 
 #include <QString>
 
-// Explains why there is no analysis, in the display language.
+// Explains why there is no analysis and what the user can do, in the display language.
 QString engineErrorText(EngineError::Code code);

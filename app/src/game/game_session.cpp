@@ -2,6 +2,7 @@
 #include "game/game_session.h"
 
 #include "core/notation/uci.h"
+#include "game/move_text.h"
 
 #include <cstdlib>
 #include <utility>
@@ -57,6 +58,15 @@ void GameSession::replaceGame(core::Game game)
     emit gameChanged();
 }
 
+QString GameSession::lastMove() const
+{
+    if (atStart())
+        return {};
+    const core::Position &before = game_.node(game_.node(current_).parent).position;
+    return QString::number(before.fullmoveNumber())
+        + (before.sideToMove() == core::Color::White ? QStringLiteral(". ") : QStringLiteral("… ")) + moveText(game_, current_);
+}
+
 bool GameSession::whiteToMove() const
 {
     return game_.node(current_).position.sideToMove() == core::Color::White;
@@ -108,7 +118,7 @@ void GameSession::moveSelectedTo(int square)
         emit promotionSquareChanged();
         return;
     }
-    explore(move);
+    explore({move});
 }
 
 void GameSession::promote(const QString &piece)
@@ -117,7 +127,7 @@ void GameSession::promote(const QString &piece)
         return;
     const std::string text = core::writeUci(*promotion_) + piece.toLower().toStdString();
     if (const auto move = core::readUci(board_.position(), text))
-        explore(*move);
+        explore({*move});
 }
 
 void GameSession::cancelPromotion()
@@ -128,18 +138,42 @@ void GameSession::cancelPromotion()
     emit promotionSquareChanged();
 }
 
-void GameSession::explore(const core::Move &move)
+void GameSession::exploreLine(const QStringList &moves)
 {
-    const auto &children = game_.node(current_).children;
-    const std::size_t before = children.size();
-    const auto id = game_.explore(current_, move);
-    if (!id)
+    std::vector<core::Move> line;
+    core::Position position = board_.position();
+    for (const QString &text : moves) {
+        const auto move = core::readUci(position, text.toStdString());
+        if (!move)
+            break;
+        line.push_back(*move);
+        position = *position.after(*move);
+    }
+    explore(line);
+}
+
+void GameSession::explore(const std::vector<core::Move> &line)
+{
+    std::optional<core::Game::NodeId> first;
+    auto last = current_;
+    bool added = false;
+    for (const core::Move &move : line) {
+        const std::size_t before = game_.node(last).children.size();
+        const auto id = game_.explore(last, move);
+        if (!id)
+            break;
+        added = added || game_.node(last).children.size() != before;
+        last = *id;
+        if (!first)
+            first = id;
+    }
+    if (!first)
         return;
-    if (children.size() != before) {
+    if (added) {
         moves_.show(game_);
         setModified(true);
     }
-    show(*id);
+    show(*first);
 }
 
 void GameSession::show(core::Game::NodeId id)

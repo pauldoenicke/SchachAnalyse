@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Saves pictures of the user interface to the folder given as argument. Not a test: people look at them.
 #include "album.h"
+#include "analysis_screenshots.h"
 #include "fake_chesscom.h"
 #include "search_screenshots.h"
 
@@ -96,15 +97,30 @@ int main(int argc, char **argv)
     isolateFromDesktop(home);
     QGuiApplication application(argc, argv);
     setApplicationInfo();
+    const QString folder = application.arguments().value(1, QStringLiteral("screenshots"));
+    const QString part = application.arguments().value(2);
+#ifdef STOCKFISH_PROGRAM
+    if (part.isEmpty() || part == QStringLiteral("analysis")) {
+        {
+            Album album(folder, AppWindow::withoutInternet(), engineProgram(QStringLiteral(STOCKFISH_PROGRAM)));
+            saveAnalysis(album);
+            qWarning().noquote() << album.app().errors().join(u'\n');
+        }
+        Album album(folder);
+        saveAnalysisProblems(album);
+        if (!part.isEmpty())
+            return 0;
+    }
+#endif
     FakeChessCom site;
-    Album album(application.arguments().value(1, QStringLiteral("screenshots")), site.settings());
+    Album album(folder, site.settings());
     AppWindow &app = album.app();
 
     const QList<QSize> sizes{{1360, 860}, {1024, 768}, {768, 1024}, {375, 812}, {360, 800}, {393, 852}, {412, 915},
                              {812, 375}, {800, 360}, {480, 640}, {360, 640}};
     saveSearch(album, site);
     // With "search" as second argument, only the pictures of the search
-    if (application.arguments().value(2) == QStringLiteral("search")) {
+    if (part == QStringLiteral("search")) {
         if (!app.errors().isEmpty())
             qWarning().noquote() << app.errors().join(u'\n');
         return app.errors().isEmpty() ? 0 : 1;

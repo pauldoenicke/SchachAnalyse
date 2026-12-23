@@ -45,8 +45,9 @@ flowchart LR
 | `GameSession` | The game on the board: position, navigation, moves tried out, drawings |
 | `GameLoader`, `GameSaver` | Games from text, file, clipboard and Chess.com, and back to PGN |
 | `PlayerSearch` | Search for the games of a player: results, progress, messages, filter |
-| `GameAnalysis` | Analysis of the game and of the position on the board |
+| `GameAnalysis`, `AnalysisSettings` | Analysis of the game and of the position on the board, and its settings |
 | `Appearance`, `PieceSets`, `WindowPlacement` | Settings, stored with `QSettings` |
+| `MoveClasses` (QML) | Name and symbol of every class of moves |
 | `Theme` (QML) | All colors, sizes and durations. Components contain none of their own |
 
 ```mermaid
@@ -137,10 +138,11 @@ A move **offers a piece** if the opponent can win material by captures alone, an
 
 `GameAnalysis` follows `GameSession` and lets the engine evaluate every position of the main line with two variations. `PositionAnalyzer` below it searches one position at a time and handles start, crash and cache.
 
-- **Order:** The position on the board always goes first, also in variations and for a plain FEN. Then the game follows backwards, because the engine still remembers the later positions. Lichess does the same. An interrupted position is searched again.
+- **Order:** The position on the board always goes first. Moves that were only tried out are evaluated during and after the analysis, or always if the variations are switched on. The same applies to a plain FEN. Then the game follows backwards, because the engine still remembers the later positions. Lichess does the same. An interrupted position is searched again.
 - **Class of a move:** Needs the positions before and after it and the one before the opponent's move. As soon as these three are evaluated, the class appears, and it does not change any more.
+- **More variations:** The classes always depend on two variations. If the user wants to see more, the position on the board is searched a second time, and that result is only used there.
 - **Finished games only:** Classes and accuracy exist only if `core::Game::isFinished()` is true. The functions in `core/` check that themselves.
-- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends the engine and removes all results. `PositionAnalyzer` is the only place that creates an engine, and it refuses every search while it is locked. QML can only read the lock.
+- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends the engine and removes all results. `PositionAnalyzer` is the only place that creates an engine, and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
 - **Failures:** After a crash the engine restarts, at most twice in a row. Then the state is `Failed`, and `start()` tries again.
 - **Cache:** Results are stored in one file of at most 8 MB in the cache folder of the system, separately for each engine version, limit and number of variations. Damaged parts are dropped. In the browser, results only stay in memory.
 
@@ -151,6 +153,19 @@ A move **offers a piece** if the opponent can win material by captures alone, an
 | Thorough | 20 | 4 s | 2 s |
 
 A search ends at whatever is reached first. The engine gets half of the processor cores, at most four, on phones two and in the browser one.
+
+**Display:** `AnalysisPage.qml` decides what fits beside or below the board.
+
+| Space in the panel | What is shown |
+|---|---|
+| At least 520 pixels high | Class of the move, graph, controls, and two tabs: moves with variations, overview |
+| At least 230 pixels | Controls and three tabs: moves, variations, overview with the graph |
+| Less | Moves and controls. A button shows variations and overview instead of the board until a move is chosen |
+
+The pixels are multiplied by the text size. The evaluation bar stands beside the board. On narrow windows it lies above it if the board would become smaller otherwise.
+
+- **Colors of the classes** are part of the SVG files, because the symbols look the same in every theme. `Theme.moveClasses` repeats them for the board, and `tst_themes` compares both. On the board, best, excellent and good moves share a lighter green, because their own color would hardly be visible on a green board. A dark frame helps on boards in a similar color.
+- **In the background** a phone pauses the analysis and continues it afterwards.
 
 ### Engine
 

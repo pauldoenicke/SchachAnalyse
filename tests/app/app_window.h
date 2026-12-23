@@ -2,6 +2,7 @@
 #pragma once
 
 #include "application.h"
+#include "engine_program.h"
 #include "game/game_session.h"
 #include "load/game_loader.h"
 #include "search/player_search.h"
@@ -22,13 +23,13 @@
 class AppWindow
 {
 public:
-    explicit AppWindow(const GameSourceSettings &sources = withoutInternet())
+    explicit AppWindow(const GameSourceSettings &sources = withoutInternet(), const EngineProvider &engines = withoutEngine())
     {
         QObject::connect(&engine_, &QQmlEngine::warnings, &engine_, [this](const QList<QQmlError> &warnings) {
             for (const QQmlError &warning : warnings)
                 errors_ << warning.toString();
         });
-        loadWindow(engine_, sources);
+        loadWindow(engine_, sources, engines);
         if (!engine_.rootObjects().isEmpty())
             window_ = qobject_cast<QQuickWindow *>(engine_.rootObjects().constFirst());
     }
@@ -41,6 +42,8 @@ public:
         settings.http.retryDelay = std::chrono::milliseconds(1);
         return settings;
     }
+
+    static EngineProvider withoutEngine() { return engineProgram(QStringLiteral("/does/not/exist")); }
 
     // Shows the window in the given size and gives it the keyboard focus.
     bool open(const QSize &size = {1360, 860})
@@ -178,6 +181,7 @@ inline void isolateFromDesktop(const QTemporaryDir &home)
 {
     qputenv("XDG_CONFIG_HOME", home.path().toUtf8());
     qputenv("XDG_DATA_HOME", home.path().toUtf8());
+    qputenv("XDG_CACHE_HOME", home.path().toUtf8());
     // No windows on the screen, even if the environment asks for a different platform
     qputenv("QT_QPA_PLATFORM", "offscreen");
     // No dialogs of the desktop either, they would appear in spite of that.

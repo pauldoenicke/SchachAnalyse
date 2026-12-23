@@ -31,7 +31,7 @@ public:
                   return new ProcessChannel(program, arguments(), parent);
               });
           }, AnalysisCache(cacheFile, 1'000'000)),
-          analysis(&session, &analyzer)
+          analysis(&session, &settings, &analyzer)
     {
     }
 
@@ -44,6 +44,7 @@ public:
     int engines = 0;
     int starts = 0;
     GameSession session;
+    AnalysisSettings settings;
     PositionAnalyzer analyzer;
     GameAnalysis analysis;
 };

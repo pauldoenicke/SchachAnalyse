@@ -17,12 +17,14 @@ class EvaluationLine
     Q_PROPERTY(QString text MEMBER text FINAL)
     Q_PROPERTY(int from MEMBER from FINAL)
     Q_PROPERTY(int to MEMBER to FINAL)
+    Q_PROPERTY(QStringList moves MEMBER moves FINAL)
 
 public:
     QString scoreText = {};
     QString text = {}; // moves with numbers, for example 3. Lb5 a6 4. La4
     int from = -1; // squares of the first move
     int to = -1;
+    QStringList moves = {}; // in UCI notation, for GameSession.exploreLine()
 
     bool operator==(const EvaluationLine &) const = default;
 };
@@ -36,6 +38,7 @@ class PositionEvaluation
     Q_PROPERTY(bool complete MEMBER complete FINAL)
     Q_PROPERTY(int depth MEMBER depth FINAL)
     Q_PROPERTY(QString scoreText MEMBER scoreText FINAL)
+    Q_PROPERTY(QString scoreName MEMBER scoreName FINAL)
     Q_PROPERTY(double whitePoints MEMBER whitePoints FINAL)
     Q_PROPERTY(QList<EvaluationLine> lines MEMBER lines FINAL)
 
@@ -44,6 +47,7 @@ public:
     bool complete = false; // otherwise the engine is still searching
     int depth = 0;
     QString scoreText = {};
+    QString scoreName = {}; // for screen readers
     double whitePoints = 0.5; // expected points from 0 to 1, for the evaluation bar
     QList<EvaluationLine> lines = {}; // best first, empty if the game is over in this position
 
@@ -52,6 +56,9 @@ public:
 
 // For White, for example +1,3 or -M4. Mate on the board is M0 or -M0.
 QString scoreText(const Score &score);
+
+// In words, for example Matt in 4 für Weiß
+QString scoreName(const Score &score);
 
 // Points for White without considering ratings
 double whitePoints(const Score &score);

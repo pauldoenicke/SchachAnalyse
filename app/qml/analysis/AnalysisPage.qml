@@ -2,8 +2,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Moves of the game and the controls to step through them. On narrow windows the controls are at the bottom,
-// where the thumb is.
+// Everything about the game next to or below the board: moves, controls and the results of the analysis.
+// On narrow windows the controls are at the bottom, where the thumb is.
 GridLayout {
     id: root
 
@@ -13,9 +13,29 @@ GridLayout {
     // Way back to the results of the search
     property bool offersResults: false
     property alias drawingColor: tools.color
+    // Only moves and controls fit below the board. The rest is shown instead of the board.
+    property bool tight: false
+    property bool coversBoard: false
+
+    readonly property bool locked: GameAnalysis.locked
+    // Graph, variations and moves fit below each other.
+    readonly property bool roomy: !tight && height >= Theme.px(520)
+    // Moves only on their own if the rest has no space
+    readonly property bool movesOnly: locked || (tight && !coversBoard)
+    property string chosenTab: "moves"
+    readonly property string tab: movesOnly ? "moves"
+        : tabs.some(entry => entry.name === chosenTab) ? chosenTab : coversBoard ? "overview" : "moves"
+    readonly property var tabs: [
+        { name: "moves", text: qsTr("Züge"), shown: !coversBoard },
+        { name: "lines", text: qsTr("Varianten"), shown: !roomy },
+        { name: "overview", text: qsTr("Übersicht"), shown: true }
+    ].filter(entry => entry.shown)
+
+    signal coverRequested
+    signal back
 
     columns: 1
-    rowSpacing: 10
+    rowSpacing: roomy ? 10 : 6
 
     MessageBox {
         Layout.row: 0
@@ -32,28 +52,130 @@ GridLayout {
         text: qsTr("Zurück zur Partieliste")
         onClicked: root.commands.results.trigger()
     }
-    MoveControls {
-        Layout.row: root.controlsAtBottom ? 5 : 2
+    RowLayout {
+        Layout.row: 2
         Layout.fillWidth: true
+        visible: root.coversBoard
+        spacing: 4
+
+        IconButton {
+            text: qsTr("Zurück zum Brett")
+            icon.source: "qrc:/icons/navigation/previous.svg"
+            onClicked: root.back()
+        }
+        AppText {
+            Layout.fillWidth: true
+            text: qsTr("Analyse")
+            font.pixelSize: Theme.px(18)
+            font.weight: Font.ExtraBold
+            wrapMode: Text.NoWrap
+            Accessible.role: Accessible.Heading
+            Accessible.name: text
+        }
+        IconButton {
+            action: root.commands.analysisSettings
+        }
+    }
+    RowLayout {
+        Layout.row: 3
+        Layout.fillWidth: true
+        // With little space, overview and variations need it more.
+        visible: !root.movesOnly && (root.roomy || root.coversBoard || status.needed || root.tab === "moves")
+        spacing: 8
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignVCenter
+            spacing: 10
+
+            MoveVerdict {
+                Layout.fillWidth: true
+                visible: !status.visible || (root.roomy && GameAnalysis.position.valid)
+            }
+            AnalysisStatus {
+                id: status
+
+                Layout.fillWidth: true
+                visible: needed
+                commands: root.commands
+            }
+        }
+        IconButton {
+            Layout.alignment: Qt.AlignTop
+            visible: !root.coversBoard && enabled
+            action: root.commands.bestMove
+            primary: root.commands.showsBestMove
+        }
+        IconButton {
+            Layout.alignment: Qt.AlignTop
+            visible: !root.coversBoard
+            action: root.commands.analysisSettings
+        }
+    }
+    EvaluationGraph {
+        Layout.row: 4
+        Layout.fillWidth: true
+        visible: root.roomy && !root.locked && GameAnalysis.positionCount > 1 && GameAnalysis.evaluatedCount > 1
+    }
+    MoveControls {
+        Layout.row: root.controlsAtBottom ? 10 : 5
+        Layout.fillWidth: true
+        visible: !root.coversBoard
         commands: root.commands
+        offersAnalysis: root.tight && !root.locked
+        onAnalysisRequested: root.coverRequested()
     }
     DrawingTools {
         id: tools
 
-        Layout.row: root.controlsAtBottom ? 4 : 3
+        Layout.row: root.controlsAtBottom ? 9 : 6
         Layout.fillWidth: true
-        visible: root.drawingMode
-        showHint: root.height >= Theme.px(230)
+        visible: root.drawingMode && !root.coversBoard
+        showHint: root.roomy
     }
-    MoveList {
-        Layout.row: root.controlsAtBottom ? 3 : 4
+    PanelTabs {
+        Layout.row: 7
+        Layout.fillWidth: true
+        visible: !root.movesOnly
+        tabs: root.tabs
+        current: root.tab
+        onChosen: name => root.chosenTab = name
+    }
+    ColumnLayout {
+        Layout.row: 8
         Layout.fillWidth: true
         Layout.fillHeight: true
+        spacing: 6
+
+        // Above the moves only as high as necessary
+        ScrollColumn {
+            Layout.fillWidth: true
+            Layout.fillHeight: root.tab === "lines"
+            Layout.preferredHeight: root.tab === "lines" ? 0 : Math.min(contentHeight, root.height * 0.4)
+            visible: !root.movesOnly && (root.tab === "lines" || (root.roomy && root.tab === "moves"))
+
+            EngineLines {
+                Layout.fillWidth: true
+                commands: root.commands
+                offersBestMove: !root.roomy && !root.coversBoard
+            }
+        }
+        MoveList {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: root.tab === "moves"
+        }
+        GameOverview {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: root.tab === "overview"
+            showsGraph: !root.roomy
+        }
     }
     AppText {
-        Layout.row: 6
+        Layout.row: 11
         Layout.fillWidth: true
-        visible: !root.controlsAtBottom && !root.drawingMode && !Theme.touchLayout
+        visible: root.tab === "moves" && !root.controlsAtBottom && !root.drawingMode && !Theme.touchLayout && root.height >= Theme.px(640)
         text: qsTr("Rechtsklick markiert ein Feld, Rechtsklick und Ziehen zeichnet einen Pfeil. Umschalt, Alt oder Strg ändern die Farbe, ein Linksklick löscht alles.")
         color: Theme.dim
         font.pixelSize: Theme.px(14)

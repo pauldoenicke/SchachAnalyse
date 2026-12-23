@@ -8,6 +8,7 @@ AppButton {
     property bool chosen: false
 
     // Wraps its text instead of reaching beyond a narrow page
+    implicitWidth: Math.max(Theme.touchSize, implicitContentWidth + leftPadding + rightPadding)
     width: parent ? Math.min(implicitWidth, parent.width) : implicitWidth
     primary: chosen
     icon.source: chosen ? "qrc:/icons/controls/check.svg" : ""

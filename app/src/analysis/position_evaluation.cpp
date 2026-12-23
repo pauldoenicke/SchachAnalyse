@@ -3,8 +3,10 @@
 
 #include "analysis/engine_result.h"
 #include "core/evaluation/expected_points.h"
+#include "core/notation/uci.h"
 #include "game/move_text.h"
 
+#include <QCoreApplication>
 #include <QLocale>
 
 #include <cstdlib>
@@ -31,6 +33,7 @@ EvaluationLine toLine(const core::Position &position, const Variation &variation
         }
         id = *game.explore(id, move);
         words << moveText(game, id);
+        line.moves << QString::fromStdString(core::writeUci(move));
     }
     line.text = words.join(u' ');
     return line;
@@ -48,6 +51,19 @@ QString scoreText(const Score &score)
     return tenths == 0 ? text : (tenths > 0 ? u'+' : u'-') + text;
 }
 
+QString scoreName(const Score &score)
+{
+    const Mate *mate = std::get_if<Mate>(&score);
+    if (!mate)
+        return QCoreApplication::translate("Score", "Bewertung %1").arg(scoreText(score));
+    if (mate->moves == 0) {
+        return mate->byWhite ? QCoreApplication::translate("Score", "Matt, Weiß gewinnt")
+                             : QCoreApplication::translate("Score", "Matt, Schwarz gewinnt");
+    }
+    return (mate->byWhite ? QCoreApplication::translate("Score", "Matt in %1 für Weiß")
+                          : QCoreApplication::translate("Score", "Matt in %1 für Schwarz")).arg(mate->moves);
+}
+
 double whitePoints(const Score &score)
 {
     return core::expectedPoints(toCore(score), core::Color::White);
@@ -57,7 +73,8 @@ PositionEvaluation positionEvaluation(const core::Position &position, const Anal
 {
     const Score &score = analysis.variations.constFirst().score;
     PositionEvaluation evaluation{.valid = true, .complete = complete, .depth = analysis.depth,
-                                  .scoreText = scoreText(score), .whitePoints = whitePoints(score)};
+                                  .scoreText = scoreText(score), .scoreName = scoreName(score),
+                                  .whitePoints = whitePoints(score)};
     for (const Variation &variation : analysis.variations) {
         if (!variation.moves.isEmpty())
             evaluation.lines.append(toLine(position, variation));

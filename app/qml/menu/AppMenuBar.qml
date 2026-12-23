@@ -13,6 +13,39 @@ MenuBar {
     padding: 2
     leftPadding: 8
 
+    readonly property AppMenu analysisMenu: AppMenu {
+        title: qsTr("Analyse")
+
+        AppMenuItem { command: root.commands.analyze }
+
+        MenuSeparator {}
+        AppMenuItem { command: root.commands.bestMove }
+        AppMenuItem { command: root.commands.lines }
+        AppMenuItem { command: root.commands.bar }
+
+        MenuSeparator {}
+        AppMenuItem { command: root.commands.analysisSettings }
+    }
+
+    // During a game against a friend there is no such menu.
+    function updateAnalysisMenu() {
+        const shown = menuAt(2) === analysisMenu;
+        if (GameAnalysis.locked && shown)
+            takeMenu(2);
+        else if (!GameAnalysis.locked && !shown)
+            insertMenu(2, analysisMenu);
+    }
+
+    Component.onCompleted: updateAnalysisMenu()
+
+    Connections {
+        target: GameAnalysis
+
+        function onLockedChanged() {
+            root.updateAnalysisMenu();
+        }
+    }
+
     background: Rectangle {
         implicitHeight: 36
         color: Theme.side

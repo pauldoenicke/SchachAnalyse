@@ -33,8 +33,12 @@ public:
     bool isLocked() const { return locked_; }
     // Ends the engine immediately. Afterwards analyze() does nothing until the lock is removed.
     void setLocked(bool locked);
+    // Ends the engine. The next search asks for a new one, which may be a different one.
+    void discardEngine();
 
 signals:
+    // Progress in bytes while the engine is being downloaded
+    void loading(qint64 received, qint64 total);
     void updated(const Analysis &analysis);
     void finished(const Analysis &analysis);
     void failed(const EngineError &error);

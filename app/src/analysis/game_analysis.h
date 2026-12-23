@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "analysis/analysis_settings.h"
 #include "analysis/move_evaluation_model.h"
 #include "analysis/position_analyzer.h"
 #include "analysis/position_evaluation.h"
@@ -23,8 +24,13 @@ class GameAnalysis : public QObject
     // German explanation, only for Failed and for the position on the board
     Q_PROPERTY(QString errorText READ errorText NOTIFY stateChanged FINAL)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(int positionCount READ positionCount NOTIFY progressChanged FINAL)
+    Q_PROPERTY(int evaluatedCount READ evaluatedCount NOTIFY progressChanged FINAL)
+    // Share of the engine that has been downloaded, from 0 to 1. -1 if nothing is being downloaded
+    Q_PROPERTY(double download READ download NOTIFY downloadChanged FINAL)
     Q_PROPERTY(Level level READ level WRITE setLevel NOTIFY levelChanged FINAL)
-    // Whether the position on the board is evaluated even if the game is not being analyzed
+    // Whether the position on the board is always evaluated, with as many variations as the settings say.
+    // Otherwise that only happens during and after an analysis of the game.
     Q_PROPERTY(bool followsBoard READ followsBoard WRITE setFollowsBoard NOTIFY followsBoardChanged FINAL)
     Q_PROPERTY(bool locked READ isLocked NOTIFY lockedChanged FINAL)
     Q_PROPERTY(bool rated READ isRated NOTIFY gameChanged FINAL)
@@ -43,13 +49,16 @@ public:
     enum Level { Fast, Normal, Thorough };
     Q_ENUM(Level)
 
-    // Both must outlive this object.
-    GameAnalysis(GameSession *session, PositionAnalyzer *analyzer, QObject *parent = nullptr);
+    // All must outlive this object.
+    GameAnalysis(GameSession *session, AnalysisSettings *settings, PositionAnalyzer *analyzer, QObject *parent = nullptr);
     static GameAnalysis *create(QQmlEngine *engine, QJSEngine *);
 
     State state() const { return state_; }
     QString errorText() const { return errorText_; }
-    double progress() const;
+    double progress() const { return static_cast<double>(evaluatedCount()) / positionCount(); }
+    int positionCount() const { return moves_.rowCount(); }
+    int evaluatedCount() const { return moves_.evaluatedCount(); }
+    double download() const { return download_; }
     Level level() const { return level_; }
     void setLevel(Level level);
     bool followsBoard() const { return followsBoard_; }
@@ -66,6 +75,10 @@ public:
     Q_INVOKABLE void start();
     // What has been evaluated so far stays.
     Q_INVOKABLE void pause();
+    // After an error, for the game or only for the position on the board.
+    Q_INVOKABLE void retry();
+    // The time that an analysis of this game takes at most
+    Q_INVOKABLE int longestSeconds(Level level) const;
 
     bool isLocked() const { return analyzer_->isLocked(); }
     // For games against a friend, where any help is forbidden. Ends all analysis immediately and hides its
@@ -75,6 +88,7 @@ public:
 signals:
     void stateChanged();
     void progressChanged();
+    void downloadChanged();
     void levelChanged();
     void followsBoardChanged();
     void lockedChanged();
@@ -84,12 +98,25 @@ signals:
 private:
     using NodeId = core::Game::NodeId;
 
+    struct Search
+    {
+        NodeId node;
+        int variations;
+
+        bool operator==(const Search &) const = default;
+    };
+
     void reset();
+    void startAgain();
     void searchNext();
-    std::optional<NodeId> nextNode();
+    std::optional<Search> nextSearch();
     bool isKnown(NodeId id);
+    bool hasEnoughLines(NodeId id) const;
+    const Analysis *known(NodeId id) const;
     void store(NodeId id, const Analysis &analysis);
     void showPosition();
+    void setPosition(const Analysis &analysis, bool complete);
+    void setDownload(double share);
     void setState(State state, const QString &errorText = {});
     void handlePosition();
     void handleUpdate(const Analysis &analysis);
@@ -97,14 +124,19 @@ private:
     void handleFailure(const EngineError &error);
 
     GameSession *const session_;
+    AnalysisSettings *const settings_;
     PositionAnalyzer *const analyzer_;
     State state_ = Idle;
     QString errorText_;
     Level level_ = Normal;
     bool followsBoard_ = false;
+    double download_ = -1;
 
+    // Always with the same number of variations, so that the classes do not depend on what was on the board.
     QHash<NodeId, Analysis> results_;
-    std::optional<NodeId> searched_; // with the engine right now
+    // With more variations, only for the board. The number is the one that was asked for.
+    QHash<NodeId, std::pair<int, Analysis>> details_;
+    std::optional<Search> searched_; // with the engine right now
     std::optional<NodeId> failed_; // not tried again until the board shows another position
     PositionEvaluation position_;
     QString openingName_;

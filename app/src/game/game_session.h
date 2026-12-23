@@ -21,6 +21,8 @@ class GameSession : public QObject
     Q_PROPERTY(int currentNode READ currentNode NOTIFY positionChanged FINAL)
     Q_PROPERTY(bool atStart READ atStart NOTIFY positionChanged FINAL)
     Q_PROPERTY(bool atEnd READ atEnd NOTIFY positionChanged FINAL)
+    // Move that led to the shown position, with its number, for example 6… Sf6. Empty at the start
+    Q_PROPERTY(QString lastMove READ lastMove NOTIFY positionChanged FINAL)
     Q_PROPERTY(bool whiteToMove READ whiteToMove NOTIFY positionChanged FINAL)
     Q_PROPERTY(Player white READ white NOTIFY positionChanged FINAL)
     Q_PROPERTY(Player black READ black NOTIFY positionChanged FINAL)
@@ -47,6 +49,7 @@ public:
     int currentNode() const { return static_cast<int>(current_); }
     bool atStart() const { return current_ == core::Game::kStart; }
     bool atEnd() const { return game_.node(current_).children.empty(); }
+    QString lastMove() const;
     bool whiteToMove() const;
     Player white() const { return playerAt(game_, current_, core::Color::White); }
     Player black() const { return playerAt(game_, current_, core::Color::Black); }
@@ -71,6 +74,8 @@ public:
     // piece: letter Q, R, B or N
     Q_INVOKABLE void promote(const QString &piece);
     Q_INVOKABLE void cancelPromotion();
+    // Adds a line of moves in UCI notation as moves tried out, and shows the first one.
+    Q_INVOKABLE void exploreLine(const QStringList &moves);
 
 signals:
     void gameChanged();
@@ -83,7 +88,7 @@ signals:
 private:
     void replaceGame(core::Game game);
     void setModified(bool modified);
-    void explore(const core::Move &move);
+    void explore(const std::vector<core::Move> &line);
     void show(core::Game::NodeId id);
     void announceRelocations(core::Game::NodeId before);
 

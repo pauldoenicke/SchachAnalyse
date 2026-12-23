@@ -10,6 +10,11 @@ Item {
     property bool flipped: false
     property bool drawingMode: false
     property int drawingColor: 0
+    // Arrow for the first choice of the engine
+    property bool showsBestMove: false
+    // Class of the last move
+    readonly property int moveClass: GameAnalysis.evaluatedCount > 0
+        ? GameAnalysis.moves.ofNode(GameSession.currentNode).moveClass : MoveEvaluation.Unrated
     readonly property int squareSize: Math.floor(width / 8)
 
     // -1 outside of the board
@@ -89,6 +94,8 @@ Item {
                 const drawn = GameSession.drawing.squares.find(shape => shape.from === index);
                 return drawn ? Qt.alpha(Theme.drawing[drawn.color], Theme.drawingOpacity) : "transparent";
             }
+            lastMoveColor: root.moveClass < 0 ? Theme.lastMove : Theme.moveClassSquares[root.moveClass]
+            lastMoveLine: root.moveClass < 0 ? "transparent" : Theme.moveClassLines[root.moveClass]
             onActivated: root.activate(index)
         }
     }
@@ -111,6 +118,18 @@ Item {
         }
     }
 
+    ClassIcon {
+        id: badge
+
+        readonly property int square: GameSession.board.lastMoveTarget
+
+        visible: moveClass >= 0 && square >= 0
+        moveClass: root.moveClass
+        size: Math.max(16, Math.round(root.squareSize * 0.42))
+        x: (root.columnOf(Math.max(0, square)) + 1.12) * root.squareSize - width
+        y: (root.rowOf(Math.max(0, square)) - 0.12) * root.squareSize
+    }
+
     Item {
         anchors.centerIn: parent
         width: root.squareSize * 8
@@ -127,6 +146,18 @@ Item {
                 color: Theme.drawing[modelData.color]
                 squareSize: root.squareSize
             }
+        }
+        BoardArrow {
+            readonly property evaluationLine best: GameAnalysis.position.lines[0] ?? none
+            property evaluationLine none
+            readonly property bool active: root.showsBestMove && best.from >= 0
+
+            visible: active
+            outline: active ? GameSession.drawing.shape(best.from, best.to, 0).outline : []
+            color: Theme.bestMove
+            line: Theme.bestMoveLine
+            opacity: 1
+            squareSize: root.squareSize
         }
         BoardArrow {
             readonly property bool active: mouse.drawingFrom >= 0 && mouse.over >= 0 && mouse.over !== mouse.drawingFrom

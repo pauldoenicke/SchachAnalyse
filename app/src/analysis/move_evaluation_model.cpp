@@ -33,13 +33,39 @@ MoveEvaluation MoveEvaluationModel::ofNode(int node) const
     return found == rows_.end() ? MoveEvaluation{} : *found;
 }
 
+int MoveEvaluationModel::rowOf(int node) const
+{
+    auto id = static_cast<core::Game::NodeId>(node);
+    while (true) {
+        const auto found = std::ranges::find(rows_, static_cast<int>(id), &MoveEvaluation::node);
+        if (found != rows_.end())
+            return static_cast<int>(found - rows_.begin());
+        id = game_->node(id).parent;
+    }
+}
+
+int MoveEvaluationModel::next(int node, int side, MoveEvaluation::Class moveClass) const
+{
+    const int start = rowOf(node);
+    const int size = static_cast<int>(rows_.size());
+    for (int step = 1; step <= size; ++step) {
+        const int row = (start + step) % size;
+        if (row > 0 && rows_[row].moveClass == moveClass && (side < 0 || sideOf(row) == side))
+            return rows_[row].node;
+    }
+    return -1;
+}
+
+int MoveEvaluationModel::sideOf(int row) const
+{
+    return static_cast<int>(game_->node(game_->mainLine()[row - 1]).position.sideToMove());
+}
+
 int MoveEvaluationModel::count(int side, MoveEvaluation::Class moveClass) const
 {
     int count = 0;
-    for (qsizetype row = 1; row < rows_.size(); ++row) {
-        const core::Position &before = game_->node(game_->mainLine()[row - 1]).position;
-        count += static_cast<int>(before.sideToMove()) == side && rows_[row].moveClass == moveClass;
-    }
+    for (int row = 1; row < static_cast<int>(rows_.size()); ++row)
+        count += rows_[row].moveClass == moveClass && sideOf(row) == side;
     return count;
 }
 

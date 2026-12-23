@@ -16,6 +16,8 @@ class BoardModel : public QAbstractListModel
     QML_ELEMENT
     QML_UNCREATABLE("GameSession provides the board.")
     Q_PROPERTY(int selected READ selected NOTIFY selectionChanged FINAL)
+    // Square the last move led to, or -1
+    Q_PROPERTY(int lastMoveTarget READ lastMoveTarget NOTIFY positionReplaced FINAL)
 
 public:
     enum Role { PieceRole = Qt::UserRole + 1, LastMoveRole, SelectedRole, TargetRole, CheckRole, NameRole };
@@ -30,6 +32,7 @@ public:
     void show(const core::Position &position, const std::optional<core::Move> &lastMove);
     const core::Position &position() const { return position_; }
 
+    int lastMoveTarget() const { return lastMove_ ? lastMove_->to.index : -1; }
     // Selected square or -1
     int selected() const { return selected_; }
     // Selects a piece of the side to move, any other square ends the selection.

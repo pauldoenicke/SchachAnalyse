@@ -15,6 +15,8 @@ Rectangle {
     property bool dropTarget: false
     property bool keyboardFocus: false
     property color mark: "transparent"
+    property color lastMoveColor: Theme.lastMove
+    property color lastMoveLine: "transparent"
     property string rankLabel
     property string fileLabel
 
@@ -31,9 +33,10 @@ Rectangle {
 
     Rectangle {
         anchors.fill: parent
-        color: root.selected ? Theme.selection : root.lastMove ? Theme.lastMove : "transparent"
-        border.color: Theme.selectionLine
-        border.width: root.selected ? Math.max(2, root.width * 0.05) : 0
+        color: root.selected ? Theme.selection : root.lastMove ? root.lastMoveColor : "transparent"
+        border.color: root.selected ? Theme.selectionLine : root.lastMoveLine
+        border.width: root.selected ? Math.max(2, root.width * 0.05)
+            : root.lastMove && root.lastMoveLine.a > 0 ? Math.max(1.5, root.width * 0.035) : 0
     }
     Rectangle {
         anchors.fill: parent

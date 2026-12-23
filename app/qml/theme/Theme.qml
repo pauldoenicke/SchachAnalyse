@@ -28,6 +28,23 @@ QtObject {
     readonly property color win: Appearance.withContrast(Appearance.withContrast("#5f8f2f", panel, 3), raised, 3)
     readonly property color loss: Appearance.withContrast(Appearance.withContrast("#c4504a", panel, 3), raised, 3)
 
+    // Evaluation bar, graph and accuracy show the sides in the same colors in every theme.
+    readonly property color barWhite: "#ffffff"
+    readonly property color barBlack: "#403d39"
+    readonly property color barBlackInk: "#23211f"
+    readonly property color barMiddle: "#8a8680"
+
+    // In the order of MoveEvaluation.Class. The same colors as in assets/icons/classification
+    readonly property list<color> moveClasses: ["#9a7350", "#1b8f87", "#4a7fb5", "#5f8f2f", "#5f8f2f", "#6c8f5e",
+        "#b57a06", "#cf6a1a", "#c4504a", "#b92f29"]
+    // Squares of the last move
+    readonly property list<color> moveClassSquares: moveClasses.map((color, index) => [MoveEvaluation.Best,
+        MoveEvaluation.Excellent, MoveEvaluation.Good].includes(index) ? "#adb0de30" : Qt.alpha(color, 0.6))
+    // Frame around them, because the color of a class can be similar to that of the board
+    readonly property list<color> moveClassLines: moveClasses.map(color => Qt.darker(color, 2.2))
+    readonly property color bestMove: "#7a3fc0"
+    readonly property color bestMoveLine: "#ffffff"
+
     readonly property color lightSquare: Appearance.lightSquares
     readonly property color darkSquare: Appearance.darkSquares
     readonly property color lastMove: "#7af5eb46"

@@ -9,9 +9,6 @@ using namespace std::chrono_literals;
 
 namespace {
 
-// Two variations show whether the best move was the only good one.
-constexpr int kVariations = 2;
-
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
 constexpr bool kSparing = true; // battery and heat
 #elif defined(Q_OS_WASM)
@@ -20,18 +17,28 @@ constexpr bool kSparing = true; // one thread in a slower engine
 constexpr bool kSparing = false;
 #endif
 
-EngineOptions engineOptions()
+} // namespace
+
+EngineOptions defaultEngineOptions()
 {
 #ifdef Q_OS_WASM
-    return {.threads = 1, .hashMb = 32, .multiPv = kVariations};
+    return {.threads = 1, .hashMb = 32, .multiPv = kGameVariations};
 #else
     // More threads hardly help such short searches, and the user interface needs some, too.
     const int threads = std::clamp(QThread::idealThreadCount() / 2, 1, kSparing ? 2 : 4);
-    return {.threads = threads, .hashMb = kSparing ? 32 : 128, .multiPv = kVariations};
+    return {.threads = threads, .hashMb = kSparing ? 32 : 128, .multiPv = kGameVariations};
 #endif
 }
 
-} // namespace
+EngineLimits offeredLimits()
+{
+#ifdef Q_OS_WASM
+    constexpr int threads = 1;
+#else
+    const int threads = QThread::idealThreadCount();
+#endif
+    return {.threads = {1, threads}, .hashMb = {16, kSparing ? 256 : 2048}, .multiPv = {1, 5}};
+}
 
 SearchSettings searchSettings(AnalysisLevel level)
 {
@@ -41,5 +48,5 @@ SearchSettings searchSettings(AnalysisLevel level)
     case AnalysisLevel::Normal: limit = {.depth = 16, .time = kSparing ? 600ms : 1000ms}; break;
     case AnalysisLevel::Thorough: limit = {.depth = 20, .time = kSparing ? 2000ms : 4000ms}; break;
     }
-    return {limit, engineOptions()};
+    return {limit, defaultEngineOptions()};
 }

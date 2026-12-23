@@ -33,6 +33,7 @@ void PositionAnalyzer::analyze(const Position &position, const SearchSettings &s
 
     if (!engine_) {
         engine_ = createEngine_();
+        connect(engine_.get(), &Engine::loading, this, &PositionAnalyzer::loading);
         connect(engine_.get(), &Engine::updated, this, [this](Engine::SearchId search, const Analysis &analysis) {
             if (request_ && search == search_)
                 emit updated(shortened(analysis));
@@ -69,8 +70,12 @@ void PositionAnalyzer::cancel()
 void PositionAnalyzer::setLocked(bool locked)
 {
     locked_ = locked;
-    if (!locked)
-        return;
+    if (locked)
+        discardEngine();
+}
+
+void PositionAnalyzer::discardEngine()
+{
     cancel();
     if (engine_) {
         engine_->disconnect(this);
