@@ -7,6 +7,7 @@ set(qml_files
   qml/analysis/ClassIcon.qml
   qml/analysis/ClassRow.qml
   qml/analysis/DrawingTools.qml
+  qml/analysis/EngineLine.qml
   qml/analysis/EngineLines.qml
   qml/analysis/EvaluationGraph.qml
   qml/analysis/GameOverview.qml
@@ -20,6 +21,7 @@ set(qml_files
   qml/analysis/PanelTabs.qml
   qml/analysis/StartAgainButton.qml
   qml/analysis/VariationRow.qml
+  qml/board/AutomaticArrows.qml
   qml/board/Board.qml
   qml/board/BoardArrow.qml
   qml/board/BoardPiece.qml
@@ -28,6 +30,11 @@ set(qml_files
   qml/board/EvaluationBar.qml
   qml/board/PlayerRow.qml
   qml/board/PromotionChooser.qml
+  qml/coach/BestMoveNote.qml
+  qml/coach/CoachBubble.qml
+  qml/coach/CoachButton.qml
+  qml/coach/CoachPanel.qml
+  qml/coach/CoachText.qml
   qml/controls/AppButton.qml
   qml/controls/AppText.qml
   qml/controls/AppTextField.qml
@@ -54,6 +61,9 @@ set(qml_files
   qml/menu/Commands.qml
   qml/navigation/NavigationBar.qml
   qml/navigation/NavigationButton.qml
+  qml/preview/MoveLink.qml
+  qml/preview/PreviewBoard.qml
+  qml/preview/PreviewButton.qml
   qml/search/EmptyResults.qml
   qml/search/FilterButton.qml
   qml/search/FilterOption.qml
@@ -97,6 +107,8 @@ qt_add_qml_module(SchachAnalyseUi
     src/analysis/game_analysis.h
     src/analysis/move_evaluation_model.cpp
     src/analysis/move_evaluation_model.h
+    src/analysis/move_preview.cpp
+    src/analysis/move_preview.h
     src/analysis/position_analyzer.cpp
     src/analysis/position_analyzer.h
     src/analysis/position_evaluation.cpp
@@ -109,6 +121,8 @@ qt_add_qml_module(SchachAnalyseUi
     src/board/board_model.h
     src/board/piece_name.cpp
     src/board/piece_name.h
+    src/coach/best_move.cpp
+    src/coach/best_move.h
     src/coach/board_hints.cpp
     src/coach/board_hints.h
     src/coach/coach.cpp
@@ -116,6 +130,8 @@ qt_add_qml_module(SchachAnalyseUi
     src/coach/coach_comment.h
     src/coach/explanation_text.cpp
     src/coach/explanation_text.h
+    src/coach/move_links.cpp
+    src/coach/move_links.h
     src/coach/move_name.cpp
     src/coach/move_name.h
     src/coach/noun_phrase.cpp
@@ -128,6 +144,8 @@ qt_add_qml_module(SchachAnalyseUi
     src/game/game_session.h
     src/game/move_list_model.cpp
     src/game/move_list_model.h
+    src/game/move_path.cpp
+    src/game/move_path.h
     src/game/move_text.cpp
     src/game/move_text.h
     src/game/player.cpp
@@ -181,6 +199,7 @@ qt_add_qml_module(SchachAnalyseUi
 )
 
 set(icons
+  coach.svg
   logo.svg
   analysis/best-move.svg
   analysis/overview.svg
@@ -200,6 +219,7 @@ set(icons
   classification/mistake.svg
   controls/check.svg
   controls/close.svg
+  controls/expand.svg
   drawing/clear.svg
   drawing/draw.svg
   navigation/first.svg

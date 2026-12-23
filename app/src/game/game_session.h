@@ -5,6 +5,7 @@
 #include "board/board_model.h"
 #include "core/game/game.h"
 #include "game/move_list_model.h"
+#include "game/move_path.h"
 #include "game/player.h"
 
 #include <QObject>
@@ -75,7 +76,11 @@ public:
     Q_INVOKABLE void promote(const QString &piece);
     Q_INVOKABLE void cancelPromotion();
     // Adds a line of moves in UCI notation as moves tried out, and shows the first one.
-    Q_INVOKABLE void exploreLine(const QStringList &moves);
+    Q_INVOKABLE void exploreLine(const QStringList &moves) { follow({currentNode(), moves, 1}); }
+    // Adds the whole line in the same way and shows the position that the path leads to.
+    Q_INVOKABLE void follow(const MovePath &path);
+    // Leads from moves tried out to the position of the game that was shown last.
+    Q_INVOKABLE void returnToGame() { show(lastPlayed_); }
 
 signals:
     void gameChanged();
@@ -88,7 +93,8 @@ signals:
 private:
     void replaceGame(core::Game game);
     void setModified(bool modified);
-    void explore(const std::vector<core::Move> &line);
+    // Shows the position after so many moves of the line.
+    void explore(const std::vector<core::Move> &line, std::size_t shown);
     void show(core::Game::NodeId id);
     void announceRelocations(core::Game::NodeId before);
 
@@ -96,6 +102,7 @@ private:
     std::optional<core::Game> pending_;
     bool modified_ = false;
     core::Game::NodeId current_ = core::Game::kStart;
+    core::Game::NodeId lastPlayed_ = core::Game::kStart;
     std::optional<core::Move> promotion_;
     BoardModel board_;
     BoardDrawing drawing_;

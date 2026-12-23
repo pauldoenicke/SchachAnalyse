@@ -418,6 +418,7 @@ void GameAnalysis::updatePosition()
 void GameAnalysis::setPosition(const Analysis &analysis, bool complete)
 {
     position_ = positionEvaluation(session_->game().node(session_->currentNode()).position, analysis, complete);
+    position_.node = session_->currentNode();
     position_.lines = position_.lines.first(qMin<qsizetype>(position_.lines.size(), settings_->lineCount()));
 }
 

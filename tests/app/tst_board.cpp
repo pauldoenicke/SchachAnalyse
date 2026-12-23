@@ -3,12 +3,29 @@
 
 #include <QPointingDevice>
 
+#include <algorithm>
+#include <cstdlib>
+
 namespace {
 
 constexpr char kStart[] = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
 constexpr char kAfterE4[] = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR";
 constexpr char kPromotion[] = "4k3/P7/8/8/8/8/8/4K3 w - - 0 1";
 constexpr char kCastling[] = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
+
+// Of any color channel in any pixel. The software renderer sometimes rounds a repainted edge differently.
+int greatestDifference(const QImage &a, const QImage &b)
+{
+    int greatest = a.size() == b.size() ? 0 : 255;
+    for (int y = 0; y < a.height() && greatest < 255; ++y) {
+        for (int x = 0; x < a.width(); ++x) {
+            const QRgb first = a.pixel(x, y), second = b.pixel(x, y);
+            greatest = std::max({greatest, std::abs(qRed(first) - qRed(second)), std::abs(qGreen(first) - qGreen(second)),
+                                 std::abs(qBlue(first) - qBlue(second))});
+        }
+    }
+    return greatest;
+}
 
 } // namespace
 
@@ -308,7 +325,7 @@ void TestBoard::slideEndsInPlace()
     const QImage animated = app_.window()->grabWindow();
     app_.session()->goToStart();
     app_.session()->goToEnd();
-    QCOMPARE(app_.window()->grabWindow(), animated);
+    QVERIFY(greatestDifference(app_.window()->grabWindow(), animated) <= 2);
 }
 
 void TestBoard::newPositionEndsTheSlide()

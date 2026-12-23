@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
-import QtQuick.Controls.Basic
 
 // A move that shows its position when clicked.
-AbstractButton {
+PreviewButton {
     id: control
 
     required property int node
@@ -43,7 +42,7 @@ AbstractButton {
     }
     background: Rectangle {
         radius: 5
-        color: control.current || control.hovered ? Theme.raised : "transparent"
+        color: control.current || control.hovered || control.previewed ? Theme.raised : "transparent"
         border.color: control.current ? Theme.accentLine : "transparent"
         border.width: 2
 

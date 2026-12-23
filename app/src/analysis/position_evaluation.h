@@ -17,14 +17,16 @@ class EvaluationLine
     Q_PROPERTY(QString text MEMBER text FINAL)
     Q_PROPERTY(int from MEMBER from FINAL)
     Q_PROPERTY(int to MEMBER to FINAL)
+    Q_PROPERTY(QStringList names MEMBER names FINAL)
     Q_PROPERTY(QStringList moves MEMBER moves FINAL)
 
 public:
     QString scoreText = {};
     QString text = {}; // moves with numbers, for example 3. Lb5 a6 4. La4
+    QStringList names = {}; // the same, one entry per move: 3. Lb5, a6, 4. La4
     int from = -1; // squares of the first move
     int to = -1;
-    QStringList moves = {}; // in UCI notation, for GameSession.exploreLine()
+    QStringList moves = {}; // in UCI notation, for a movePath
 
     bool operator==(const EvaluationLine &) const = default;
 };
@@ -35,6 +37,7 @@ class PositionEvaluation
     Q_GADGET
     QML_VALUE_TYPE(positionEvaluation)
     Q_PROPERTY(bool valid MEMBER valid FINAL)
+    Q_PROPERTY(int node MEMBER node FINAL)
     Q_PROPERTY(bool complete MEMBER complete FINAL)
     Q_PROPERTY(int depth MEMBER depth FINAL)
     Q_PROPERTY(QString scoreText MEMBER scoreText FINAL)
@@ -44,6 +47,7 @@ class PositionEvaluation
 
 public:
     bool valid = false;
+    int node = -1; // where the lines begin
     bool complete = false; // otherwise the engine is still searching
     int depth = 0;
     QString scoreText = {};

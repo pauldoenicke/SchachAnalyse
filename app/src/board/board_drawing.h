@@ -15,6 +15,7 @@ class DrawnShape
     Q_PROPERTY(int to MEMBER to FINAL)
     Q_PROPERTY(int color MEMBER color FINAL)
     Q_PROPERTY(QList<QPointF> outline READ outline CONSTANT FINAL)
+    Q_PROPERTY(QList<QPointF> slimOutline READ slimOutline CONSTANT FINAL)
 
 public:
     int from = 0;
@@ -23,7 +24,12 @@ public:
 
     // Outline of the arrow in units of one square, seen from White with a8 at the top left.
     // The arrow of a knight move is bent.
-    QList<QPointF> outline() const;
+    QList<QPointF> outline() const { return outlineOf(1); }
+    // For arrows that only accompany a text
+    QList<QPointF> slimOutline() const { return outlineOf(0.6); }
+
+private:
+    QList<QPointF> outlineOf(double thickness) const;
 };
 
 class BoardDrawing : public QObject

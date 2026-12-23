@@ -136,9 +136,6 @@ ApplicationWindow {
     Commands {
         id: actions
 
-        // The arrow is on the board.
-        onShowsBestMoveChanged: root.wantsOverview = false
-
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave
         blocked: question.visible || loadPage.filterOpen
@@ -187,7 +184,6 @@ ApplicationWindow {
         function onGameChanged() {
             root.view = "analysis";
             root.wantsOverview = false;
-            actions.showsBestMove = false;
             saveProblem.text = "";
         }
         // The move that was chosen has to be visible. While dragging through the graph, it has to stay, though.
@@ -209,9 +205,16 @@ ApplicationWindow {
         target: GameAnalysis
 
         function onLockedChanged() {
-            actions.showsBestMove = false;
             if (GameAnalysis.locked && root.view === "analysisSettings")
                 root.view = "analysis";
+        }
+    }
+    Connections {
+        target: BestMove
+
+        // The arrow is on the board.
+        function onShownChanged() {
+            root.wantsOverview = false;
         }
     }
     Connections {
@@ -336,7 +339,7 @@ ApplicationWindow {
             compact: root.lyingPhone
             drawingMode: actions.draw.checked
             drawingColor: analysisPage.drawingColor
-            showsBestMove: actions.showsBestMove && !GameAnalysis.locked
+            showsCoach: analysisPage.visible && analysisPage.showsCoach
         }
 
         Rectangle {
@@ -421,6 +424,10 @@ ApplicationWindow {
         }
     }
 
+    PreviewBoard {
+        flipped: board.flipped
+        z: 1
+    }
     MessageBox {
         id: saveProblem
 

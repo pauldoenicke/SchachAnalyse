@@ -87,6 +87,8 @@ public:
     void show(const core::Game &game);
     void setAnalysis(int row, const Analysis &analysis);
     int evaluatedCount() const { return evaluatedCount_; }
+    // One entry per row. Only valid until the next call of show().
+    core::Evaluations evaluations() const { return evaluations_; }
     core::GameAccuracy accuracy() const { return core::reviewAccuracy(*game_, evaluations_); }
 
 private:

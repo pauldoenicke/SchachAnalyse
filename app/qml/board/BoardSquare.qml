@@ -12,6 +12,8 @@ Rectangle {
     required property bool selected
     required property bool target
     required property bool check
+    // Mentioned by the coach
+    property bool hint: false
     property bool dropTarget: false
     property bool keyboardFocus: false
     property color mark: "transparent"
@@ -71,6 +73,26 @@ Rectangle {
         font.pixelSize: Math.max(9, root.width * 0.19)
         font.weight: Font.ExtraBold
         Accessible.ignored: true
+    }
+
+    // A thin ring, light and dark so that it is visible on every square
+    Rectangle {
+        anchors.centerIn: parent
+        visible: root.hint
+        width: root.width * 0.92
+        height: width
+        radius: width / 2
+        color: "transparent"
+        border.color: Theme.coachLine
+        border.width: Math.max(3, root.width * 0.07)
+
+        Rectangle {
+            anchors { fill: parent; margins: parent.border.width / 4 }
+            radius: width / 2
+            color: "transparent"
+            border.color: Theme.coach
+            border.width: parent.border.width / 2
+        }
     }
 
     // Possible move: a dot, or a ring around a piece that can be captured

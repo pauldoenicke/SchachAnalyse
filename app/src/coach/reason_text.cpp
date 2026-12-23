@@ -24,7 +24,7 @@ class Sentence
     Q_DECLARE_TR_FUNCTIONS(CoachReason)
 
 public:
-    Sentence(const core::Reason &reason, int variant) : reason_(reason), variant_(variant) { }
+    Sentence(const core::Reason &reason, int variant, MoveNaming name) : reason_(reason), variant_(variant), name_(name) { }
 
     QString text() const;
     // Empty if there is no special sentence with a pronoun.
@@ -40,7 +40,7 @@ private:
     QString player() const { return sideName(reason_.player); }
     QString opponent() const { return sideName(opponentOf(reason_)); }
     QString material() const { return materialText(reason_.material); }
-    QString move() const { return moveName(*reason_.move); }
+    QString move() const { return name_(*reason_.move); }
     bool evensMaterial() const { return reason_.number == 0 && reason_.previousNumber < 0; }
     QString choose(const QStringList &sentences) const { return sentences[variant_ % sentences.size()]; }
 
@@ -54,6 +54,7 @@ private:
 
     const core::Reason &reason_;
     int variant_;
+    MoveNaming name_;
 };
 
 QString Sentence::text() const
@@ -203,7 +204,7 @@ QString Sentence::text() const
         }
         return tr("%1 gewinnt kurz darauf mit %2 %3.", "%1: side, %2: move, %3: won pieces as object").arg(player(), move(), material());
     case Motif::LaterMateThreat:
-        return tr("Bald folgt %1 und droht Matt mit %2.", "%1: move, %2: the mating move").arg(move(), moveName(*reason_.followUp));
+        return tr("Bald folgt %1 und droht Matt mit %2.", "%1: move, %2: the mating move").arg(move(), name_(*reason_.followUp));
     case Motif::LaterThreat:
         return tr("Bald folgt %1 mit Angriff auf %2.", "%1: move, %2: piece as object").arg(move(), piece(1, Role::Object));
     case Motif::KingHunt:
@@ -299,7 +300,7 @@ QString Sentence::text() const
         return tr("%1 bekommt auf %2 ein Fluchtfeld gegen ein Matt auf der Grundreihe.", "%1: king as subject, %2: square")
             .arg(piece(0, Role::Subject), squareName(*reason_.square));
     case Motif::Plan:
-        return tr("Auf %1 folgt am besten %2.", "%1: reply of the opponent, %2: next move").arg(move(), moveName(*reason_.followUp));
+        return tr("Auf %1 folgt am besten %2.", "%1: reply of the opponent, %2: next move").arg(move(), name_(*reason_.followUp));
     case Motif::PlainMove: return plainMove();
     case Motif::WeakenedKing: return tr("Der Bauernzug öffnet den Weg zum König und macht %1 erst möglich.", "%1: move").arg(move());
     case Motif::LostCastling:
@@ -436,9 +437,9 @@ QString Sentence::plainMove() const
 {
     const bool isLost = reason_.after == Standing::Lost;
     const QString reply = reason_.move ? move() : QString();
-    const QString next = reason_.followUp ? moveName(*reason_.followUp) : QString();
+    const QString next = reason_.followUp ? name_(*reason_.followUp) : QString();
     // Two pawns can take on the same square, but "after axb5 comes axb5" helps nobody.
-    if (reply.isEmpty() || (!isLost && (next.isEmpty() || next == reply)))
+    if (reply.isEmpty() || (!isLost && (next.isEmpty() || moveName(*reason_.move) == moveName(*reason_.followUp))))
         return tr("Ein ruhiger Zug.");
     switch (reason_.after) {
     case Standing::Won:
@@ -521,9 +522,9 @@ QString Sentence::worseStanding() const
 
 } // namespace
 
-QString reasonText(const core::Reason &reason, int variant, const core::Reason *previous)
+QString reasonText(const core::Reason &reason, int variant, const core::Reason *previous, MoveNaming name)
 {
-    const Sentence sentence(reason, variant);
+    const Sentence sentence(reason, variant, name);
     if (previous && !previous->pieces.empty() && !reason.pieces.empty() && previous->pieces[0] == reason.pieces[0]) {
         if (const QString text = sentence.continued(); !text.isEmpty())
             return asSentence(text);
@@ -531,7 +532,7 @@ QString reasonText(const core::Reason &reason, int variant, const core::Reason *
     return asSentence(sentence.text());
 }
 
-QString standingText(const core::Reason &plainMove, int variant)
+QString standingText(const core::Reason &plainMove, int variant, MoveNaming name)
 {
-    return Sentence(plainMove, variant).standing();
+    return Sentence(plainMove, variant, name).standing();
 }

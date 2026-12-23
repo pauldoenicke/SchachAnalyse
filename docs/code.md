@@ -8,6 +8,7 @@
 | `src/application.h`, `src/application.cpp` | `setApplicationInfo()` sets name, version and ID, `loadWindow()` loads the main window |
 | `src/game/game_session.*` | `GameSession`: the game on the board, navigation, moves by the user, promotion |
 | `src/game/move_list_model.*` | `MoveListModel`: moves, variations, comments and result as rows |
+| `src/game/move_path.*` | `MovePath`: way from a position of the game along a line, to show or play it |
 | `src/game/move_text.*` | Moves with German piece letters, comments without embedded commands |
 | `src/game/player.*` | `Player`: name, rating, clock and captured pieces at one position |
 | `src/analysis/game_analysis.*` | `GameAnalysis`: order of the searches, progress, lock, results for QML |
@@ -15,6 +16,7 @@
 | `src/analysis/position_evaluation.*` | `PositionEvaluation`: score and variations of the position on the board as texts |
 | `src/analysis/analyzer_pool.*` | `AnalyzerPool`: several positions at the same time, cache, lock. The only place that creates engines |
 | `src/analysis/position_analyzer.*` | `PositionAnalyzer`: one engine with one search at a time, its start and restart |
+| `src/analysis/move_preview.*` | `MovePreview`: position after one move of a line for the small board, opens and closes it |
 | `src/analysis/analysis_cache.*` | `AnalysisCache`: results in memory and on disk |
 | `src/analysis/analysis_level.*` | What each level searches: a number of nodes for the game, a time for the board, and how many engines fit |
 | `src/analysis/analysis_settings.*` | `AnalysisSettings`: bar, number of variations, threads, memory and choice of Stockfish |
@@ -22,11 +24,13 @@
 | `src/analysis/engine_result.*` | Converts between the types of `core/` and `engine/` |
 | `src/analysis/engine_error_text.*` | Explains errors of the engine in German |
 | `src/coach/coach.*` | `Coach`: comment on the move on the board and summary of the game for QML, silent when it has to be |
+| `src/coach/best_move.*` | `BestMove`: the arrow for the best move, its meaning and the setting for it |
+| `src/coach/move_links.*` | `MoveLinks`: finds the moves in a text of the coach, so that they can be shown and played |
 | `src/coach/coach_comment.h` | `CoachComment`: text, class, squares, arrows and the better move |
 | `src/coach/explanation_text.*` | Puts the whole explanation of a move into at most three sentences |
 | `src/coach/reason_text.*` | One sentence for every motif |
 | `src/coach/noun_phrase.*` | Pieces, sides and material with article and case |
-| `src/coach/move_name.*` | Moves with German piece letters outside of the game |
+| `src/coach/move_name.*` | Moves with German piece letters outside of the game, and how a text writes them |
 | `src/coach/board_hints.*` | Squares and arrows that belong to the text |
 | `src/coach/summary_text.*` | Key moment and most frequent problem of each side |
 | `src/board/board_model.*` | `BoardModel`: the 64 squares with piece, highlights and name for screen readers |
@@ -55,8 +59,10 @@
 | `src/menu/key_names.*` | Shortcuts as they are printed on a German keyboard |
 | `qml/Main.qml` | Main window with the layout for desktop, tablet and phone |
 | `qml/theme/` | `Theme.qml` with colors, sizes and durations, `Backdrop.qml` for the background |
-| `qml/board/` | Evaluation bar and board with input by mouse, touch and keyboard, pieces, arrows, promotion, rows of the players |
+| `qml/board/` | Evaluation bar and board with input by mouse, touch and keyboard, pieces, arrows of the user and automatic ones, promotion, rows of the players |
 | `qml/analysis/` | Move list, controls, tools for drawing, and everything the analysis shows apart from the bar. `MoveClasses.qml` has names and symbols of the classes, `ClassIcon.qml` is the only component that draws them |
+| `qml/coach/` | What the coach says, his button, and the note about the arrow. `CoachText.qml` shows a text with its moves |
+| `qml/preview/` | `PreviewButton.qml` is the base of every move with a small board, `PreviewBoard.qml` is that board |
 | `qml/load/` | Loading and saving, choice of a game, questions about unsaved moves and the player of a linked game, file dialogs, drag and drop |
 | `qml/search/` | Games of a player on Chess.com, progress and messages. `QuickFilters.qml` lies above the list, `FilterSheet.qml` has all filters |
 | `qml/settings/` | Pages for the appearance and for the analysis |
@@ -98,21 +104,28 @@ Repeater {
 
 `GameAnalysis.moves.count(0, MoveEvaluation.Brilliant)` counts the moves of White, `count(1, …)` those of Black. Both values have to be read again after `progressChanged()`, which bundles results from the cache. `moves` reports every single one with `dataChanged()`. Unknown numbers are -1. A binding only does that if it really uses a property with this signal: `GameAnalysis.evaluatedCount > 0 ? GameAnalysis.moves.count(0, …) : 0`.
 
-The coach needs the evaluations that `GameAnalysis` has collected. They are passed as a function, because they are replaced with every new game:
-
-```cpp
-auto *coach = new Coach(session, analysis, [analysis] { return /* core::Evaluations of the game */; });
-```
+Coach in QML:
 
 ```qml
-AppText { text: coach.comment.text; visible: coach.state === Coach.Ready }
-Repeater { model: coach.comment.squares } // from 0 for a1 to 63 for h8, for the board after the move
-Repeater { model: coach.comment.arrows } // from, to and kind: Effect, Reply or Better
-Button { text: coach.comment.betterMove; onClicked: GameSession.goTo(coach.comment.betterNode) } // shows coach.comment.betterLine
-AppText { text: coach.summary } // empty until the whole game is evaluated
+CoachText { text: Coach.comment.text; words: Coach.comment.words; visible: Coach.state === Coach.Ready }
+Repeater { model: Coach.comment.squares } // from 0 for a1 to 63 for h8, for the board after the move
+Repeater { model: Coach.comment.arrows } // from, to and kind: Effect, Reply or Better
+Button { text: Coach.comment.betterMove; onClicked: GameSession.follow(Coach.comment.betterPath) }
+CoachText { text: Coach.summary; words: Coach.summaryWords } // empty until the whole game is evaluated
 ```
 
-`coach.state` tells why there is no comment: `NotFinished`, `Locked`, `NoMove` at the start, `TriedOut` for moves outside the game, `NotEvaluated` while the analysis is running.
+The coach needs the evaluations that `GameAnalysis` has collected. `Coach::create()` passes them as a function, because they are replaced with every new game. The tests pass those of a file instead.
+
+`Coach.state` tells why there is no comment: `NotFinished`, `Locked`, `NoMove` at the start, `TriedOut` for moves outside the game, `NotEvaluated` while the analysis is running.
+
+A move with a small board only needs a path. `GameSession.follow()` adds the whole line to the game and shows the position that the path leads to:
+
+```qml
+PreviewButton {
+    path: ({ node: GameSession.currentNode, moves: ["e2e4", "e7e5", "g1f3"], count: 2 }) // after 1. e4 e5
+    onClicked: GameSession.follow(path)
+}
+```
 
 `APP_VERSION` and `APP_ID` come from the top-level `CMakeLists.txt` as compile definitions.
 
@@ -254,7 +267,7 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `app/tst_unsaved.cpp` | Question about unsaved moves before a new game, loading and quitting |
 | `app/tst_search.cpp` | Search by name, loading more, filter, opening a game and going back, every message, links, keyboard and touch, every window size |
 | `app/tst_layout.cpp` | Arrangement in all important window sizes, large text, rotation, safe areas |
-| `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
+| `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp`, `app/coach_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
 | `app/analysis/tst_game_analysis.cpp` | Course of the analysis with `engine/test_engine.cpp`: pause, crash, new game, lock, cache, use in QML |
 | `app/analysis/tst_analysis_view.cpp` | Bar, symbols, overview, graph, variations, errors, lock and settings in the real window, every window size |
 | `app/analysis/tst_analysis_cache.cpp` | Stored results, damaged and foreign files, size limit |
@@ -264,6 +277,7 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `app/coach/tst_reason_text.cpp` | Grammar of every sentence with every piece and color, use with another language |
 | `app/coach/tst_explanation_text.cpp` | Length and form of all texts of four historical games, some of them word by word |
 | `app/coach/tst_coach.cpp` | Comment, squares and arrows in QML, silence for open games, positions, tried out moves and during the lock |
+| `app/coach/tst_coach_view.cpp` | Coach, arrow and small board in the real window: every state, special moves, turned board, mouse, touch, keyboard, new game, lock, every window size |
 | `core/rules/` | Move generation against published perft results, special moves, ends of the game |
 | `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples from historical games (`known_moves.h`), openings, accuracy against the tests of Lichess |
 | `core/coach/tst_motifs.cpp` | Every motif with at least one position and one counterexample, mostly from historical games |
@@ -286,7 +300,7 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them. Requests to Chess.com fail at once, unless a test uses `app/fake_chesscom.h`, the local server with invented games.
-The tests of the coach need no engine. `core/coach/games/` holds four historical games with the results of Stockfish for every position, `core/coach/analyzed_game.h` reads them.
+The tests of the coach need no engine. `core/coach/games/` holds four historical games with the results of Stockfish for every position, `core/coach/analyzed_game.h` reads them. For the test in the real window, `app/coach/engine_script.h` lets the test engine answer with them.
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them.
 

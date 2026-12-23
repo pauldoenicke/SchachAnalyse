@@ -19,23 +19,20 @@ EvaluationLine toLine(const core::Position &position, const Variation &variation
     // A game of its own, because moveText() reads the moves of a game.
     core::Game game(position);
     core::Game::NodeId id = core::Game::kStart;
-    QStringList words;
     for (const core::Move &move : movesOf(position, variation)) {
         const core::Position &before = game.node(id).position;
         const QString number = QString::number(before.fullmoveNumber());
-        if (before.sideToMove() == core::Color::White)
-            words << number + u'.';
-        else if (id == core::Game::kStart)
-            words << number + u'…';
+        const QString prefix = before.sideToMove() == core::Color::White ? number + QStringLiteral(". ")
+            : id == core::Game::kStart ? number + QStringLiteral("… ") : QString();
         if (id == core::Game::kStart) {
             line.from = move.from.index;
             line.to = move.to.index;
         }
         id = *game.explore(id, move);
-        words << moveText(game, id);
+        line.names << prefix + moveText(game, id);
         line.moves << QString::fromStdString(core::writeUci(move));
     }
-    line.text = words.join(u' ');
+    line.text = line.names.join(u' ');
     return line;
 }
 

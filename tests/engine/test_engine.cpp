@@ -2,7 +2,11 @@
 // Small UCI engine for the tests. The first argument selects what goes wrong.
 #include <chrono>
 #include <cstdlib>
+#include <fstream>
+#include <functional>
 #include <iostream>
+#include <map>
+#include <sstream>
 #include <string>
 #include <thread>
 
@@ -12,6 +16,17 @@ namespace {
 
 int searches = 0;
 bool twoVariations = false;
+
+// What the mode "scripted" answers. Its second argument is a file with one line for each position, separated by
+// tabs: the position as in the command, score, moves, and the score of the second variation if there is one.
+struct Answer
+{
+    string score;
+    string moves;
+    string second;
+};
+std::map<string, Answer> script;
+string scriptId;
 
 void reply(const string &line)
 {
@@ -25,6 +40,38 @@ void replyInfo(const string &score = "cp 30")
           + " nodes 1000 nps 50000 time 20 pv e2e4 e7e5");
     if (twoVariations)
         reply("info depth " + std::to_string(searches) + " multipv 2 score cp -10 nodes 1000 nps 50000 pv d2d4 d7d5");
+}
+
+void readScript(const char *path)
+{
+    std::ifstream file(path);
+    string line;
+    string all;
+    while (std::getline(file, line)) {
+        all += line;
+        std::istringstream fields(line);
+        string position;
+        Answer answer;
+        std::getline(fields, position, '\t');
+        std::getline(fields, answer.score, '\t');
+        std::getline(fields, answer.moves, '\t');
+        std::getline(fields, answer.second, '\t');
+        script[position] = answer;
+    }
+    scriptId = std::to_string(std::hash<string>()(all));
+}
+
+// Nothing if the script does not know the position
+bool replyScripted(const string &position)
+{
+    const auto found = script.find(position);
+    if (found == script.end())
+        return false;
+    const Answer &answer = found->second;
+    reply("info depth 12 multipv 1 score " + answer.score + " pv " + answer.moves);
+    if (twoVariations && !answer.second.empty())
+        reply("info depth 12 multipv 2 score " + answer.second + " pv " + answer.moves);
+    return true;
 }
 
 [[noreturn]] void hang()
@@ -63,6 +110,9 @@ int main(int argc, char *argv[])
 {
     const string mode = argc > 1 ? argv[1] : "";
     bool searching = false;
+    string position;
+    if (mode == "scripted" && argc > 2)
+        readScript(argv[2]);
 
     string line;
     while (std::getline(std::cin, line)) {
@@ -76,7 +126,10 @@ int main(int argc, char *argv[])
                 return 3;
             reply("Test engine 1.0 says hello");
             // Another version, so that the cache of the app tells the results apart.
-            reply(mode == "mates" ? "id name Testengine 1.0 mates" : "id name Testengine 1.0 beta");
+            if (mode == "scripted")
+                reply("id name Testengine 1.0 " + scriptId);
+            else
+                reply(mode == "mates" ? "id name Testengine 1.0 mates" : "id name Testengine 1.0 beta");
             reply("option name Threads type spin default 1 min 1 max 8");
             reply("option name Hash type spin default 16 min 1 max 1024");
             reply("option name Clear Hash type button");
@@ -89,13 +142,16 @@ int main(int argc, char *argv[])
         } else if (line.starts_with("position ") && line.ends_with("a1a1")) {
             reply("info string CRITICAL ERROR: Command `" + line + "` failed. Reason: Illegal move: a1a1");
             return 1;
+        } else if (line.starts_with("position fen ")) {
+            position = line.substr(string("position fen ").size());
         } else if (line.starts_with("go ")) {
             ++searches;
             searching = true;
             if (mode == "rubbish")
                 replyRubbish();
             // Whoever is to move wins, so every move misses that.
-            replyInfo(mode == "mates" ? "mate 3" : "cp 30");
+            if (!replyScripted(position))
+                replyInfo(mode == "mates" ? "mate 3" : "cp 30");
             if (mode == "crashes" || (mode == "crashes-later" && searches == 2))
                 std::_Exit(42);
             if (mode == "hangs")

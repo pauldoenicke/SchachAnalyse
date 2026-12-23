@@ -2,7 +2,6 @@
 #include "coach/summary_text.h"
 
 #include "coach/noun_phrase.h"
-#include "game/move_text.h"
 
 #include <QCoreApplication>
 #include <QStringList>
@@ -23,17 +22,18 @@ core::Color opponentOf(core::Color color)
 }
 
 // With its number, for example 9… b5
-QString numberedMove(const core::Game &game, std::size_t ply)
+QString numberedMove(const core::Game &game, std::size_t ply, MoveNaming name)
 {
     const core::Game::NodeId id = game.mainLine()[ply];
     const core::Position &before = game.node(game.node(id).parent).position;
     const bool white = before.sideToMove() == core::Color::White;
-    return QString::number(before.fullmoveNumber()) + (white ? QStringLiteral(". ") : QStringLiteral("… ")) + moveText(game, id);
+    return QString::number(before.fullmoveNumber()) + (white ? QStringLiteral(". ") : QStringLiteral("… ")) 
+        + name({before, *game.node(id).move});
 }
 
-QString keyMomentText(const core::Game &game, const KeyMoment &moment)
+QString keyMomentText(const core::Game &game, const KeyMoment &moment, MoveNaming name)
 {
-    const QString move = numberedMove(game, moment.ply);
+    const QString move = numberedMove(game, moment.ply, name);
     const QString winner = sideName(moment.winner);
     switch (moment.kind) {
     case KeyMoment::Kind::Mistake:
@@ -84,11 +84,11 @@ QString sideText(core::Color color, const core::GameSummary::Side &side)
 
 } // namespace
 
-QString summaryText(const core::Game &game, const core::GameSummary &summary)
+QString summaryText(const core::Game &game, const core::GameSummary &summary, MoveNaming name)
 {
     QStringList sentences;
     if (summary.keyMoment)
-        sentences << keyMomentText(game, *summary.keyMoment);
+        sentences << keyMomentText(game, *summary.keyMoment, name);
     sentences << sideText(core::Color::White, summary.white) << sideText(core::Color::Black, summary.black);
     sentences.removeAll(QString());
     return sentences.join(u' ');

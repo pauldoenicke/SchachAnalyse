@@ -19,11 +19,13 @@ class Coach : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    QML_UNCREATABLE("Needs the evaluations of GameAnalysis.")
+    QML_SINGLETON
     Q_PROPERTY(State state READ state NOTIFY changed FINAL)
     Q_PROPERTY(CoachComment comment READ comment NOTIFY changed FINAL)
     // Key moment and most frequent problems. Empty until every position is evaluated, or if nothing stands out.
     Q_PROPERTY(QString summary READ summary NOTIFY changed FINAL)
+    // The same with its moves
+    Q_PROPERTY(QList<CoachWord> summaryWords READ summaryWords NOTIFY changed FINAL)
 
 public:
     enum State {
@@ -41,10 +43,12 @@ public:
 
     // Session and analysis must outlive this object.
     Coach(const GameSession *session, const GameAnalysis *analysis, Evaluations evaluations, QObject *parent = nullptr);
+    static Coach *create(QQmlEngine *engine, QJSEngine *);
 
     State state() const;
     CoachComment comment() const { return state() == Ready ? comment_ : CoachComment{}; }
     QString summary() const { return isAllowed() ? summary_ : QString(); }
+    QList<CoachWord> summaryWords() const { return isAllowed() ? summaryWords_ : QList<CoachWord>(); }
 
 signals:
     void changed();
@@ -65,4 +69,8 @@ private:
     CoachComment comment_;
     int commentNode_ = -1; // The board may already show another position.
     QString summary_;
+    QList<CoachWord> summaryWords_;
+    // What everybody has been told about
+    State shownState_ = NoMove;
+    QString shownSummary_;
 };

@@ -91,6 +91,13 @@ ScrollColumn {
         visible: GameAnalysis.rated && root.idle
         text: qsTr("Die Analyse bewertet jeden Zug und berechnet die Genauigkeit beider Seiten.")
     }
+    CoachText {
+        Layout.fillWidth: true
+        Layout.bottomMargin: 4
+        visible: text
+        text: Coach.summary
+        words: Coach.summaryWords
+    }
 
     RowLayout {
         id: accuracy

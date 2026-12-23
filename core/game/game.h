@@ -57,6 +57,7 @@ public:
     Result result() const { return result_; }
     void setResult(Result result) { result_ = result; }
 
+    bool contains(NodeId id) const { return id < nodes_.size(); }
     const Node &node(NodeId id) const { return nodes_.at(id); }
     Annotation &annotation(NodeId id) { return nodes_.at(id).annotation; }
 

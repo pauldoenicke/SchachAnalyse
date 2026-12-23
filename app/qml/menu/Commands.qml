@@ -114,7 +114,6 @@ QtObject {
 
     // Nothing about the evaluation works while it is locked.
     readonly property bool canAnalyze: !GameAnalysis.locked
-    property bool showsBestMove: false
 
     readonly property Command analyze: Command {
         readonly property bool single: GameAnalysis.positionCount === 1
@@ -148,12 +147,12 @@ QtObject {
         onTriggered: GameAnalysis.followsBoard = !GameAnalysis.followsBoard
     }
     readonly property Command bestMove: Command {
-        text: root.showsBestMove ? qsTr("Besten Zug ausblenden") : qsTr("Besten Zug zeigen")
+        text: BestMove.shown ? qsTr("Besten Zug ausblenden") : qsTr("Besten Zug zeigen")
         icon.source: "qrc:/icons/analysis/best-move.svg"
         keys: "B"
         listening: root.listening
-        enabled: root.canAnalyze && (root.showsBestMove || GameAnalysis.position.lines.length > 0)
-        onTriggered: root.showsBestMove = !root.showsBestMove
+        enabled: root.canAnalyze
+        onTriggered: BestMove.shown = !BestMove.shown
     }
     readonly property Command bar: Command {
         text: AnalysisSettings.showsBar ? qsTr("Bewertungsbalken ausblenden") : qsTr("Bewertungsbalken anzeigen")

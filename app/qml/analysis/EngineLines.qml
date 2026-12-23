@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// The best continuations from the position on the board. A click tries one out.
+// The best continuations from the position on the board. A click plays one of them.
 ColumnLayout {
     id: root
 
@@ -28,7 +27,7 @@ ColumnLayout {
         IconButton {
             visible: root.offersBestMove && enabled
             action: root.commands.bestMove
-            primary: root.commands.showsBestMove
+            primary: BestMove.shown
         }
     }
     AppText {
@@ -43,61 +42,13 @@ ColumnLayout {
         model: !GameAnalysis.followsBoard || GameAnalysis.errorText ? 0
             : root.position.complete ? root.position.lines.length : AnalysisSettings.lineCount
 
-        AbstractButton {
-            id: line
-
+        EngineLine {
             required property int index
-            readonly property evaluationLine continuation: root.position.lines[index] ?? empty
             property evaluationLine empty
 
             Layout.fillWidth: true
-            implicitHeight: Math.max(Theme.touchLayout ? Theme.touchSize : 34, moves.implicitHeight + 6)
-            enabled: continuation.text
-            text: continuation.text
-            Accessible.name: qsTr("Variante %1, %2").arg(continuation.scoreText).arg(continuation.text)
-            Accessible.description: qsTr("Spielt die Züge auf dem Brett")
-            onClicked: GameSession.exploreLine(continuation.moves)
-
-            contentItem: Item {
-                AppText {
-                    id: score
-
-                    x: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Theme.px(50)
-                    text: line.continuation.scoreText
-                    font.pixelSize: Theme.px(14)
-                    font.weight: Font.ExtraBold
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.NoWrap
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 10
-                    padding: 2
-
-                    Rectangle {
-                        anchors.fill: parent
-                        z: -1
-                        visible: score.text
-                        radius: 4
-                        color: Theme.raised
-                    }
-                }
-                AppText {
-                    id: moves
-
-                    anchors { left: score.right; leftMargin: 8; right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-                    text: line.continuation.text
-                    font.pixelSize: Theme.px(14)
-                    wrapMode: Text.NoWrap
-                    elide: Text.ElideRight
-                }
-            }
-            background: Rectangle {
-                radius: 5
-                color: line.hovered && line.enabled ? Theme.hovered : "transparent"
-
-                FocusRing { target: line }
-            }
+            continuation: root.position.lines[index] ?? empty
+            node: root.position.node
         }
     }
 }

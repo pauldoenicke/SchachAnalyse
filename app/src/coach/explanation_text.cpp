@@ -29,10 +29,10 @@ QString openingText(const core::Opening &opening)
     return Text::tr("Das ist Eröffnungstheorie: %1.", "name of the opening").arg(QString::fromUtf8(opening.name.data(), opening.name.size()));
 }
 
-QString punishmentText(const core::Alternative &punishment)
+QString punishmentText(const core::Alternative &punishment, MoveNaming name)
 {
     const core::Reason &reason = punishment.reason;
-    const QString move = moveName(punishment.first);
+    const QString move = name(punishment.first);
     const QString side = sideName(reason.player);
     switch (reason.motif) {
     case Motif::Checkmate:
@@ -57,19 +57,19 @@ QString punishmentText(const core::Alternative &punishment)
         if (reason.move->move.promotion) {
             return Text::tr("Nach %1 verwandelt %2 kurz darauf mit %3 einen Bauern.",
                             "%1: move, %2: side that made it, %3: a later move of the same side")
-                .arg(move, side, moveName(*reason.move));
+                .arg(move, side, name(*reason.move));
         }
         if (!isCapturedPiece(reason.material, *reason.move)) {
             return Text::tr("Nach %1 folgt kurz darauf %2, und unterm Strich gewinnt %3 %4.",
                             "%1: move, %2: a later move of the same side, %3: side that made both, %4: won pieces as object")
-                .arg(move, moveName(*reason.move), side, materialText(reason.material));
+                .arg(move, name(*reason.move), side, materialText(reason.material));
         }
         return Text::tr("Nach %1 gewinnt %2 kurz darauf mit %3 %4.",
                         "%1: move, %2: side that made it, %3: a later move of the same side, %4: won pieces as object")
-            .arg(move, side, moveName(*reason.move), materialText(reason.material));
+            .arg(move, side, name(*reason.move), materialText(reason.material));
     default: break;
     }
-    const QString answer = reasonText(reason, variantOf(punishment.first));
+    const QString answer = reasonText(reason, variantOf(punishment.first), nullptr, name);
     if (reason.motif > Motif::LaterGain && reason.motif < Motif::OfferedPawn)
         return answer;
     return core::isDecisive(reason.motif)
@@ -77,14 +77,14 @@ QString punishmentText(const core::Alternative &punishment)
         : Text::tr("Die beste Antwort ist %1: %2", "%1: move, %2: complete sentence about it").arg(move, answer);
 }
 
-QString nextText(const core::NextStep &next)
+QString nextText(const core::NextStep &next, MoveNaming name)
 {
-    const QString move = moveName(next.move.first);
-    const QString answer = reasonText(next.move.reason, variantOf(next.move.first));
+    const QString move = name(next.move.first);
+    const QString answer = reasonText(next.move.reason, variantOf(next.move.first), nullptr, name);
     if (!next.reply)
         return Text::tr("Am stärksten ist jetzt %1: %2", "%1: reply of the opponent, %2: complete sentence about it").arg(move, answer);
     return Text::tr("Auf %1 folgt am besten %2: %3", "%1: reply of the opponent, %2: next move, %3: complete sentence about it")
-        .arg(moveName(*next.reply), move, answer);
+        .arg(name(*next.reply), move, answer);
 }
 
 // Is the move that the reason names the better one itself? Then the sentence must not name it twice.
@@ -94,11 +94,11 @@ bool startsWith(const core::Reason &reason, const core::Alternative &better)
 }
 
 // Always begins with the better move.
-QString betterText(const core::MoveExplanation &explanation)
+QString betterText(const core::MoveExplanation &explanation, MoveNaming name)
 {
     const core::Alternative &better = *explanation.better;
     const core::Reason &reason = better.reason;
-    const QString move = moveName(better.first);
+    const QString move = name(better.first);
     const QString side = sideName(reason.player);
     const bool allowsMate = explanation.punishment && core::isMate(explanation.punishment->reason.motif);
     if (allowsMate && !core::isDecisive(reason.motif))
@@ -116,13 +116,13 @@ QString betterText(const core::MoveExplanation &explanation)
             .arg(move, side, materialText(reason.material));
     case Motif::PreventsCapture:
         return Text::tr("Besser war %1, denn danach lohnt sich %2 nicht mehr.", "%1: move, %2: capture by the opponent")
-            .arg(move, moveName(*reason.move));
+            .arg(move, name(*reason.move));
     case Motif::PlainMove: return Text::tr("Besser war %1.").arg(move);
     case Motif::Plan:
         if (moveName(*reason.move) == moveName(*reason.followUp))
             return Text::tr("Besser war %1.").arg(move);
         return Text::tr("Besser war %1, auf %2 folgt dann %3.", "%1: move, %2: reply of the opponent, %3: next move of the same side")
-            .arg(move, moveName(*reason.move), moveName(*reason.followUp));
+            .arg(move, name(*reason.move), name(*reason.followUp));
     case Motif::LaterGain:
         if (startsWith(reason, better)) {
             return Text::tr("Besser war %1, damit hätte %2 %3 gewonnen.", "%1: move, %2: side, %3: won pieces as object")
@@ -157,12 +157,12 @@ QString betterText(const core::MoveExplanation &explanation)
     default: break;
     }
     return Text::tr("Besser war %1: %2", "%1: move, %2: complete sentence about it")
-        .arg(move, reasonText(reason, variantOf(better.first)));
+        .arg(move, reasonText(reason, variantOf(better.first), nullptr, name));
 }
 
 } // namespace
 
-QString explanationText(const core::MoveExplanation &explanation)
+QString explanationText(const core::MoveExplanation &explanation, MoveNaming name)
 {
     QStringList sentences;
     // For a mistake, the opening does not matter.
@@ -174,15 +174,15 @@ QString explanationText(const core::MoveExplanation &explanation)
     for (const core::Reason &reason : explanation.reasons) {
         // With a next step, the standing alone is enough.
         const bool isShort = reason.motif == Motif::PlainMove && explanation.next;
-        sentences << (isShort ? standingText(reason, variantOf(explanation.played))
-                              : reasonText(reason, variantOf(explanation.played), previous));
+        sentences << (isShort ? standingText(reason, variantOf(explanation.played), name)
+                              : reasonText(reason, variantOf(explanation.played), previous, name));
         previous = &reason;
     }
     if (explanation.next)
-        sentences << nextText(*explanation.next);
+        sentences << nextText(*explanation.next, name);
     if (explanation.punishment)
-        sentences << punishmentText(*explanation.punishment);
+        sentences << punishmentText(*explanation.punishment, name);
     if (explanation.better)
-        sentences << betterText(explanation);
+        sentences << betterText(explanation, name);
     return sentences.join(u' ');
 }

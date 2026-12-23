@@ -33,7 +33,8 @@ struct Setup
     std::vector<std::optional<core::Evaluation>> evaluations;
     GameSession session;
     PositionAnalyzer analyzer{[]() -> std::unique_ptr<Engine> { return nullptr; }, AnalysisCache({}, 0)};
-    GameAnalysis analysis{&session, &analyzer};
+    AnalysisSettings settings;
+    GameAnalysis analysis{&session, &settings, &analyzer};
     Coach coach{&session, &analysis, [this] { return core::Evaluations(evaluations); }};
 };
 
@@ -61,6 +62,8 @@ private slots:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
     void commentOnMoves();
     void arrows();
+    void movesInTheText_data();
+    void movesInTheText();
     void anotherLanguage();
     void summary();
     void silentWhileLocked();
@@ -70,6 +73,9 @@ private slots:
     void silentWithoutEvaluation();
     void silentAfterAnotherGame();
     void inQml();
+
+private:
+    int links_ = 0;
 };
 
 void TestCoach::commentOnMoves()
@@ -116,6 +122,50 @@ void TestCoach::arrows()
     Setup setup(capablanca.game, capablanca.evaluations);
     setup.goToPly(79); // 40. Rg7+ attacks the king on g8 and the pawn on c7.
     QCOMPARE(setup.coach.comment().arrows, (QList<CoachArrow>{{54, 50, CoachArrow::Effect}, {54, 62, CoachArrow::Effect}}));
+}
+
+void TestCoach::movesInTheText_data()
+{
+    QTest::addColumn<QString>("name");
+    for (const char *name : {"opera", "immortal", "byrne_fischer", "capablanca_tartakower"})
+        QTest::newRow(name) << QString(name);
+}
+
+// The words are the same text, and every move in them can be played as it is written.
+void TestCoach::movesInTheText()
+{
+    QFETCH(QString, name);
+    const AnalyzedGame analyzed = readAnalyzedGame(name);
+    Setup setup(analyzed.game, analyzed.evaluations);
+    GameSession player; // so that the coach does not follow every move
+    player.setGame(analyzed.game);
+    const auto check = [&](const QList<CoachWord> &words, const QString &text) {
+        QStringList joined;
+        int moves = 0;
+        for (const CoachWord &word : words) {
+            joined << word.before + word.move + word.after;
+            if (word.move.isEmpty())
+                continue;
+            ++moves;
+            QVERIFY(word.path.leadsThrough(player.game()));
+            player.follow(word.path);
+            QVERIFY2(player.lastMove().endsWith(u' ' + word.move), qPrintable(text));
+        }
+        QCOMPARE(joined.join(u' '), text);
+        links_ += moves;
+    };
+    links_ = 0;
+    for (int ply = 1; ply < static_cast<int>(analyzed.evaluations.size()); ++ply) {
+        setup.goToPly(ply);
+        const CoachComment comment = setup.coach.comment();
+        check(comment.words, comment.text);
+        if (comment.betterNode >= 0) {
+            player.follow(comment.betterPath);
+            QVERIFY(player.lastMove().endsWith(u' ' + comment.betterMove));
+        }
+    }
+    QVERIFY2(links_ > static_cast<int>(analyzed.evaluations.size()) / 3, qPrintable(QString::number(links_)));
+    check(setup.coach.summaryWords(), setup.coach.summary());
 }
 
 // Marks every text that it is asked for.

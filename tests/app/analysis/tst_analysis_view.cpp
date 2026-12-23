@@ -282,6 +282,7 @@ void TestAnalysisView::overviewJumpsToMoves()
     QCOMPARE(cells.at(1)->property("text").toString(), "2");
     QCOMPARE(cells.at(3)->property("text").toString(), "3");
     const auto node = [&](int ply) { return analysis()->moves()->at(ply).node; };
+    cells.at(1)->forceActiveFocus(Qt::TabFocusReason); // scrolls there
     app_->click(cells.at(1));
     QCOMPARE(app_->session()->currentNode(), node(3));
     app_->click(cells.at(1));
@@ -437,21 +438,26 @@ void TestAnalysisView::playsVariations()
 void TestAnalysisView::showsTheBestMove()
 {
     app_->load(kFinished);
-    press(Qt::Key_B);
     QCOMPARE(all("BoardArrow").size(), 0);
     analyze(kFinished);
-    press(Qt::Key_B);
-    QCOMPARE(all("BoardArrow").size(), 1);
+    app_->window()->grabWindow();
+    const auto arrows = [this] {
+        QList<QQuickItem *> found = all("BoardArrow");
+        // The other ones explain the arrow in the panel.
+        found.removeIf([this](QQuickItem *arrow) { return !app_->item("Board")->isAncestorOf(arrow); });
+        return found;
+    };
+    QCOMPARE(arrows().size(), 1);
     // From e2 to e4, as in the first variation
-    QCOMPARE(all("BoardArrow").constFirst()->property("outline").value<QList<QPointF>>(),
+    QCOMPARE(arrows().constFirst()->property("outline").value<QList<QPointF>>(),
              app_->session()->drawing()->shape(12, 28, 0).outline());
     press(Qt::Key_B);
-    QCOMPARE(all("BoardArrow").size(), 0);
+    QCOMPARE(arrows().size(), 0);
     app_->click(app_->itemWithText("Besten Zug zeigen"));
-    QCOMPARE(all("BoardArrow").size(), 1);
-    // Another game starts without it.
+    QCOMPARE(arrows().size(), 1);
+    // Another game has none until it is evaluated.
     app_->load(kOpen);
-    QCOMPARE(all("BoardArrow").size(), 0);
+    QCOMPARE(arrows().size(), 0);
 }
 
 void TestAnalysisView::pausesAndContinues()
@@ -572,7 +578,6 @@ void TestAnalysisView::lockHidesEverything()
 {
     analyze(kFinished, "mates");
     press(Qt::Key_V);
-    press(Qt::Key_B);
     showTab("overview");
     QCOMPARE(menuTitles(), "Datei Partie Analyse Ansicht");
     app_->window()->setProperty("view", "analysisSettings");
@@ -634,11 +639,14 @@ void TestAnalysisView::settingsPage()
     press(Qt::Key_A, Qt::ControlModifier | Qt::ShiftModifier);
     QCOMPARE(app_->window()->property("view").toString(), "analysisSettings");
     app_->window()->grabWindow();
+    app_->itemWithText("64 MB")->forceActiveFocus(Qt::TabFocusReason); // scrolls there
     app_->click(app_->itemWithText("64 MB"));
     QCOMPARE(settings()->memory(), 64);
     for (QQuickItem *button : all("ChoiceButton")) {
-        if (button->property("text").toString() == "5")
-            app_->click(button);
+        if (button->property("text").toString() != "5")
+            continue;
+        button->forceActiveFocus(Qt::TabFocusReason);
+        app_->click(button);
     }
     QCOMPARE(settings()->lineCount(), 5);
     app_->click(app_->itemWithText("Bewertungsbalken"));
@@ -798,13 +806,16 @@ void TestAnalysisView::smallWindowsShowTheBestMove()
         app_->window()->setProperty("wantsOverview", true);
         app_->window()->grabWindow();
         QVERIFY(!app_->item("Board"));
+        // Leads back to the board, where the arrow is.
+        press(Qt::Key_B);
+        app_->window()->setProperty("wantsOverview", true);
+        app_->window()->grabWindow();
         QQuickItem *button = app_->itemWithText("Besten Zug zeigen");
         QVERIFY(button);
         app_->click(button);
         app_->window()->grabWindow();
         QVERIFY(app_->item("Board"));
         QCOMPARE(all("BoardArrow").size(), 1);
-        press(Qt::Key_B);
     }
 }
 

@@ -40,7 +40,7 @@ If CMake does not find Qt, add `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<kit>`.
 
 The first configuration downloads the official Stockfish for the target, about 80 MB, and for the browser variants the npm package, about 160 MB. `cmake/StockfishVersion.cmake` defines version and SHA-256 checksums. The build stops if a checksum is wrong.
 
-Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search` or `analysis` as a second argument, only that part is included. The analysis uses the real Stockfish and needs about a minute:
+Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search`, `analysis` or `coach` as a second argument, only that part is included. Analysis and coach use the real Stockfish and need about a minute each:
 
 ```bash
 cmake --build build --target screenshots

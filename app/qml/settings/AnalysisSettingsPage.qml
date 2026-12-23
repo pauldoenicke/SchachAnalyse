@@ -69,6 +69,12 @@ ScrollPage {
     }
     SwitchRow {
         Layout.fillWidth: true
+        text: qsTr("Pfeil für den besten Zug")
+        checked: BestMove.shown
+        onToggled: root.commands.bestMove.trigger()
+    }
+    SwitchRow {
+        Layout.fillWidth: true
         text: qsTr("Varianten")
         checked: GameAnalysis.followsBoard
         onToggled: root.commands.lines.trigger()
@@ -145,6 +151,7 @@ ScrollPage {
         onClicked: {
             AnalysisSettings.reset();
             GameAnalysis.followsBoard = false;
+            BestMove.shown = true;
             GameAnalysis.level = GameAnalysis.Normal;
         }
     }

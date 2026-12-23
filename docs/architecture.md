@@ -47,6 +47,8 @@ flowchart LR
 | `PlayerSearch` | Search for the games of a player: results, progress, messages, filter |
 | `GameAnalysis`, `AnalysisSettings` | Analysis of the game and of the position on the board, and its settings |
 | `Appearance`, `PieceSets`, `WindowPlacement` | Settings, stored with `QSettings` |
+| `Coach`, `BestMove` | What the coach says about the move on the board, and the arrow for the best move |
+| `MovePreview` | Small board with the position after a move of a line |
 | `MoveClasses` (QML) | Name and symbol of every class of moves |
 | `Theme` (QML) | All colors, sizes and durations. Components contain none of their own |
 
@@ -175,13 +177,16 @@ A further engine needs about 50 MB on desktop systems, where all processes share
 
 | Space in the panel | What is shown |
 |---|---|
-| At least 520 pixels high | Class of the move, graph, controls, and two tabs: moves with variations, overview |
-| At least 230 pixels | Controls and three tabs: moves, variations, overview with the graph |
-| Less | Moves and controls. A button shows variations and overview instead of the board until a move is chosen |
+| At least 640 pixels high | Coach, graph, controls, and two tabs: moves with variations, overview |
+| At least 520 pixels | Class of the move, graph, controls, and three tabs: coach, moves with variations, overview |
+| At least 230 pixels | Class of the move, controls and four tabs: coach, moves, variations, overview with the graph |
+| Less | Moves and controls. A button shows coach, variations and overview instead of the board until a move is chosen |
 
 The pixels are multiplied by the text size. The evaluation bar stands beside the board. On narrow windows it lies above it if the board would become smaller otherwise.
 
 - **Colors of the classes** are part of the SVG files, because the symbols look the same in every theme. `Theme.moveClasses` repeats them for the board, and `tst_themes` compares both. On the board, best, excellent and good moves share a lighter green, because their own color would hardly be visible on a green board. A dark frame helps on boards in a similar color.
+- **Arrow for the best move:** `BestMove` decides what it means. After a move of the game that is rated excellent or worse, it shows the first choice of the engine in the position before, "Besser war …". After the best move, theory, a brilliant or great move, in open games and in lines of the user, it shows the best way to go on, "Am besten ist …". While the class of a move is still being calculated, there is no arrow, because its meaning is unknown. The first kind is white with a colored frame, the second one is filled with color. Arrows of the user have no frame. The arrow is shown by default, and the choice is stored.
+- **Small board:** `MovePreview` holds the position after the move under the mouse, the keyboard focus or a resting finger, `PreviewBoard.qml` draws it. It opens after 300 ms, but at once if it is already open, and closes 150 ms after the mouse has left. It lies above the move, otherwise below it, otherwise beside it. A finger that rests keeps the list from scrolling and chooses among all moves in view, which `MovePreview` finds by their property `path`. Any change of the position, a new game and the lock close it.
 - **In the background** a phone pauses the analysis and continues it afterwards.
 
 ### Coach
@@ -244,7 +249,11 @@ If only one or two pawns fall in the middlegame but much more is lost, the pawns
 
 **Texts:** At most three sentences. Every sentence is a complete template in `tr()`, with a hint for translators about every placeholder if there are several. Pieces are inserted as complete phrases, for example „den Springer auf %1“, and the template only chooses the role: subject, object or recipient. A translation therefore never deals with German articles or cases. English gives all roles the same text, "the knight on %1", and every template may put its parts in another order. `asSentence()` adds the capital letter at the end. Where a whole sentence follows a colon, both parts are sentences of their own. The number of the move chooses between equivalent sentences, so the same move always gets the same text, and a series of quiet moves varies. `Coach` writes its texts again when the language changes. Names of openings are English, as in the list they come from.
 
-**Fairness:** `reviewMove()` in `core/` returns nothing for open games and plain positions, and so do `explainMove()` and `summarize()`. `Coach` checks the end of the game and the lock again whenever somebody reads it. Moves that the user tried out are not explained.
+**Moves in the text:** Every move in a text carries an invisible mark with its position while the text is made. `MoveLinks` removes the marks and looks the moves up in the engine's lines and in the game. What it finds can be previewed and played. A mere threat stays a word, because nobody could play it.
+
+**Display:** The height of the coach does not depend on the text, longer ones scroll, so the controls below stay in place. Squares and arrows of the comment are only on the board while its text is in view. The app shows at most two arrows by itself: the best move first, then the answer of the opponent or what the piece attacks. The coach's own arrow for the better move is left out, because `BestMove` already draws it.
+
+**Fairness:** `reviewMove()` in `core/` returns nothing for open games and plain positions, and so do `explainMove()` and `summarize()`. `Coach` checks the end of the game and the lock again whenever somebody reads it. Moves that the user tried out are not explained. `BestMove` and `MovePreview` have nothing to show during the lock either, not even for lines that were added to the game before.
 
 **Limit:** The texts are as good as the search. Quiet moves in closed positions often have a plan that reaches further than the line. Then the coach names the next move, not the idea behind it. If a deeper search changes the score, statements such as "White is winning" can change as well.
 
