@@ -94,7 +94,7 @@ int main(int argc, char *argv[])
             if (mode == "rubbish")
                 replyRubbish();
             replyInfo();
-            if (mode == "crashes")
+            if (mode == "crashes" || (mode == "crashes-later" && searches == 2))
                 std::_Exit(42);
             if (mode == "hangs")
                 hang();

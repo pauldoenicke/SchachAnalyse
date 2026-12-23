@@ -36,19 +36,24 @@ MoveEvaluation MoveEvaluationModel::ofNode(int node) const
 int MoveEvaluationModel::count(int side, MoveEvaluation::Class moveClass) const
 {
     int count = 0;
-    for (qsizetype row = 1; row < rows_.size(); ++row) {
-        const core::Position &before = game_->node(game_->mainLine()[row - 1]).position;
-        count += static_cast<int>(before.sideToMove()) == side && rows_[row].moveClass == moveClass;
-    }
+    const int first = static_cast<int>(firstToMove_) == side ? 1 : 2;
+    for (qsizetype row = first; row < rows_.size(); row += 2)
+        count += rows_[row].moveClass == moveClass;
     return count;
 }
 
 void MoveEvaluationModel::show(const core::Game &game)
 {
+    // Empty before anybody is notified, because the lock must not leave a chance to read the old results.
+    evaluatedCount_ = 0;
+    evaluations_.clear();
+    for (MoveEvaluation &row : rows_)
+        row = {.node = row.node};
+
     beginResetModel();
     game_ = &game;
-    evaluatedCount_ = 0;
-    evaluations_.assign(game.mainLine().size(), std::nullopt);
+    firstToMove_ = game.node(core::Game::kStart).position.sideToMove();
+    evaluations_.resize(game.mainLine().size());
     rows_.clear();
     for (const core::Game::NodeId id : game.mainLine())
         rows_.append({.node = static_cast<int>(id)});

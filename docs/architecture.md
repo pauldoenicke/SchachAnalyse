@@ -103,20 +103,23 @@ Limits:
 
 | Class | Rule, the first one that applies counts |
 |---|---|
+| Best | Checkmate on the board |
 | Theory | The position is in the opening list, and the move is not a blunder |
-| Brilliant | Loses at most 0.02 and offers a piece. Afterwards the player has at least 0.45. The best other move has less than 0.90. There is more than one legal move |
-| Great | The first choice of the engine, all other moves lose more than 0.10. The player has at least 0.45, but less than 0.90 without this move. Recaptures and captures that simply win material do not count |
-| Best | The first choice of the engine, checkmate, or an equally fast mate |
+| Brilliant | Loses at most 0.02 and offers a piece. Afterwards the player has at least 0.45. Without this move the player would not already be completely winning |
+| Great | The first choice of the engine, all other moves lose more than 0.10. The player has at least 0.45, but would not already be completely winning without this move. The only legal move, recaptures and captures that simply win material do not count |
+| Best | The first choice of the engine, or an equally fast mate |
 | Miss | The opponent has just lost more than 0.10, which gave the player at least 0.70. The move loses more than 0.10 of that and falls below 0.70, but ends at most 0.10 below the position before the mistake |
 | Excellent, good, inaccuracy, mistake, blunder | Loses at most 0.02, 0.05, 0.10, 0.20, or more |
 
-The thresholds of the last row are published by Chess.com. For brilliant, great and miss it only publishes descriptions, so their numbers are our own.
+The thresholds of the last row are published by Chess.com. For brilliant, great and miss it only publishes descriptions, so their numbers are our own. A player is **completely winning** with 0.90 or with six pawns, whichever is reached first. For weak players 0.90 alone would take eleven pawns.
 
 A move **offers a piece** if the opponent can win material by captures alone, and
 
 - the player loses more than the pawns gained in return, and at least the difference between a rook and a minor piece,
 - another legal move would have avoided that,
-- the offer is real: if the opponent takes at once in the engine's line, the player does not have the material back after five half-moves. This does not matter if the line leads to mate.
+- the offer is real: if the opponent takes the offered piece at once in the engine's line, the player does not have the material back after nine half-moves. If the opponent takes a smaller piece instead, the offer stays real. All of this does not matter if the line leads to mate.
+
+A pawn that the opponent may promote is not an offered piece.
 
 **Accuracy** follows [Lichess](https://github.com/lichess-org/lila/blob/a4c507bdc016eb3a74fdec4f8d8418fa16cdf0ba/modules/analyse/src/main/AccuracyPercent.scala), including the weights for volatile phases and the harmonic mean. The rating does not matter. Chess.com keeps its own formula secret. In 64 games by strong players, our values differed by 3.6 points on average, without a bias. A single blunder in a short game can lower ours much more.
 

@@ -85,11 +85,11 @@ private:
     using NodeId = core::Game::NodeId;
 
     void reset();
+    void resetIfReplaced();
     void searchNext();
-    std::optional<NodeId> nextNode();
-    bool isKnown(NodeId id);
+    std::optional<NodeId> nextNode() const;
     void store(NodeId id, const Analysis &analysis);
-    void showPosition();
+    void updatePosition();
     void setState(State state, const QString &errorText = {});
     void handlePosition();
     void handleUpdate(const Analysis &analysis);
@@ -98,6 +98,7 @@ private:
 
     GameSession *const session_;
     PositionAnalyzer *const analyzer_;
+    const core::Game::Node *shownStart_ = nullptr; // tells games apart
     State state_ = Idle;
     QString errorText_;
     Level level_ = Normal;

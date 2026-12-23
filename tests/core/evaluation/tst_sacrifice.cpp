@@ -49,6 +49,13 @@ void TestSacrifice::recognizesOffers_data()
         << QByteArray("q5k1/6pp/8/1p6/2N5/8/6PP/R5K1 w - - 0 1") << QByteArray("a1a8") << false;
     QTest::newRow("capture is illegal, the pawn is pinned")
         << QByteArray("4k3/8/4p3/8/8/2N5/8/4R1K1 w - - 0 1") << QByteArray("c3d5") << false;
+    // The new queen costs no piece. If a rook is taken on the way, it does.
+    QTest::newRow("promotion is allowed") << QByteArray("6k1/5pp1/8/8/8/5Q2/p5PP/6K1 w - - 0 1") << QByteArray("h2h3") << false;
+    QTest::newRow("promotion with capture is allowed")
+        << QByteArray("6k1/5pp1/8/8/8/8/p5PP/1R4K1 w - - 0 1") << QByteArray("h2h3") << true;
+    QTest::newRow("own pawn is lost after its promotion")
+        << QByteArray("1r4k1/P4ppp/8/8/8/8/5PPP/6K1 w - - 0 1") << QByteArray("a7a8q") << false;
+    QTest::newRow("only legal move") << QByteArray("6k1/5ppp/8/8/8/3Q4/5PPP/4r1K1 w - - 0 1") << QByteArray("d3f1") << false;
     // A fork by a pawn: one of the two knights is lost anyway.
     QTest::newRow("piece cannot be saved")
         << QByteArray("6k1/5ppp/8/8/3p4/2N1N3/5PPP/6K1 w - - 0 1") << QByteArray("e3d5") << false;
@@ -85,6 +92,14 @@ void TestSacrifice::recognizesShams_data()
     QTest::newRow("offer is accepted later")
         << QByteArray("rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10") << QByteArray("c3b5")
         << QByteArrayList{"e7b4", "b3b4", "f8b4", "c2c3", "c6b5"} << false;
+    // Byrne - Fischer 1956, 17... Be6: White takes the knight, but the queen was offered.
+    QTest::newRow("a smaller piece is taken instead")
+        << QByteArray("r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17") << QByteArray("g4e6")
+        << QByteArrayList{"a3c3", "b6c5", "c3b3", "e6c4", "b3c4"} << false;
+    // Legal's mate: Black takes the knight, not the queen.
+    QTest::newRow("queen is refused")
+        << QByteArray("rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5") << QByteArray("f3e5")
+        << QByteArrayList{"d6e5", "d1g4", "g8f6"} << false;
     QTest::newRow("no line known") << fork << QByteArray("c4f7") << QByteArrayList{} << false;
     QTest::newRow("impossible line") << fork << QByteArray("c4f7") << QByteArrayList{"a1a8"} << false;
 }

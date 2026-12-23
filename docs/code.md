@@ -201,7 +201,7 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `app/analysis/tst_opera_game.cpp` | The Opera Game from PGN to accuracy with the real Stockfish |
 | `app/screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
 | `core/rules/` | Move generation against published perft results, special moves, ends of the game |
-| `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples, openings, accuracy against the tests of Lichess |
+| `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples from historical games (`known_moves.h`), openings, accuracy against the tests of Lichess |
 | `core/game/` | Tree of moves, repetitions, draw claims and when a game is finished |
 | `core/notation/` | FEN, UCI, SAN and PGN, damaged and huge input, random changes with a fixed seed |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
