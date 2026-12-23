@@ -14,6 +14,8 @@ QtObject {
     signal openRequested
     signal saveRequested
     signal inputRequested
+    signal resultsRequested
+    signal filterRequested
     signal appearanceRequested
     signal fullScreenRequested
     signal quitRequested
@@ -32,7 +34,7 @@ QtObject {
         onTriggered: root.openRequested()
     }
     readonly property Command input: Command {
-        text: qsTr("PGN oder FEN eingeben …")
+        text: qsTr("Name, Link, PGN oder FEN eingeben …")
         keys: "Ctrl+L"
         listening: !root.blocked
         onTriggered: root.inputRequested()
@@ -42,6 +44,20 @@ QtObject {
         keys: StandardKey.Paste
         listening: root.listening
         onTriggered: GameLoader.loadClipboard()
+    }
+    readonly property Command results: Command {
+        text: qsTr("Gefundene Partien")
+        keys: "Ctrl+G"
+        listening: !root.blocked
+        enabled: PlayerSearch.player
+        onTriggered: root.resultsRequested()
+    }
+    readonly property Command filter: Command {
+        text: qsTr("Partien filtern …")
+        keys: StandardKey.Find
+        listening: !root.blocked
+        enabled: PlayerSearch.player
+        onTriggered: root.filterRequested()
     }
     readonly property Command save: Command {
         text: qsTr("Als PGN speichern …")

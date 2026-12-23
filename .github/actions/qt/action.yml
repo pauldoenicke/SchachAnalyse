@@ -1,4 +1,4 @@
-name: Qt installieren
+name: Install Qt
 description: Installs the Qt version of the app. Android, iOS and the browser also need Qt for the build machine.
 
 inputs:
@@ -14,10 +14,24 @@ inputs:
   tools:
     description: Compiler from the Qt archive, same as in install-qt-action
     default: ""
+  windows:
+    description: >-
+      On Linux, also install the system libraries that Qt needs to open windows and play media.
+      Without them, only the offscreen platform works, which is enough for the tests.
+    default: "true"
 
 runs:
   using: composite
   steps:
+    # The complete list is 73 packages. The servers of Ubuntu are sometimes so slow that they take
+    # three minutes. Compiling only needs the headers of OpenGL.
+    - name: Install the system libraries for compiling and testing
+      if: runner.os == 'Linux' && inputs.windows != 'true'
+      shell: bash
+      run: |
+        install=(sudo apt-get install -y --no-install-recommends libgl1-mesa-dev libxkbcommon0 ccache)
+        # The machine already has a list of packages, only an outdated one has to be loaded again.
+        "${install[@]}" || { sudo apt-get update && "${install[@]}"; }
     - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
       with:
         version: 6.12.1
@@ -26,6 +40,20 @@ runs:
         arch: ${{ inputs.arch }}
         tools: ${{ inputs.tools }}
         cache: true
+        install-deps: ${{ inputs.windows }}
         # aqtinstall 3.3 cannot find Qt 6.12 for Windows and iOS. Remove this once a
         # release contains this commit.
         aqtsource: git+https://github.com/miurahr/aqtinstall@8e4ea786f8a4f9dc578516738a137dec80a0362c
+    # In case a new version of Qt or of the machine needs more than above
+    - name: Check the system libraries
+      if: runner.os == 'Linux' && inputs.windows != 'true'
+      shell: bash
+      run: |
+        files=("$QT_ROOT_DIR"/lib/libQt6{Gui,Network,Quick,QuickControls2,QuickDialogs2,Svg,Test}.so
+          "$QT_ROOT_DIR"/plugins/platforms/libqoffscreen.so "$QT_ROOT_DIR"/libexec/{moc,rcc,qmlcachegen,qmlimportscanner})
+        if ldd "${files[@]}" | grep 'not found'; then
+          echo "::warning::Libraries are missing for Qt. Installing all of them, which takes longer. Please add them in .github/actions/qt/action.yml."
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libfontconfig1 libglib2.0-0t64 libdbus-1-3 libopengl0 libx11-6 libxkbcommon-x11-0 \
+            libxcb-{cursor0,icccm4,image0,keysyms1,randr0,render-util0,shape0,xinerama0,xkb1}
+        fi

@@ -24,7 +24,14 @@ ApplicationWindow {
         ? Qt.inputMethod.keyboardRectangle.height / (Qt.platform.os === "android" ? Screen.devicePixelRatio : 1) : 0
 
     readonly property bool canGoBack: GameSession.promotionSquare >= 0 || GameLoader.choices.count > 0
-        || view !== "analysis" || actions.draw.checked
+        || view !== "analysis" || actions.draw.checked || returnsToResults
+    // The game was opened from the results of the search, so going back leads there. Only once,
+    // otherwise the back gesture could never leave the app.
+    property bool returnsToResults: false
+    onViewChanged: {
+        if (view === "load")
+            returnsToResults = false;
+    }
 
     // Unsaved moves are only at risk when leaving if the user has not decided about them yet.
     property bool leaving: false
@@ -47,10 +54,21 @@ ApplicationWindow {
             GameSession.cancelPromotion();
         else if (GameLoader.choices.count > 0)
             GameLoader.dismissChoices();
+        else if (view === "load" && GameLoader.usernameNeeded)
+            GameLoader.cancel();
+        else if (view === "load" && loadPage.showsResults)
+            loadPage.leaveResults();
         else if (view !== "analysis")
             view = "analysis";
-        else
+        else if (actions.draw.checked)
             actions.draw.checked = false;
+        else if (returnsToResults)
+            showResults();
+    }
+
+    function showResults() {
+        loadPage.showsResults = true;
+        view = "load";
     }
 
     title: "SchachAnalyse"
@@ -114,7 +132,7 @@ ApplicationWindow {
 
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave
-        blocked: question.visible
+        blocked: question.visible || loadPage.filterOpen
         listening: !blocked && !menu.open && GameSession.promotionSquare < 0
         onOpenRequested: dialogs.open()
         onSaveRequested: dialogs.save()
@@ -122,8 +140,13 @@ ApplicationWindow {
             root.view = "load";
             loadPage.focusInput();
         }
+        onResultsRequested: root.showResults()
+        onFilterRequested: {
+            root.showResults();
+            loadPage.openFilter();
+        }
         onAppearanceRequested: root.view = "appearance"
-        onFlipRequested: board.flipped = !board.flipped
+        onFlipRequested: board.flip()
         onFullScreenRequested: root.visibility = root.visibility === Window.FullScreen ? Window.AutomaticVisibility : Window.FullScreen
         onQuitRequested: root.close()
     }
@@ -139,6 +162,13 @@ ApplicationWindow {
 
         function onInputNeeded() {
             root.view = "load";
+        }
+        function onSearchStarted() {
+            root.showResults();
+        }
+        function onGameShown(bottomSide) {
+            root.returnsToResults = GameLoader.fromSearch;
+            board.showFrom(bottomSide);
         }
     }
     Connections {
@@ -215,6 +245,7 @@ ApplicationWindow {
         atBottom: root.stacked
         iconsOnly: root.iconsOnly && !root.stacked
         current: root.view
+        showsResults: loadPage.showsResults
         onChosen: view => root.view = view
     }
 
@@ -257,6 +288,8 @@ ApplicationWindow {
             id: panel
 
             readonly property real below: board.visible ? board.height + content.gap : content.gap
+            // Space for the notice below the pages. A small panel is covered instead, the board never.
+            readonly property real reserved: loading.visible && height >= Theme.px(230) ? loading.height + 8 : 0
 
             x: root.stacked ? content.gap : board.x + board.width + content.gap
             y: root.stacked ? below : content.gap
@@ -268,26 +301,31 @@ ApplicationWindow {
             AnalysisPage {
                 id: analysisPage
 
-                anchors { fill: parent; margins: root.stacked || root.lyingPhone ? 8 : 16 }
+                anchors { fill: parent; margins: root.stacked || root.lyingPhone ? 8 : 16; bottomMargin: anchors.margins + panel.reserved }
                 visible: root.view === "analysis"
                 commands: actions
                 controlsAtBottom: root.stacked || root.lyingPhone
+                // On a narrow window the navigation leads there and the space belongs to the moves.
+                offersResults: GameLoader.fromSearch && !root.stacked
                 drawingMode: actions.draw.checked
             }
             LoadPage {
                 id: loadPage
 
-                anchors.fill: parent
+                anchors { fill: parent; bottomMargin: panel.reserved }
                 visible: root.view === "load"
                 commands: actions
                 canSave: dialogs.canSave
                 canGoBack: root.stacked || root.lyingPhone
+                stacked: root.stacked
+                coveredTop: root.SafeArea.margins.top
+                coveredBottom: Math.max(root.SafeArea.margins.bottom, root.keyboardHeight)
                 onBack: root.goBack()
             }
             AppearancePage {
                 id: appearancePage
 
-                anchors.fill: parent
+                anchors { fill: parent; bottomMargin: panel.reserved }
                 visible: root.view === "appearance"
                 canGoBack: root.stacked || root.lyingPhone
                 canChooseFolder: dialogs.canChooseFolder
@@ -299,6 +337,12 @@ ApplicationWindow {
                     if (root.desktop)
                         WindowPlacement.reset(root);
                 }
+            }
+            LoadingNotice {
+                id: loading
+
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
+                visible: GameLoader.busy && !loadPage.showsInput
             }
         }
     }

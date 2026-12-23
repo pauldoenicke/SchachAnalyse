@@ -53,6 +53,10 @@ MenuBar {
         AppMenuItem { command: root.commands.paste }
 
         MenuSeparator {}
+        AppMenuItem { command: root.commands.results }
+        AppMenuItem { command: root.commands.filter }
+
+        MenuSeparator {}
         AppMenuItem { command: root.commands.save }
         AppMenuItem { command: root.commands.copy }
 

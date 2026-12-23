@@ -3,6 +3,8 @@
 
 #include <QCoreApplication>
 
+#include <algorithm>
+
 namespace {
 
 class Problem
@@ -64,6 +66,17 @@ public:
     {
         return issue.game == 0 ? of(issue) : tr("Partie %1, Zeile %2: %3").arg(issue.game).arg(issue.line).arg(of(issue));
     }
+
+    static QString listed(const std::vector<core::PgnIssue> &issues)
+    {
+        constexpr std::size_t limit = 3;
+        QStringList lines;
+        for (std::size_t i = 0; i < std::min(limit, issues.size()); ++i)
+            lines << placed(issues[i]);
+        if (issues.size() > limit)
+            lines << tr("Weitere Hinweise: %1").arg(issues.size() - limit);
+        return lines.join(u'\n');
+    }
 };
 
 } // namespace
@@ -73,7 +86,7 @@ QString fenProblemText(core::FenError error)
     return Problem::of(error);
 }
 
-QString pgnProblemText(const core::PgnIssue &issue)
+QString pgnProblemsText(const std::vector<core::PgnIssue> &issues)
 {
-    return Problem::placed(issue);
+    return Problem::listed(issues);
 }

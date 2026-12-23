@@ -11,6 +11,22 @@ Item {
     property bool compact: false
     property bool dense: false
 
+    // Turned for a player, not by the user
+    property bool turnedForPlayer: false
+
+    function flip() {
+        flipped = !flipped;
+        turnedForPlayer = false;
+    }
+    // Puts the player whose game was opened at the lower side. Afterwards, other games start as usual again.
+    function showFrom(side: int) {
+        if (side !== GameLoader.UnknownSide)
+            flipped = side === GameLoader.BlackSide;
+        else if (turnedForPlayer)
+            flipped = false;
+        turnedForPlayer = side === GameLoader.BlackSide;
+    }
+
     readonly property int rowHeight: Theme.px(dense ? 28 : compact ? 36 : 44)
     // Multiple of eight, so that all squares have the same size
     readonly property int boardSize: Math.max(0, Math.floor(Math.min(width, height - 2 * rowHeight) / 8) * 8)

@@ -10,6 +10,8 @@ Rectangle {
     property bool atBottom: false
     property bool iconsOnly: false
     property string current
+    // The view for loading shows the games of a player.
+    property bool showsResults: false
 
     signal chosen(view: string)
 
@@ -52,13 +54,16 @@ Rectangle {
                 font.pixelSize: Theme.px(17)
                 font.weight: Font.ExtraBold
                 wrapMode: Text.NoWrap
+                // Wide fonts would reach beyond the bar.
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 11
             }
         }
 
         Repeater {
             model: [
                 { view: "analysis", text: qsTr("Analyse") },
-                { view: "load", text: qsTr("Partie laden") },
+                { view: "load", text: root.showsResults ? qsTr("Partieliste") : qsTr("Partie laden") },
                 { view: "appearance", text: qsTr("Aussehen") }
             ]
 

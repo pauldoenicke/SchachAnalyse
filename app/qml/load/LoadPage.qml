@@ -3,41 +3,78 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// Loads a game from text or file, and saves the current one.
+// Loads a game from Chess.com, text or file, and saves the current one.
 Item {
     id: root
 
     required property Commands commands
     property bool canSave: true
-    property alias canGoBack: page.canGoBack
+    property bool canGoBack: false
+    property bool stacked: false
+    // Parts of the window that the system or the keyboard on the screen covers
+    property real coveredTop: 0
+    property real coveredBottom: 0
+    // The games of a player instead of the field for the input
+    property bool showsResults: false
+    // Shows itself that a game is being fetched
+    readonly property bool showsInput: page.visible
+    readonly property bool filterOpen: search.filterOpen
 
     signal back
 
     function focusInput() {
+        showsResults = false;
         input.forceActiveFocus(Qt.TabFocusReason);
+    }
+    function leaveResults() {
+        GameLoader.cancel();
+        showsResults = false;
+    }
+    function openFilter() {
+        showsResults = true;
+        search.openFilter();
     }
 
     GameChoice {
+        id: choice
+
         anchors { fill: parent; margins: 12 }
         visible: GameLoader.choices.count > 0
+    }
+    UsernameQuestion {
+        id: question
+
+        anchors.fill: parent
+        visible: !choice.visible && GameLoader.usernameNeeded
+    }
+    SearchPage {
+        id: search
+
+        anchors { fill: parent; margins: 12 }
+        visible: !choice.visible && !question.visible && root.showsResults
+        stacked: root.stacked
+        coveredTop: root.coveredTop
+        coveredBottom: root.coveredBottom
+        onBack: root.leaveResults()
     }
 
     ScrollPage {
         id: page
 
         anchors.fill: parent
-        visible: GameLoader.choices.count === 0
+        visible: !choice.visible && !question.visible && !root.showsResults
+        canGoBack: root.canGoBack
         title: qsTr("Partie laden")
         onBack: root.back()
 
         AppText {
             Layout.fillWidth: true
-            text: qsTr("PGN oder FEN")
+            text: qsTr("Benutzername, Partie-Link, PGN oder FEN")
             font.weight: Font.DemiBold
         }
         ScrollView {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.px(132)
+            Layout.preferredHeight: Theme.px(108)
 
             background: Rectangle {
                 radius: Theme.radius
@@ -49,11 +86,17 @@ Item {
             TextArea {
                 id: input
 
+                function submitLine(event: var) {
+                    event.accepted = (event.modifiers & Qt.ControlModifier) || GameLoader.isSingleLine(text);
+                    if (event.accepted)
+                        GameLoader.loadText(text);
+                }
+
                 textFormat: TextEdit.PlainText
                 color: Theme.ink
                 selectionColor: Theme.accent
                 selectedTextColor: Theme.accentInk
-                placeholderText: "1. e4 e5 2. Nf3 Nc6 …"
+                placeholderText: "https://www.chess.com/game/live/…"
                 placeholderTextColor: Theme.dim
                 font.pixelSize: Theme.px(15)
                 wrapMode: TextEdit.Wrap
@@ -62,13 +105,15 @@ Item {
                 // Otherwise the keyboard could never leave the field.
                 KeyNavigation.priority: KeyNavigation.BeforeItem
                 KeyNavigation.tab: load
-                Accessible.name: qsTr("PGN oder FEN")
+                Keys.onReturnPressed: event => submitLine(event)
+                Keys.onEnterPressed: event => submitLine(event)
+                Accessible.name: qsTr("Benutzername, Partie-Link, PGN oder FEN")
                 onTextChanged: GameLoader.dismissMessages()
             }
         }
         AppText {
             Layout.fillWidth: true
-            text: GameLoader.error || GameLoader.describe(input.text)
+            text: GameLoader.busy ? GameLoader.waitText || qsTr("Partie wird gesucht …") : GameLoader.error || GameLoader.describe(input.text)
             color: GameLoader.error ? Theme.warning : Theme.dim
             font.pixelSize: Theme.px(14)
             Accessible.role: GameLoader.error ? Accessible.AlertMessage : Accessible.StaticText
@@ -78,12 +123,28 @@ Item {
             id: load
 
             Layout.fillWidth: true
-            primary: true
-            text: qsTr("Laden")
-            onClicked: GameLoader.loadText(input.text)
+            primary: !GameLoader.busy
+            text: GameLoader.busy ? qsTr("Abbrechen") : qsTr("Laden")
+            onClicked: {
+                if (GameLoader.busy)
+                    GameLoader.cancel();
+                else
+                    GameLoader.loadText(input.text);
+            }
+        }
+        RecentPlayers {
+            Layout.fillWidth: true
+            onChosen: name => GameLoader.loadText("@" + name)
         }
         AppButton {
             Layout.fillWidth: true
+            visible: PlayerSearch.player && !PlayerSearch.wrongName
+            text: qsTr("Zurück zu den Partien von %1").arg(PlayerSearch.player)
+            onClicked: root.showsResults = true
+        }
+        AppButton {
+            Layout.fillWidth: true
+            Layout.topMargin: 10
             text: qsTr("PGN-Datei öffnen")
             onClicked: root.commands.open.trigger()
         }

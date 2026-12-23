@@ -23,6 +23,10 @@ struct FakeGame {
     QString rules = QStringLiteral("chess");
     bool rated = true;
     QString pgn = {}; // empty: generated
+    int whiteRating = 1500;
+    int blackRating = 1400;
+    double whiteAccuracy = 0; // 0: not analyzed
+    double blackAccuracy = 0;
 
     QString uuid() const { return QStringLiteral("00000000-0000-11ee-8000-%1").arg(id, 12, 10, QChar(u'0')); }
 
@@ -46,7 +50,7 @@ struct FakeGame {
             return QJsonObject{{"username", name}, {"rating", rating}, {"result", result},
                                {"@id", QStringLiteral("https://api.chess.com/pub/player/") + name.toLower()}};
         };
-        return {{"url", QStringLiteral("https://www.chess.com/game/%1/%2").arg(kind).arg(id)},
+        QJsonObject game{{"url", QStringLiteral("https://www.chess.com/game/%1/%2").arg(kind).arg(id)},
                 {"pgn", pgnText()},
                 {"time_control", timeControl},
                 {"end_time", end.toSecsSinceEpoch()},
@@ -54,8 +58,11 @@ struct FakeGame {
                 {"uuid", uuid()},
                 {"time_class", timeClass},
                 {"rules", rules},
-                {"white", player(white, 1500, whiteResult)},
-                {"black", player(black, 1400, blackResult)}};
+                {"white", player(white, whiteRating, whiteResult)},
+                {"black", player(black, blackRating, blackResult)}};
+        if (whiteAccuracy > 0)
+            game["accuracies"] = QJsonObject{{"white", whiteAccuracy}, {"black", blackAccuracy}};
+        return game;
     }
 };
 

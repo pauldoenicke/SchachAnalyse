@@ -29,7 +29,7 @@ void TestWindow::everyViewLoadsWithoutQmlErrors()
     QCOMPARE(app.window()->minimumSize(), QSize(480, 640));
     QVERIFY(app.open());
 
-    app.loader()->loadExample();
+    app.loadExample();
     for (const char *view : {"load", "appearance", "analysis"}) {
         app.window()->setProperty("view", view);
         QVERIFY(!app.window()->grabWindow().isNull());
@@ -41,7 +41,7 @@ void TestWindow::commandsWorkByKeyboard()
 {
     AppWindow app;
     QVERIFY(app.open());
-    app.loader()->loadExample();
+    app.loadExample();
 
     QTest::keyClick(app.window(), Qt::Key_Right);
     QTest::keyClick(app.window(), Qt::Key_Right);

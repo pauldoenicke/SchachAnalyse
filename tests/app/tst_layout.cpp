@@ -12,7 +12,7 @@ class TestLayout : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QVERIFY(app_.open()); app_.loader()->loadExample(); app_.session()->goToEnd(); }
+    void initTestCase() { QVERIFY(app_.open()); app_.loadExample(); app_.session()->goToEnd(); }
     void cleanupTestCase() { QVERIFY2(app_.errors().isEmpty(), qPrintable(app_.errors().join('\n'))); }
 
     void arrangement_data();
@@ -190,11 +190,11 @@ void TestLayout::longRatingStaysInside()
 {
     app_.resize({360, 800});
     const QString rating = QString("9").repeated(300);
-    app_.loader()->loadText("[WhiteElo \"" + rating + "\"]\n\n1. e4 d5 2. exd5 *");
+    app_.load("[WhiteElo \"" + rating + "\"]\n\n1. e4 d5 2. exd5 *");
     app_.session()->goToEnd();
     app_.window()->grabWindow();
     QVERIFY(AppWindow::area(app_.itemWithText(rating)).right() <= 200);
-    app_.loader()->loadExample();
+    app_.loadExample();
     app_.session()->goToEnd();
 }
 
@@ -204,7 +204,7 @@ void TestLayout::rotationKeepsTheState()
     app_.window()->setProperty("view", "load");
     app_.session()->goTo(7);
     app_.window()->grabWindow();
-    app_.click(app_.itemWithText("PGN oder FEN"));
+    app_.click(app_.itemWithText("Benutzername, Partie-Link, PGN oder FEN"));
     QTest::keyClick(app_.window(), Qt::Key_L, Qt::ControlModifier);
     QTest::keyClick(app_.window(), Qt::Key_A);
     QQuickItem *input = app_.window()->activeFocusItem();

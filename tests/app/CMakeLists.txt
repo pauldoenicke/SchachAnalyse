@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-foreach(name IN ITEMS appearance board layout load moves themes unsaved window)
+foreach(name IN ITEMS appearance board layout load moves search themes unsaved window)
   set(test tst_${name})
   qt_add_executable(${test} ${test}.cpp app_window.h)
   target_link_libraries(${test} PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
@@ -10,6 +10,8 @@ foreach(name IN ITEMS appearance board layout load moves themes unsaved window)
     TIMEOUT 60
   )
 endforeach()
+# Many windows
+set_tests_properties(app.search PROPERTIES TIMEOUT 180)
 # For a file that behaves like one on Android
 set(QT_NO_PRIVATE_MODULE_WARNING ON)
 find_package(Qt6 6.12 REQUIRED COMPONENTS CorePrivate)
@@ -17,5 +19,6 @@ target_link_libraries(tst_load PRIVATE Qt6::CorePrivate)
 target_compile_definitions(tst_window PRIVATE EXPECTED_VERSION="${APP_VERSION}")
 
 # Pictures of the user interface for people, see docs/building.md. Not part of a normal build.
-qt_add_executable(screenshots EXCLUDE_FROM_ALL screenshots.cpp app_window.h)
+qt_add_executable(screenshots EXCLUDE_FROM_ALL screenshots.cpp search_screenshots.cpp search_screenshots.h
+  album.h app_window.h fake_chesscom.h)
 target_link_libraries(screenshots PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)

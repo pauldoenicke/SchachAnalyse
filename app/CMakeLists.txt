@@ -18,6 +18,7 @@ set(qml_files
   qml/board/PromotionChooser.qml
   qml/controls/AppButton.qml
   qml/controls/AppText.qml
+  qml/controls/AppTextField.qml
   qml/controls/FocusRing.qml
   qml/controls/Icon.qml
   qml/controls/IconButton.qml
@@ -27,7 +28,10 @@ set(qml_files
   qml/load/DropTarget.qml
   qml/load/GameChoice.qml
   qml/load/LoadPage.qml
+  qml/load/LoadingNotice.qml
+  qml/load/RecentPlayers.qml
   qml/load/UnsavedQuestion.qml
+  qml/load/UsernameQuestion.qml
   qml/menu/AppMenu.qml
   qml/menu/AppMenuBar.qml
   qml/menu/AppMenuItem.qml
@@ -35,6 +39,13 @@ set(qml_files
   qml/menu/Commands.qml
   qml/navigation/NavigationBar.qml
   qml/navigation/NavigationButton.qml
+  qml/search/EmptyResults.qml
+  qml/search/FilterOption.qml
+  qml/search/FilterSheet.qml
+  qml/search/FilterSummary.qml
+  qml/search/SearchPage.qml
+  qml/search/SearchResult.qml
+  qml/search/SearchStatus.qml
   qml/settings/AppearancePage.qml
   qml/settings/ChoiceButton.qml
   qml/settings/ChoiceTile.qml
@@ -75,6 +86,8 @@ qt_add_qml_module(SchachAnalyseUi
     src/load/game_saver.h
     src/load/problem_text.cpp
     src/load/problem_text.h
+    src/load/source_error_text.cpp
+    src/load/source_error_text.h
     src/load/text_encoding.cpp
     src/load/text_encoding.h
     src/menu/key_names.cpp
@@ -89,6 +102,16 @@ qt_add_qml_module(SchachAnalyseUi
     src/pieces/piece_sets.h
     src/pieces/svg_check.cpp
     src/pieces/svg_check.h
+    src/search/filter_draft.cpp
+    src/search/filter_draft.h
+    src/search/game_text.cpp
+    src/search/game_text.h
+    src/search/player_search.cpp
+    src/search/player_search.h
+    src/search/recent_players.cpp
+    src/search/recent_players.h
+    src/search/search_results.cpp
+    src/search/search_results.h
     src/settings/app_theme.cpp
     src/settings/app_theme.h
     src/settings/appearance.cpp
@@ -114,6 +137,11 @@ set(icons
   navigation/last.svg
   navigation/next.svg
   navigation/previous.svg
+  search/aborted.svg
+  search/draw.svg
+  search/filter.svg
+  search/loss.svg
+  search/win.svg
   views/analysis.svg
   views/appearance.svg
   views/load.svg
@@ -136,10 +164,10 @@ qt_add_resources(SchachAnalyseUi assets
 target_compile_definitions(SchachAnalyseUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
 target_include_directories(SchachAnalyseUi PUBLIC src)
 # The code that Qt generates for the QML types includes their headers without the folder.
-foreach(folder IN ITEMS board game load menu pieces settings)
+foreach(folder IN ITEMS board game load menu pieces search settings)
   target_include_directories(SchachAnalyseUi PRIVATE src/${folder})
 endforeach()
-target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachCore PRIVATE Qt6::Svg)
+target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachCore SchachAnalyseSources PRIVATE Qt6::Svg)
 if(EMSCRIPTEN)
   # Offers files as a download. Qt has no public function for that outside of Qt Widgets.
   find_package(Qt6 6.12 REQUIRED COMPONENTS GuiPrivate)

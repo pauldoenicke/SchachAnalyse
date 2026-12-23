@@ -40,7 +40,7 @@ private:
 
 void TestMoves::rowsWithVariationsAndComments()
 {
-    app_.loader()->loadText("1. e4 {[%eval 0.3] Zentrum} e5 2. Nf3 Nc6 (2... d6 3. d4 (3. Bc4 Be7) 3... exd4) 3. Bb5! 1-0");
+    app_.load("1. e4 {[%eval 0.3] Zentrum} e5 2. Nf3 Nc6 (2... d6 3. d4 (3. Bc4 Be7) 3... exd4) 3. Bb5! 1-0");
     QStringList rows;
     for (int row = 0; row < app_.session()->moves()->rowCount(); ++row) {
         switch (value(row, MoveListModel::KindRole).toInt()) {
@@ -60,7 +60,7 @@ void TestMoves::rowsWithVariationsAndComments()
 
 void TestMoves::blackBegins()
 {
-    app_.loader()->loadText("4k3/8/8/8/8/8/8/4K2R b K - 0 12");
+    app_.load("4k3/8/8/8/8/8/8/4K2R b K - 0 12");
     app_.drag("e8", "d7");
     app_.drag("e1", "g1");
     QCOMPARE(value(0, MoveListModel::NumberRole).toInt(), 12);
@@ -70,7 +70,7 @@ void TestMoves::blackBegins()
 
 void TestMoves::navigationWithButtons()
 {
-    app_.loader()->loadExample();
+    app_.loadExample();
     app_.window()->grabWindow();
     QVERIFY(!app_.itemWithText("Zum Anfang")); // disabled at the start
     app_.click(app_.itemWithText("Zug vor"));
@@ -86,7 +86,7 @@ void TestMoves::navigationWithButtons()
 
 void TestMoves::clickOnMoveShowsPosition()
 {
-    app_.loader()->loadText("1. e4 e5 (1... c5 2. Nf3) 2. d4 *");
+    app_.load("1. e4 e5 (1... c5 2. Nf3) 2. d4 *");
     app_.window()->grabWindow();
     app_.click(app_.itemWithText("1… c5"));
     QCOMPARE(app_.board(), "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR");
@@ -97,7 +97,7 @@ void TestMoves::clickOnMoveShowsPosition()
 void TestMoves::currentMoveStaysVisible()
 {
     app_.resize({375, 812});
-    app_.loader()->loadExample();
+    app_.loadExample();
     const auto isVisible = [this](const QString &move) {
         app_.window()->grabWindow();
         QQuickItem *button = app_.itemWithText(move);
@@ -116,7 +116,7 @@ void TestMoves::currentMoveStaysVisibleInLongVariations()
     const QStringList moves{"Nf3", "Nf6", "Ng1", "Ng8"};
     for (int i = 0; i < 160; ++i)
         variation += (i % 2 ? QString() : QString::number(i / 2 + 1) + ". ") + moves.at(i % 4) + ' ';
-    app_.loader()->loadText("1. e4 (" + variation + ") e5 *");
+    app_.load("1. e4 (" + variation + ") e5 *");
     for (const QSize size : {QSize(1360, 860), QSize(375, 812)}) {
         app_.resize(size);
         for (const int node : {161, 80, 3, 120}) {
@@ -134,7 +134,7 @@ void TestMoves::currentMoveStaysVisibleInLongVariations()
 
 void TestMoves::triedMovesBecomeVariations()
 {
-    app_.loader()->loadText("1. e4 e5 2. Nf3 *");
+    app_.load("1. e4 e5 2. Nf3 *");
     app_.session()->goTo(1);
     app_.drag("c7", "c5");
     QCOMPARE(parts(1), QStringList("1… c5"));
@@ -154,14 +154,14 @@ void TestMoves::deepNestingIsNoProblem()
     QString pgn = "1. e4 ";
     for (int i = 0; i < 2000; ++i)
         pgn += i % 2 ? "(1. d4 " : "(1. e4 ";
-    app_.loader()->loadText(pgn + QString(")").repeated(2000) + " *");
+    app_.load(pgn + QString(")").repeated(2000) + " *");
     QVERIFY(app_.loader()->error().isEmpty());
     QVERIFY(!app_.window()->grabWindow().isNull());
 }
 
 void TestMoves::playersAndClocks()
 {
-    app_.loader()->loadText("[White \"Anna\"]\n[WhiteElo \"1850\"]\n[Black \"?\"]\n[Result \"*\"]\n\n"
+    app_.load("[White \"Anna\"]\n[WhiteElo \"1850\"]\n[Black \"?\"]\n[Result \"*\"]\n\n"
                             "1. e4 {[%clk 1:05:09]} e5 {[%clk 0:08:59]} 2. d4 {[%clk 0:00:07]} *");
     QCOMPARE(app_.session()->white().name, "Anna");
     QCOMPARE(app_.session()->white().rating, "1850");
@@ -177,7 +177,7 @@ void TestMoves::playersAndClocks()
 void TestMoves::capturedPieces()
 {
     // En passant, then a capture by the queen
-    app_.loader()->loadText("1. e4 a6 2. e5 d5 3. exd6 Qxd6 4. Nf3 Qxd2+ *");
+    app_.load("1. e4 a6 2. e5 d5 3. exd6 Qxd6 4. Nf3 Qxd2+ *");
     app_.session()->goTo(5);
     QCOMPARE(app_.session()->white().captured, QStringList("bP"));
     QCOMPARE(app_.session()->white().advantage, 1);

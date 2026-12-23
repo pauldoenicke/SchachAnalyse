@@ -21,11 +21,11 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 flowchart LR
   main[main.cpp] --> ui[SchachAnalyseUi]
   main --> engine[SchachAnalyseEngine]
-  main --> sources[SchachAnalyseSources]
   engineTests[tests/engine] --> engine
-  sourcesTests[tests/sources] --> sources
+  sourcesTests[tests/sources] --> sources[SchachAnalyseSources]
   sources --> core
   sources --> network[Qt Network]
+  ui --> sources
   engine --> qtCore[Qt Core]
   tests[tests/app] --> ui
   ui --> qt[Qt Quick, Qt Svg]
@@ -43,13 +43,19 @@ flowchart LR
 | Singleton | Responsible for |
 |---|---|
 | `GameSession` | The game on the board: position, navigation, moves tried out, drawings |
-| `GameLoader`, `GameSaver` | PGN and FEN from text, file and clipboard, and back |
+| `GameLoader`, `GameSaver` | Games from text, file, clipboard and Chess.com, and back to PGN |
+| `PlayerSearch` | Search for the games of a player: results, progress, messages, filter |
 | `Appearance`, `PieceSets`, `WindowPlacement` | Settings, stored with `QSettings` |
 | `Theme` (QML) | All colors, sizes and durations. Components contain none of their own |
 
 ```mermaid
 flowchart LR
-  source[text, file, clipboard, other sources] --> loader[GameLoader]
+  input[text, file, clipboard] --> loader[GameLoader]
+  loader <--> source[GameSource]
+  source --> search[GameSearch]
+  search --> playerSearch[PlayerSearch, SearchResults]
+  playerSearch --> searchQml[qml/search]
+  searchQml -- chosen game --> loader
   loader -- setGame --> session[GameSession]
   session --> board[BoardModel, BoardDrawing]
   session --> moves[MoveListModel]
@@ -57,7 +63,12 @@ flowchart LR
   moves --> analysisQml[qml/analysis]
 ```
 
-- **Loading a game:** Everything ends in `GameSession::setGame(core::Game)`. A source that has PGN calls `GameLoader::loadText()` instead, which also handles messages and the choice between several games.
+- **Loading a game:** Everything ends in `GameSession::setGame(core::Game)`. Text, files, the clipboard, links and results of the search all go through `GameLoader`, which owns the only `GameSource`. A file is never sent anywhere, only PGN and FEN in it are read.
+- **Search:** `PlayerSearch` turns the state of `GameSearch` into texts, and `SearchResults` makes the texts of a row only when it is shown. The page of the results stays alive in the background, so the list keeps its position while a game is analyzed. A changed filter only takes effect when it is applied, because it can start requests.
+- **Waiting for a game:** While a linked game or a result of the search is fetched, `LoadingNotice` in the panel offers to stop, in every view. A new game, or the question before it, ends the request.
+- **Side of the board:** A game from the search, or a link with a given username, turns the board to the side of that player. Every other game keeps the side the user has chosen.
+- **Going back** from a game that was opened from the search leads to the list once, then to the input and to the board. Otherwise the back gesture of Android could never leave the app.
+- **Names searched last** are stored with `QSettings`, at most five, and only if the player exists.
 - **Unsaved moves:** `GameSession` knows whether the user tried out moves that are not saved. In that case `setGame()` keeps the new game waiting, and the window asks. `confirmReplacement()` or `cancelReplacement()` ends the wait. Closing the window asks as well.
 - **Themes:** `settings/theme_catalog.cpp` is the only list of themes. An entry has the colors of board, accent and areas in light and dark, a set of pieces and a motif from `assets/backdrops/`. Weaker texts and lines are calculated from them. `Appearance` stores the theme and, separately, board, pieces and accent, which the user can change afterwards.
 - **Moves on the board** go through `Game::explore()`. They never change the played moves.

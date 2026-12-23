@@ -10,6 +10,8 @@ GridLayout {
     required property Commands commands
     property bool controlsAtBottom: false
     property bool drawingMode: false
+    // Way back to the results of the search
+    property bool offersResults: false
     property alias drawingColor: tools.color
 
     columns: 1
@@ -23,26 +25,33 @@ GridLayout {
         text: GameLoader.notice
         onDismissed: GameLoader.dismissMessages()
     }
+    AppButton {
+        Layout.row: 1
+        Layout.fillWidth: true
+        visible: root.offersResults && root.height >= Theme.px(230)
+        text: qsTr("Zurück zur Partieliste")
+        onClicked: root.commands.results.trigger()
+    }
     MoveControls {
-        Layout.row: root.controlsAtBottom ? 4 : 1
+        Layout.row: root.controlsAtBottom ? 5 : 2
         Layout.fillWidth: true
         commands: root.commands
     }
     DrawingTools {
         id: tools
 
-        Layout.row: root.controlsAtBottom ? 3 : 2
+        Layout.row: root.controlsAtBottom ? 4 : 3
         Layout.fillWidth: true
         visible: root.drawingMode
         showHint: root.height >= Theme.px(230)
     }
     MoveList {
-        Layout.row: root.controlsAtBottom ? 2 : 3
+        Layout.row: root.controlsAtBottom ? 3 : 4
         Layout.fillWidth: true
         Layout.fillHeight: true
     }
     AppText {
-        Layout.row: 5
+        Layout.row: 6
         Layout.fillWidth: true
         visible: !root.controlsAtBottom && !root.drawingMode && !Theme.touchLayout
         text: qsTr("Rechtsklick markiert ein Feld, Rechtsklick und Ziehen zeichnet einen Pfeil. Umschalt, Alt oder Strg ändern die Farbe, ein Linksklick löscht alles.")

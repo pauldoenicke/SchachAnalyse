@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "application.h"
 
+#include "load/game_loader.h"
 #include "pieces/piece_image_provider.h"
 #include "pieces/piece_sets.h"
 #include "settings/tinted_image_provider.h"
@@ -19,8 +20,9 @@ void setApplicationInfo()
     QGuiApplication::setDesktopFileName(QStringLiteral(APP_ID));
 }
 
-void loadWindow(QQmlApplicationEngine &engine)
+void loadWindow(QQmlApplicationEngine &engine, const GameSourceSettings &sources)
 {
+    engine.singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader")->start(sources);
     const auto *pieces = engine.singletonInstance<PieceSets *>("SchachAnalyse", "PieceSets");
     engine.addImageProvider(QStringLiteral("pieces"), new PieceImageProvider(pieces));
     engine.addImageProvider(QStringLiteral("tinted"), new TintedImageProvider);

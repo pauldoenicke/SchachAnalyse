@@ -60,14 +60,21 @@ jobs:
           fi
           # Building Stockfish as a library for iOS and testing the browser variant take much time.
           # scripts/check.sh always does both on a developer machine.
-          engine='^(engine|tests/engine|packaging/ios|packaging/web)/|^cmake/(Stockfish|Compiler)|^(tests/)?CMakeLists\.txt$|^\.github/(workflows/ci\.yml|actions/)|^scripts/check\.sh$'
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || grep -qE "$engine" <<<"$files"; then
+          engine='^(engine|tests/engine|packaging/ios|packaging/web)/|^cmake/(Stockfish|Compiler)|^\.github/(workflows/ci\.yml|actions/)|^scripts/check\.sh$'
+          # These two concern everything, except for lines that only add a module or a part of Qt.
+          # Whatever is not listed here counts as a change of the engine.
+          harmless='^.[[:space:]]*(#.*)?$|^.add_subdirectory\((app|core|sources)\)$|^.target_link_libraries\(SchachAnalyse [A-Za-z ]+\)$|^.find_package\(Qt6 6\.12 REQUIRED COMPONENTS [A-Za-z0-9 ]+\)$'
+          shared=$(git diff --no-renames -U0 HEAD^1 HEAD -- CMakeLists.txt tests/CMakeLists.txt |
+            sed -nE '/^(\+\+\+|---) /!{/^[+-]/p}' | grep -vE "$harmless" || true)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$shared" ] || grep -qE "$engine" <<<"$files"; then
             echo "engine=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Skipped, the engine did not change: Stockfish as a library and in the browser variant"
           fi
       - uses: ./.github/actions/qt
         if: steps.change.outputs.code
+        with:
+          windows: "false"
       - name: Restore Stockfish from the cache
         if: steps.change.outputs.code
         uses: actions/cache@v6
@@ -75,6 +82,15 @@ jobs:
           path: build/downloads
           # Without the engine tests, the archive for the browser is missing.
           key: stockfish-${{ steps.change.outputs.engine && 'all' || 'desktop' }}-${{ hashFiles('cmake/StockfishVersion.cmake') }}
+      # Pull requests see their own caches and those of main. No run on main is started for that, it
+      # would cost as much as it saves. Start this workflow on main by hand to fill the cache there.
+      - name: Restore compiled files from the cache
+        if: steps.change.outputs.code
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-
       - name: Build and test
         if: steps.change.outputs.code
         run: |
@@ -87,3 +103,13 @@ jobs:
           scripts/check.sh "${options[@]}"
         env:
           ENGINE: ${{ steps.change.outputs.engine }}
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_DIR: /home/runner/.cache/ccache
+          CCACHE_MAXSIZE: 300M
+      # Also after failed tests, because the next push then only compiles what has changed.
+      - name: Save compiled files in the cache
+        if: ${{ !cancelled() && steps.change.outputs.code }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ github.run_id }}-${{ github.run_attempt }}

@@ -13,14 +13,20 @@
 | `src/board/board_model.*` | `BoardModel`: the 64 squares with piece, highlights and name for screen readers |
 | `src/board/board_drawing.*` | `BoardDrawing`: marked squares and arrows with their outline |
 | `src/board/piece_name.*` | File name and full name of a piece |
-| `src/load/game_loader.*` | `GameLoader`: PGN and FEN from text, file and clipboard |
+| `src/load/game_loader.*` | `GameLoader`: the one place for loading, from text, file, clipboard, link and results of the search |
 | `src/load/text_encoding.*` | Reads UTF-8, UTF-16 and Windows-1252 |
 | `src/load/game_choice_model.*` | `GameChoiceModel`: the games of a file with more than one |
 | `src/load/problem_text.*` | Explains the errors of the chess logic in German |
+| `src/load/source_error_text.*` | Explains every `SourceError` and what the user can do |
 | `src/load/game_saver.*` | `GameSaver`: PGN as file, download or in the clipboard |
 | `src/pieces/piece_sets.*`, `src/pieces/piece_import.*` | Built-in and imported pieces, checks of the imported files |
 | `src/pieces/svg_check.*`, `src/pieces/drawing_effort.*` | Reject drawings that load other files or take too long |
 | `src/pieces/piece_image_provider.*` | Draws pieces for `image://pieces/<set>/<piece>` |
+| `src/search/player_search.*` | `PlayerSearch`: state, messages and filter of the search for the user interface |
+| `src/search/search_results.*` | `SearchResults`: the found games with texts for the list |
+| `src/search/filter_draft.*` | `FilterDraft`: the filter while it is being changed, and its description |
+| `src/search/game_text.*` | Outcome, time control, accuracy and dates in words |
+| `src/search/recent_players.*` | The names searched last |
 | `src/settings/appearance.*` | `Appearance`: theme, mode, colors, pieces, text size |
 | `src/settings/theme_catalog.*` | All themes. A new theme is one more entry |
 | `src/settings/app_theme.*` | `AppTheme`, `ThemeSurfaces` and the colors calculated from them |
@@ -32,7 +38,8 @@
 | `qml/theme/` | `Theme.qml` with colors, sizes and durations, `Backdrop.qml` for the background |
 | `qml/board/` | Board with input by mouse, touch and keyboard, pieces, arrows, promotion, rows of the players |
 | `qml/analysis/` | Move list, controls and tools for drawing |
-| `qml/load/` | Loading and saving, choice of a game, question about unsaved moves, file dialogs, drag and drop |
+| `qml/load/` | Loading and saving, choice of a game, questions about unsaved moves and the player of a linked game, file dialogs, drag and drop |
+| `qml/search/` | Games of a player on Chess.com, progress, messages and filter |
 | `qml/settings/` | Page for the appearance |
 | `qml/menu/`, `qml/navigation/` | Commands, menu bar, switching between the views |
 | `qml/controls/` | Shared buttons, texts and pages |
@@ -44,7 +51,16 @@ auto *session = engine.singletonInstance<GameSession *>("SchachAnalyse", "GameSe
 session->setGame(game); // core::Game, shows its start, asks first if unsaved moves would be lost
 ```
 
-With PGN text, `GameLoader::loadText(text)` also reports problems and offers the choice between several games. The window reacts to `GameLoader::inputNeeded()` and `GameSession::gameChanged()`.
+`GameLoader::loadText(text)` takes everything that `GameSource` understands. It also reports problems, asks for a missing username and offers the choice between several games. Games arrive after the call has returned. The window reacts to these signals:
+
+| Signal | Reaction |
+|---|---|
+| `GameLoader::inputNeeded()` | Shows the view for loading with an error, a choice or a question |
+| `GameLoader::searchStarted()` | Shows the results of the search |
+| `GameSession::gameChanged()` | Shows the board |
+| `GameLoader::gameShown(side)` | Turns the board to the side of the player whose game was opened |
+
+`loadWindow(engine, settings)` accepts other servers for Chess.com. The tests use that to talk to a local server.
 
 `APP_VERSION` and `APP_ID` come from the top-level `CMakeLists.txt` as compile definitions.
 
@@ -163,8 +179,9 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `app/tst_appearance.cpp` | Colors, stored settings, import of pieces |
 | `app/tst_themes.cpp` | Contrast of every theme in light and dark, highlights on every board, choice and changes |
 | `app/tst_unsaved.cpp` | Question about unsaved moves before a new game, loading and quitting |
+| `app/tst_search.cpp` | Search by name, loading more, filter, opening a game and going back, every message, links, keyboard and touch, every window size |
 | `app/tst_layout.cpp` | Arrangement in all important window sizes, large text, rotation, safe areas |
-| `app/screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
+| `app/screenshots.cpp`, `app/search_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
 | `core/rules/` | Move generation against published perft results, special moves, ends of the game |
 | `core/game/` | Tree of moves, repetitions, draw claims and when a game is finished |
 | `core/notation/` | FEN, UCI, SAN and PGN, damaged and huge input, random changes with a fixed seed |
@@ -182,7 +199,7 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `sources/tst_game_source.cpp` | Links with and without the unofficial request, change and cancellation |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
-The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them.
+The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them. Requests to Chess.com fail at once, unless a test uses `app/fake_chesscom.h`, the local server with invented games.
 
 The tests in `sources/` use a local HTTP server (`test_server.h`) and invented games (`fake_archive.h`). They never contact Chess.com.
 

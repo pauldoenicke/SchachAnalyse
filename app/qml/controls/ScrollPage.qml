@@ -9,7 +9,9 @@ Item {
 
     property string title
     property bool canGoBack: false
+    property string backText: qsTr("Zurück zum Brett")
     default property alias content: column.data
+    readonly property alias contentHeight: flickable.contentHeight
 
     signal back
 
@@ -51,7 +53,7 @@ Item {
 
                 IconButton {
                     visible: root.canGoBack
-                    text: qsTr("Zurück zum Brett")
+                    text: root.backText
                     icon.source: "qrc:/icons/navigation/previous.svg"
                     onClicked: root.back()
                 }
