@@ -183,7 +183,7 @@ One subagent and one feature branch per work package.
 | 3 | `engine/` desktop, Android, iOS and browser | 1 | Known mates, abort, crash, on iOS also memory and runtime on the device | implemented, open on devices |
 | 4 | `app/`: board with highlights, move list, themes, responsive layout, touch operation | 2 | UI rules including H1 to H5, game can be clicked through | implemented, open on devices |
 | 5 | `sources/`: PubAPI, links, PGN/FEN | 2 | Tests with saved responses | implemented |
-| 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | open |
+| 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | implemented, open on devices |
 | 7 | Coach | 6 | One test position per motif | open |
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | open |
 | 9 | `server/` and `room/`: room and game | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end | open |

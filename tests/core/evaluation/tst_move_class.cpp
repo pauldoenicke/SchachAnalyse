@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../position_from_fen.h"
+#include "known_moves.h"
+
 #include "core/evaluation/game_review.h"
 #include "core/evaluation/move_class.h"
 #include "core/notation/pgn_reader.h"
@@ -60,6 +62,8 @@ private slots:
     void recognizesTheory();
     void recognizesBrilliantMoves_data();
     void recognizesBrilliantMoves();
+    void judgesKnownMoves_data();
+    void judgesKnownMoves();
     void recognizesGreatMoves_data();
     void recognizesGreatMoves();
     void recognizesMissedChances_data();
@@ -157,6 +161,10 @@ void TestMoveClass::recognizesTheory()
     PlayedMove played = playedMove(kStart, "f2f3", "e2e4", cp(30), cp(-60));
     played.theory = true;
     QCOMPARE(classify(played), MoveClass::Theory);
+    played = playedMove("rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2", "d8h4", "d8h4",
+                        mate(1, Color::Black), mate(0, Color::Black));
+    played.theory = true;
+    QCOMPARE(classify(played), MoveClass::Best);
     played = playedMove(kStart, "f2f3", "e2e4", cp(30), mate(1, Color::Black));
     played.theory = true;
     QCOMPARE(classify(played), MoveClass::Blunder);
@@ -190,6 +198,15 @@ void TestMoveClass::recognizesBrilliantMoves_data()
         current = *current.after(sham.after.line.back());
     }
     QTest::newRow("material comes back at once") << sham << MoveClass::Best;
+    sham.after.score = mate(5);
+    QTest::newRow("material comes back, but it is mate") << sham << MoveClass::Brilliant;
+    QTest::newRow("only legal move")
+        << playedMove("6k1/5ppp/8/8/8/3Q4/5PPP/4r1K1 w - - 0 1", "d3f1", "d3f1", cp(0), cp(0), cp(-900)) << MoveClass::Best;
+
+    // For weak players, 0.90 is only reached at eleven pawns.
+    PlayedMove weak = playedMove(knight, "c3b5", "c3b5", cp(1100), cp(1100), cp(650));
+    weak.rating = 1000;
+    QTest::newRow("completely winning anyway, low rating") << weak << MoveClass::Best;
 }
 
 void TestMoveClass::recognizesBrilliantMoves()
@@ -197,6 +214,26 @@ void TestMoveClass::recognizesBrilliantMoves()
     QFETCH(PlayedMove, played);
     QFETCH(MoveClass, expected);
     QCOMPARE(classify(played), expected);
+}
+
+void TestMoveClass::judgesKnownMoves_data()
+{
+    QTest::addColumn<int>("index");
+    for (int i = 0; i < static_cast<int>(std::size(kKnownMoves)); ++i)
+        QTest::newRow(kKnownMoves[i].name) << i;
+}
+
+void TestMoveClass::judgesKnownMoves()
+{
+    QFETCH(int, index);
+    const KnownMove &known = kKnownMoves[index];
+    PlayedMove played = playedMove(known.fen, known.move, known.best, known.before, known.after, known.alternative);
+    Position current = *played.position.after(played.move);
+    for (const QByteArray &text : QByteArray(known.line).split(' ')) {
+        played.after.line.push_back(moveIn(current, text.toStdString()));
+        current = *current.after(played.after.line.back());
+    }
+    QCOMPARE(classify(played) == MoveClass::Brilliant, known.brilliant);
 }
 
 void TestMoveClass::recognizesGreatMoves_data()
@@ -212,6 +249,16 @@ void TestMoveClass::recognizesGreatMoves_data()
     QTest::newRow("still lost") << playedMove(kStart, "e2e4", "e2e4", cp(-200), cp(-200), cp(-900)) << MoveClass::Best;
     QTest::newRow("completely winning anyway") << playedMove(kStart, "e2e4", "e2e4", mate(3), mate(2), cp(600)) << MoveClass::Best;
 
+    QTest::newRow("completely winning against Black")
+        << playedMove(kBlackToMove, "e7e5", "e7e5", mate(3, Color::Black), mate(2, Color::Black), cp(-600)) << MoveClass::Best;
+    PlayedMove weak = playedMove(kStart, "e2e4", "e2e4", mate(3), mate(2), cp(1000));
+    weak.rating = 1000;
+    QTest::newRow("mate is not needed to win, low rating") << weak << MoveClass::Best;
+    weak.before.alternative = cp(500);
+    QTest::newRow("mate decides, low rating") << weak << MoveClass::Great;
+    // The only good move, but a mate in one needs no special insight.
+    QTest::newRow("mates")
+        << playedMove("6k1/5ppp/8/8/8/2r5/r4PPP/3R2K1 w - - 0 1", "d1d8", "d1d8", mate(1), mate(0), cp(-300)) << MoveClass::Best;
     // The king can only take the rook.
     QTest::newRow("only legal move")
         << playedMove("k7/8/8/8/8/8/1r6/K7 w - - 0 1", "a1b2", "a1b2", cp(0), cp(0), cp(-900)) << MoveClass::Best;

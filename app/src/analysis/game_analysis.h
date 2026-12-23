@@ -10,7 +10,6 @@
 #include <QHash>
 #include <QObject>
 #include <QQmlEngine>
-#include <QTimer>
 
 // Analysis of the game in GameSession: all positions of the main line, and the position on the board, which
 // may also be part of a variation or come from a FEN. The board always goes first.
@@ -91,7 +90,7 @@ public:
 
 signals:
     void stateChanged();
-    // Several results in quick succession are announced together, but always before the state changes.
+    // For every result of the engine. Several results from the cache are announced together.
     void progressChanged();
     void downloadChanged();
     void levelChanged();
@@ -113,19 +112,20 @@ private:
     };
 
     void reset();
+    void resetIfReplaced();
     void adoptChoice();
     void useRemembered();
     void announceProgress();
     void finishProgress();
     SearchSettings settingsFor(const Search &search) const;
     void searchNext();
-    std::optional<Search> nextSearch();
-    bool isKnown(NodeId id);
+    std::optional<Search> nextSearch() const;
+    std::optional<Analysis> knownWithoutEngine(const Search &search);
     bool hasEnoughLines(NodeId id) const;
     const Analysis *known(NodeId id) const;
     void store(NodeId id, const Analysis &analysis);
     void storeResult(const Search &search, const Analysis &analysis);
-    void showPosition();
+    void updatePosition();
     void setPosition(const Analysis &analysis, bool complete);
     void setDownload(double share);
     void setState(State state, const QString &errorText = {});
@@ -137,6 +137,7 @@ private:
     GameSession *const session_;
     AnalysisSettings *const settings_;
     PositionAnalyzer *const analyzer_;
+    const core::Game::Node *shownStart_ = nullptr; // tells games apart
     State state_ = Idle;
     QString errorText_;
     Level level_ = Normal;
@@ -145,7 +146,7 @@ private:
     QString usedEngine_;
     bool followsBoard_ = false;
     double download_ = -1;
-    QTimer progressPause_;
+    bool bundling_ = false; // progressChanged() has to wait
     bool progressPending_ = false;
 
     // Always with the same number of variations, so that the classes do not depend on what was on the board.

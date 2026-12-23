@@ -115,20 +115,23 @@ Limits:
 
 | Class | Rule, the first one that applies counts |
 |---|---|
+| Best | Checkmate on the board |
 | Theory | The position is in the opening list, and the move is not a blunder |
-| Brilliant | Loses at most 0.02 and offers a piece. Afterwards the player has at least 0.45. The best other move has less than 0.90. There is more than one legal move |
-| Great | The first choice of the engine, all other moves lose more than 0.10. The player has at least 0.45, but less than 0.90 without this move. Recaptures and captures that simply win material do not count |
-| Best | The first choice of the engine, checkmate, or an equally fast mate |
+| Brilliant | Loses at most 0.02 and offers a piece. Afterwards the player has at least 0.45. Without this move the player would not already be completely winning |
+| Great | The first choice of the engine, all other moves lose more than 0.10. The player has at least 0.45, but would not already be completely winning without this move. The only legal move, recaptures and captures that simply win material do not count |
+| Best | The first choice of the engine, or an equally fast mate |
 | Miss | The opponent has just lost more than 0.10, which gave the player at least 0.70. The move loses more than 0.10 of that and falls below 0.70, but ends at most 0.10 below the position before the mistake |
 | Excellent, good, inaccuracy, mistake, blunder | Loses at most 0.02, 0.05, 0.10, 0.20, or more |
 
-The thresholds of the last row are published by Chess.com. For brilliant, great and miss it only publishes descriptions, so their numbers are our own.
+The thresholds of the last row are published by Chess.com. For brilliant, great and miss it only publishes descriptions, so their numbers are our own. A player is **completely winning** with 0.90 or with six pawns, whichever is reached first. For weak players 0.90 alone would take eleven pawns.
 
 A move **offers a piece** if the opponent can win material by captures alone, and
 
 - the player loses more than the pawns gained in return, and at least the difference between a rook and a minor piece,
 - another legal move would have avoided that,
-- the offer is real: if the opponent takes at once in the engine's line, the player does not have the material back after five half-moves. This does not matter if the line leads to mate.
+- the offer is real: if the opponent takes the offered piece at once in the engine's line, the player does not have the material back after nine half-moves. If the opponent takes a smaller piece instead, the offer stays real. All of this does not matter if the line leads to mate.
+
+A pawn that the opponent may promote is not an offered piece.
 
 **Accuracy** follows [Lichess](https://github.com/lichess-org/lila/blob/a4c507bdc016eb3a74fdec4f8d8418fa16cdf0ba/modules/analyse/src/main/AccuracyPercent.scala), including the weights for volatile phases and the harmonic mean. The rating does not matter. Chess.com keeps its own formula secret. In 64 games by strong players, our values differed by 3.6 points on average, without a bias. A single blunder in a short game can lower ours much more.
 
@@ -145,7 +148,7 @@ A move **offers a piece** if the opponent can win material by captures alone, an
 - **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends the engine and removes all results. `PositionAnalyzer` is the only place that creates an engine, and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
 - **Failures:** After a crash the engine restarts, at most twice in a row. Then the state is `Failed`, and `start()` tries again. If only a move that was tried out fails, the state stays, `errorText` explains it, and `retry()` tries again.
 - **Another level or engine:** A running analysis begins again. Results that are complete or paused stay, `outdated` is true, and only `start()` replaces them.
-- **Signals:** `progressChanged()` is sent at most every 50 ms, and always before the state changes. Results from the cache are taken over in batches of a few milliseconds, otherwise a long game that is opened again would take seconds.
+- **Signals:** Whoever receives one may read and call everything, so all values are final before the first signal. Results from the cache are taken over in batches of a few milliseconds with one `progressChanged()` each, otherwise a long game that is opened again would take seconds.
 - **Cache:** Results are stored in one file of at most 8 MB in the cache folder of the system, separately for each engine version, limit and number of variations. Damaged parts are dropped. In the browser, results only stay in memory.
 
 | Level | Depth | Time per position | On phones and in the browser |

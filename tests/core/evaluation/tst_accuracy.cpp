@@ -18,6 +18,7 @@ private slots:
     void ratesMoves();
     void ratesGamesLikeLichess_data();
     void ratesGamesLikeLichess();
+    void weighsLongGames();
     void needsMoves();
 };
 
@@ -110,6 +111,18 @@ void TestAccuracy::ratesGamesLikeLichess()
     const GameAccuracy accuracy = gameAccuracy(chances, whiteBegins ? Color::White : Color::Black);
     QVERIFY2(std::abs(accuracy.white.value() - white) <= whiteTolerance, qPrintable(QString::number(*accuracy.white)));
     QVERIFY2(std::abs(accuracy.black.value() - black) <= blackTolerance, qPrintable(QString::number(*accuracy.black)));
+}
+
+// Lichess only tests even games, in which the weights hardly matter. These values come from a line by line
+// translation of its source code to Python. With 100 moves, the window has its greatest size.
+void TestAccuracy::weighsLongGames()
+{
+    std::vector<double> chances{winPercent(Centipawns{15})};
+    for (int i = 1; i <= 100; ++i)
+        chances.push_back(winPercent(Centipawns{i * i * 7 % 301 - 150}));
+    const GameAccuracy accuracy = gameAccuracy(chances, Color::White);
+    QCOMPARE(accuracy.white.value(), 82.48416389625322);
+    QCOMPARE(accuracy.black.value(), 83.65284288045865);
 }
 
 void TestAccuracy::needsMoves()

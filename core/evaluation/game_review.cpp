@@ -72,12 +72,12 @@ GameAccuracy reviewAccuracy(const Game &game, Evaluations evaluations)
 
 std::optional<Opening> openingAt(const Game &game, Game::NodeId id)
 {
-    while (id != Game::kStart) {
-        if (const std::optional<Opening> opening = findOpening(game.node(id).position))
-            return opening;
+    std::optional<Opening> opening = findOpening(game.node(id).position);
+    while (!opening && id != Game::kStart) {
         id = game.node(id).parent;
+        opening = findOpening(game.node(id).position);
     }
-    return std::nullopt;
+    return opening;
 }
 
 } // namespace core

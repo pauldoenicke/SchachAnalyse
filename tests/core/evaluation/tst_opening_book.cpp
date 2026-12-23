@@ -59,6 +59,12 @@ void TestOpeningBook::namesOpenings_data()
     QTest::newRow("transposition after leaving the list")
         << QByteArray("1. Nf3 d5 2. Ng1 Nf6 3. d4 Ng8 4. c4 *") << "D06 Queen's Gambit";
     QTest::newRow("last volume") << QByteArray("1. d4 Nf6 2. c4 e6 3. g3 *") << "E00 Catalan Opening";
+    QTest::newRow("custom start in the list")
+        << QByteArray("[SetUp \"1\"]\n[FEN \"rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3\"]\n\n*")
+        << "C41 Philidor Defense";
+    QTest::newRow("moves after a custom start")
+        << QByteArray("[SetUp \"1\"]\n[FEN \"rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3\"]\n\n1. h4 h5 *")
+        << "C41 Philidor Defense";
     QTest::newRow("no move") << QByteArray("[Event \"Test\"]\n\n*") << "";
 }
 

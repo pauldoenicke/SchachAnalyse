@@ -4,7 +4,7 @@ For a new session that does not know the previous chat. Rules are in [CLAUDE.md]
 
 ## Where we stand
 
-- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 5 are implemented and reviewed.** The Chess.com search has its view. In work are work package 6 and, after it, a wish of the user: the filters of the game list have to be easier to find. Show an input for the opponent and quick choices (result, color, time control) directly above the list, label the button for all filters, apply quick choices immediately. Everything on real devices is still open, including the test of the `.ipa` on the iPhone.
+- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 6 are implemented and reviewed.** The Chess.com search has its view. Work package 6 is implemented: move classes, accuracy, openings, bar, graph, engine lines, quick filters above the list of games. Next: work package 7 (coach), its logic is in work on `feature/coach`.
 - The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
 - The repo is still private. The user will make it public themselves later. Until then, we work as if it already were.
 - "Keep my email addresses private" is on, according to the user. The check at every merge is in CLAUDE.md.
@@ -71,6 +71,8 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **First package build on 2026-12-22:** Windows (including installation and start), Android and browser build, only the upload failed because the account's artifact storage was full. Linux builds, the check of the AppImage has been corrected since, but has not run again. macOS and iPhone were never started, GitHub had no Mac machine free.
 - **Next package build only when the app exists** (wish of the user, free quota). Errors of the systems are then fixed together.
 - **Not checked:** mockup in Safari and Firefox, 200 % font size, screen reader.
+
+- **Known limit of the move classes:** A sacrifice whose material comes back within nine half-moves counts as a sham sacrifice. Lasker–Bauer 1889, 15. Bxh7+ is therefore only "best move". Tune the rules with more games later.
 
 ## Decisions by the user
 

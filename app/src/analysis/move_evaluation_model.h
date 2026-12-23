@@ -82,7 +82,8 @@ public:
     // side: 0 for White, 1 for Black
     Q_INVOKABLE int count(int side, MoveEvaluation::Class moveClass) const;
 
-    // Starts again without evaluations. The game must stay alive until the next call.
+    // Starts again without evaluations. The game must stay alive until the next call. If it is replaced before,
+    // only show() and what QML can call are allowed.
     void show(const core::Game &game);
     void setAnalysis(int row, const Analysis &analysis);
     int evaluatedCount() const { return evaluatedCount_; }
@@ -95,5 +96,6 @@ private:
     const core::Game *game_ = nullptr;
     std::vector<std::optional<core::Evaluation>> evaluations_;
     QList<MoveEvaluation> rows_;
+    core::Color firstToMove_ = core::Color::White;
     int evaluatedCount_ = 0;
 };

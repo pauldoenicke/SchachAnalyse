@@ -67,23 +67,31 @@ int MoveEvaluationModel::next(int node, int side, MoveEvaluation::Class moveClas
 
 int MoveEvaluationModel::sideOf(int row) const
 {
-    return static_cast<int>(game_->node(game_->mainLine()[row - 1]).position.sideToMove());
+    // Not from the game, because it may already be another one with fewer moves.
+    return (static_cast<int>(firstToMove_) + row - 1) % 2;
 }
 
 int MoveEvaluationModel::count(int side, MoveEvaluation::Class moveClass) const
 {
     int count = 0;
-    for (int row = 1; row < static_cast<int>(rows_.size()); ++row)
-        count += rows_[row].moveClass == moveClass && sideOf(row) == side;
+    const int first = static_cast<int>(firstToMove_) == side ? 1 : 2;
+    for (qsizetype row = first; row < rows_.size(); row += 2)
+        count += rows_[row].moveClass == moveClass;
     return count;
 }
 
 void MoveEvaluationModel::show(const core::Game &game)
 {
+    // Empty before anybody is notified, because the lock must not leave a chance to read the old results.
+    evaluatedCount_ = 0;
+    evaluations_.clear();
+    for (MoveEvaluation &row : rows_)
+        row = {.node = row.node};
+
     beginResetModel();
     game_ = &game;
-    evaluatedCount_ = 0;
-    evaluations_.assign(game.mainLine().size(), std::nullopt);
+    firstToMove_ = game.node(core::Game::kStart).position.sideToMove();
+    evaluations_.resize(game.mainLine().size());
     rows_.clear();
     for (const core::Game::NodeId id : game.mainLine())
         rows_.append({.node = static_cast<int>(id)});

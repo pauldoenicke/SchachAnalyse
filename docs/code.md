@@ -87,7 +87,7 @@ Repeater {
 }
 ```
 
-`GameAnalysis.moves.count(0, MoveEvaluation.Brilliant)` counts the moves of White, `count(1, …)` those of Black. Both values have to be read again after `progressChanged()`, which bundles several results. `moves` reports every single one with `dataChanged()`. Unknown numbers are -1. A binding only does that if it really uses a property with this signal: `GameAnalysis.evaluatedCount > 0 ? GameAnalysis.moves.count(0, …) : 0`.
+`GameAnalysis.moves.count(0, MoveEvaluation.Brilliant)` counts the moves of White, `count(1, …)` those of Black. Both values have to be read again after `progressChanged()`, which bundles results from the cache. `moves` reports every single one with `dataChanged()`. Unknown numbers are -1. A binding only does that if it really uses a property with this signal: `GameAnalysis.evaluatedCount > 0 ? GameAnalysis.moves.count(0, …) : 0`.
 
 `APP_VERSION` and `APP_ID` come from the top-level `CMakeLists.txt` as compile definitions.
 
@@ -221,7 +221,7 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `app/analysis/tst_analysis_cache.cpp` | Stored results, damaged and foreign files, size limit |
 | `app/analysis/tst_opera_game.cpp` | The Opera Game from PGN to accuracy with the real Stockfish |
 | `core/rules/` | Move generation against published perft results, special moves, ends of the game |
-| `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples, openings, accuracy against the tests of Lichess |
+| `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples from historical games (`known_moves.h`), openings, accuracy against the tests of Lichess |
 | `core/game/` | Tree of moves, repetitions, draw claims and when a game is finished |
 | `core/notation/` | FEN, UCI, SAN and PGN, damaged and huge input, random changes with a fixed seed |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |

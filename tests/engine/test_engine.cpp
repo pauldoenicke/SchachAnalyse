@@ -96,7 +96,7 @@ int main(int argc, char *argv[])
                 replyRubbish();
             // Whoever is to move wins, so every move misses that.
             replyInfo(mode == "mates" ? "mate 3" : "cp 30");
-            if (mode == "crashes")
+            if (mode == "crashes" || (mode == "crashes-later" && searches == 2))
                 std::_Exit(42);
             if (mode == "hangs")
                 hang();
