@@ -17,17 +17,21 @@ ApplicationWindow {
     readonly property bool stacked: !lyingPhone && textWidth <= 980
     readonly property bool iconsOnly: lyingPhone || textWidth <= 1120
 
-    // Name of the view next to or below the board: analysis, load or appearance
+    // Name of the view next to or below the board: analysis, load, appearance or analysisSettings
     property string view: "analysis"
     // Height of the keyboard on the screen, which covers the lower part of the window
     property real keyboardHeight: Qt.inputMethod.visible
         ? Qt.inputMethod.keyboardRectangle.height / (Qt.platform.os === "android" ? Screen.devicePixelRatio : 1) : 0
 
     readonly property bool canGoBack: GameSession.promotionSquare >= 0 || GameLoader.choices.count > 0
-        || view !== "analysis" || actions.draw.checked || returnsToResults
+        || view !== "analysis" || coversBoard || actions.draw.checked || returnsToResults
     // The game was opened from the results of the search, so going back leads there. Only once,
     // otherwise the back gesture could never leave the app.
     property bool returnsToResults: false
+    // Overview and variations are shown instead of the board, because there is no space below it.
+    property bool wantsOverview: false
+    property bool choseMove: false
+    readonly property bool coversBoard: wantsOverview && content.tight && view === "analysis" && !GameAnalysis.locked
     onViewChanged: {
         if (view === "load")
             returnsToResults = false;
@@ -60,6 +64,8 @@ ApplicationWindow {
             loadPage.leaveResults();
         else if (view !== "analysis")
             view = "analysis";
+        else if (coversBoard)
+            wantsOverview = false;
         else if (actions.draw.checked)
             actions.draw.checked = false;
         else if (returnsToResults)
@@ -130,6 +136,9 @@ ApplicationWindow {
     Commands {
         id: actions
 
+        // The arrow is on the board.
+        onShowsBestMoveChanged: root.wantsOverview = false
+
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave
         blocked: question.visible || loadPage.filterOpen
@@ -146,6 +155,7 @@ ApplicationWindow {
             loadPage.openFilter();
         }
         onAppearanceRequested: root.view = "appearance"
+        onAnalysisSettingsRequested: root.view = "analysisSettings"
         onFlipRequested: board.flip()
         onFullScreenRequested: root.visibility = root.visibility === Window.FullScreen ? Window.AutomaticVisibility : Window.FullScreen
         onQuitRequested: root.close()
@@ -176,13 +186,50 @@ ApplicationWindow {
 
         function onGameChanged() {
             root.view = "analysis";
+            root.wantsOverview = false;
+            actions.showsBestMove = false;
             saveProblem.text = "";
+        }
+        // The move that was chosen has to be visible. While dragging through the graph, it has to stay, though.
+        function onPositionChanged() {
+            if (analysisPage.choosing)
+                root.choseMove = true;
+            else
+                root.wantsOverview = false;
         }
         function onReplacementPendingChanged() {
             if (GameSession.replacementPending)
                 question.open();
             else if (!root.leaving)
                 question.close();
+        }
+    }
+
+    Connections {
+        target: GameAnalysis
+
+        function onLockedChanged() {
+            actions.showsBestMove = false;
+            if (GameAnalysis.locked && root.view === "analysisSettings")
+                root.view = "analysis";
+        }
+    }
+    Connections {
+        // Saves the battery while the app is not visible.
+        property bool interrupted: false
+
+        target: Application
+        enabled: root.phone
+
+        function onStateChanged() {
+            if (Application.state === Qt.ApplicationActive) {
+                if (interrupted && GameAnalysis.state === GameAnalysis.Paused)
+                    GameAnalysis.start();
+                interrupted = false;
+            } else if (GameAnalysis.state === GameAnalysis.Running) {
+                interrupted = true;
+                GameAnalysis.pause();
+            }
         }
     }
 
@@ -244,7 +291,7 @@ ApplicationWindow {
         visible: !(root.stacked && root.keyboardHeight > 0)
         atBottom: root.stacked
         iconsOnly: root.iconsOnly && !root.stacked
-        current: root.view
+        current: root.view === "analysisSettings" ? "analysis" : root.view
         showsResults: loadPage.showsResults
         onChosen: view => root.view = view
     }
@@ -254,11 +301,15 @@ ApplicationWindow {
 
         readonly property real gap: root.stacked || root.lyingPhone ? 8 : 16
         // The rest of the height belongs to the board.
-        readonly property real panelMinimum: root.view === "analysis" ? Math.max(Theme.px(110) + 80, height * 0.26) : height * 0.5
+        readonly property real panelMinimum: root.view === "analysis" ? Math.max(Theme.px(110) + 80, height * 0.33) : height * 0.5
         // With little space, controls and one move are enough, so that the board stays usable.
         readonly property real panelSmallest: root.view === "analysis" ? Theme.px(40) + 72 : panelMinimum
         readonly property real boardUsable: Math.min(280, width - 2 * gap)
         readonly property bool dense: height - (root.stacked ? panelSmallest : gap) - 2 * Theme.px(root.lyingPhone ? 36 : 44) < boardUsable
+
+        // Height of the space for moves and results while the board is visible
+        readonly property real besideBoard: height - 2 * gap - (root.stacked ? board.height : 0) - 2 * panel.inset - panel.reserved
+        readonly property bool tight: besideBoard < Theme.px(230)
 
         x: root.stacked ? 0 : navigation.width
         width: parent.width - x
@@ -267,31 +318,36 @@ ApplicationWindow {
         BoardView {
             id: board
 
-            readonly property real panelWidth: Math.max(Math.min(content.width * 0.4, Theme.px(420)), 280)
+            // Seven buttons have to fit into the panel. On a lying phone the board leaves enough space for that.
+            readonly property real panelWidth: Math.max(Math.min(content.width * 0.4, Theme.px(420)),
+                                                        root.lyingPhone ? Math.min(content.width * 0.5, 7 * Theme.touchSize + 40) : 280)
 
             x: content.gap
             y: root.stacked ? 0 : content.gap / 2
             width: root.stacked ? content.width - 2 * content.gap : content.width - panelWidth - 3 * content.gap
-            height: root.stacked ? Math.min(width + 2 * rowHeight,
+            height: root.stacked ? Math.min(width + 2 * rowHeight + barSpace,
                                             Math.max(content.height - content.panelMinimum,
                                                      Math.min(content.boardUsable + 2 * rowHeight, content.height - content.panelSmallest)))
                                  : content.height - content.gap
             // Loading a game needs the space for text and keyboard. The settings only show a board that is large enough.
-            visible: !root.stacked || root.view === "analysis" || (root.view === "appearance" && boardSize >= 200)
+            visible: !root.coversBoard && (!root.stacked || root.view === "analysis" || (root.view !== "load" && boardSize >= 200))
             dense: content.dense
+            barMayLie: root.stacked
             compact: root.lyingPhone
             drawingMode: actions.draw.checked
             drawingColor: analysisPage.drawingColor
+            showsBestMove: actions.showsBestMove && !GameAnalysis.locked
         }
 
         Rectangle {
             id: panel
 
+            readonly property int inset: root.stacked || root.lyingPhone ? 8 : 16
             readonly property real below: board.visible ? board.height + content.gap : content.gap
             // Space for the notice below the pages. A small panel is covered instead, the board never.
             readonly property real reserved: loading.visible && height >= Theme.px(230) ? loading.height + 8 : 0
 
-            x: root.stacked ? content.gap : board.x + board.width + content.gap
+            x: root.stacked || !board.visible ? content.gap : board.x + board.width + content.gap
             y: root.stacked ? below : content.gap
             width: content.width - x - content.gap
             height: content.height - y - content.gap
@@ -301,13 +357,23 @@ ApplicationWindow {
             AnalysisPage {
                 id: analysisPage
 
-                anchors { fill: parent; margins: root.stacked || root.lyingPhone ? 8 : 16; bottomMargin: anchors.margins + panel.reserved }
+                anchors { fill: parent; margins: panel.inset; bottomMargin: anchors.margins + panel.reserved }
                 visible: root.view === "analysis"
                 commands: actions
                 controlsAtBottom: root.stacked || root.lyingPhone
                 // On a narrow window the navigation leads there and the space belongs to the moves.
                 offersResults: GameLoader.fromSearch && !root.stacked
                 drawingMode: actions.draw.checked
+                tight: content.tight
+                coversBoard: root.coversBoard
+                onCoverRequested: root.wantsOverview = true
+                onChoosingChanged: {
+                    if (choosing || !root.choseMove)
+                        return;
+                    root.choseMove = false;
+                    root.wantsOverview = false;
+                }
+                onBack: root.goBack()
             }
             LoadPage {
                 id: loadPage
@@ -337,6 +403,14 @@ ApplicationWindow {
                     if (root.desktop)
                         WindowPlacement.reset(root);
                 }
+            }
+            AnalysisSettingsPage {
+                anchors { fill: parent; bottomMargin: panel.reserved }
+                visible: root.view === "analysisSettings"
+                canGoBack: true
+                backText: qsTr("Zurück zur Analyse")
+                commands: actions
+                onBack: root.goBack()
             }
             LoadingNotice {
                 id: loading

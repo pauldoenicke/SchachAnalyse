@@ -2157,6 +2157,9 @@ tl::expected 41d3e1f48d682992a2230b2a715bca38b848b269
 License: Creative Commons Zero v1.0 Universal
 To the extent possible under law, Sy Brand has waived all copyright and related or neighboring rights to the expected library. This work is published from: United Kingdom.
 
+Names of chess openings from lichess-org/chess-openings, 2026-11-20
+License: CC0 1.0 Universal
+
 --------------------------------------------------------------------------------
 Creative Commons Legal Code
 

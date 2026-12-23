@@ -86,14 +86,25 @@ void GameSearch::setFilter(const GameFilter &filter)
         emit filterChanged();
         return;
     }
+    // A month that is on its way helps every filter. Asking for it again with every change would be a flood
+    // of requests while somebody tries out filters.
+    const ChessComApi::RequestId running = std::exchange(m_request, 0);
     beginStep(State::Loading);
+    m_request = running;
     const quint64 step = m_step;
     beginResetModel();
     m_rows.clear();
     m_nextMonth = 0;
     endResetModel();
-    if (m_step == step)
+    if (m_step == step && running == 0) {
         loadNextStep();
+    } else if (m_step == step) {
+        m_targetRows = rowsPerStep;
+        m_remainingRequests = requestsPerStep;
+        appendRows();
+        if (m_step == step)
+            emit changed();
+    }
     emit filterChanged();
 }
 

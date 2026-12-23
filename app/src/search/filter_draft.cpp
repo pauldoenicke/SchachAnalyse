@@ -85,7 +85,7 @@ QVariantList FilterDraft::groups() const
 
 void FilterDraft::toggle(int group, int flag)
 {
-    filter_.*filterGroups().at(group).flags ^= flag;
+    toggleFilter(filter_, group, flag);
     emit groupsChanged();
 }
 
@@ -133,6 +133,48 @@ void FilterDraft::setProblem(const QString &problem)
 {
     problem_ = problem;
     emit changed();
+}
+
+QVariantList quickFilters(const GameFilter &filter)
+{
+    QVariantList quick;
+    const QList<Group> groups = filterGroups();
+    for (int group = 0; group < groups.size(); ++group) {
+        if (groups[group].flags == &GameFilter::ratings)
+            continue;
+        for (const Option &option : groups[group].options) {
+            // Rare, only in the sheet
+            if (groups[group].flags == &GameFilter::outcomes && option.flag == GameSummary::Aborted)
+                continue;
+            quick.append(QVariantMap{{"text", option.text}, {"group", group}, {"flag", option.flag},
+                                     {"chosen", (filter.*groups[group].flags & option.flag) != 0}});
+        }
+    }
+    return quick;
+}
+
+void toggleFilter(GameFilter &filter, int group, int flag)
+{
+    filter.*filterGroups().at(group).flags ^= flag;
+}
+
+GameFilter withoutQuickFilters(GameFilter filter)
+{
+    filter.opponent.clear();
+    filter.outcomes &= GameSummary::Aborted;
+    filter.colors = 0;
+    filter.timeClasses = 0;
+    return filter;
+}
+
+int filterCount(const GameFilter &filter)
+{
+    int count = !filter.opponent.trimmed().isEmpty() + (filter.from.isValid() || filter.to.isValid());
+    for (const Group &group : filterGroups()) {
+        for (const Option &option : group.options)
+            count += (filter.*group.flags & option.flag) != 0;
+    }
+    return count;
 }
 
 QStringList filterTexts(const GameFilter &filter)

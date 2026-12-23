@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Window
 
 // The games of a player on Chess.com. The page stays alive while a game is analyzed, so the list
 // keeps its position.
@@ -14,15 +15,19 @@ ColumnLayout {
     property real coveredBottom: 0
     readonly property bool filterOpen: sheet.visible
     // Not enough height for permanent areas above and below the list, so they scroll with it.
-    readonly property bool cramped: height < Theme.px(420)
+    // The keyboard on the screen does not count, otherwise it would take the text field away.
+    readonly property bool cramped: height + coveredBottom < Theme.px(420)
     // Row that was opened last
     property int openedRow: -1
 
     readonly property alias list: list
 
     signal back
+    signal submitFilters
 
     function openFilter() {
+        // Includes what is still being typed.
+        root.submitFilters();
         PlayerSearch.editFilter();
         sheet.open();
     }
@@ -55,9 +60,13 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    GridLayout {
+        // Large text on a phone. The heading gets a line of its own.
+        readonly property bool narrow: root.width < Theme.px(280)
+
         Layout.fillWidth: true
-        spacing: 6
+        columnSpacing: 6
+        rowSpacing: 4
 
         IconButton {
             text: qsTr("Zurück zur Eingabe")
@@ -65,19 +74,33 @@ ColumnLayout {
             onClicked: root.back()
         }
         AppText {
+            Layout.row: parent.narrow ? 1 : 0
+            Layout.column: parent.narrow ? 0 : 1
+            Layout.columnSpan: parent.narrow ? 3 : 1
             Layout.fillWidth: true
+            wrapMode: parent.narrow ? Text.NoWrap : Text.Wrap
+            fontSizeMode: parent.narrow ? Text.HorizontalFit : Text.FixedSize
+            minimumPixelSize: 12
             text: qsTr("Partien von %1").arg(PlayerSearch.player)
             font.pixelSize: Theme.px(18)
             font.weight: Font.ExtraBold
             Accessible.role: Accessible.Heading
             Accessible.name: text
         }
-        IconButton {
-            text: qsTr("Partien filtern")
-            icon.source: "qrc:/icons/search/filter.svg"
-            primary: PlayerSearch.filters.length > 0
+        FilterButton {
+            Layout.row: 0
+            Layout.column: 2
+            Layout.alignment: Qt.AlignRight
             onClicked: root.openFilter()
         }
+    }
+    ProgressLine {
+        Layout.fillWidth: true
+        implicitHeight: 4
+        // Otherwise the progress is at the end of the list, where nobody sees it.
+        visible: root.cramped && PlayerSearch.loading
+        value: PlayerSearch.progress
+        Accessible.name: PlayerSearch.progressText
     }
     MessageBox {
         Layout.fillWidth: true
@@ -89,102 +112,119 @@ ColumnLayout {
     Loader {
         Layout.fillWidth: true
         active: !root.cramped
-        visible: active && item.needed
+        visible: active
         sourceComponent: hints
     }
-    ListView {
-        id: list
-
-        // Only shows the focus while the keyboard is used. The tab key that leads here is released here.
-        property bool byKeyboard: false
-
-        function takeFocus() {
-            forceActiveFocus(Qt.OtherFocusReason);
-        }
-
+    Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        model: PlayerSearch.results
         clip: true
-        spacing: 6
-        reuseItems: true
-        activeFocusOnTab: true
-        boundsBehavior: Flickable.StopAtBounds
-        highlightMoveDuration: 0
-        Accessible.role: Accessible.List
-        Accessible.name: qsTr("Gefundene Partien")
-        ScrollBar.vertical: ScrollBar {}
 
-        onActiveFocusChanged: {
-            if (!activeFocus)
-                byKeyboard = false;
+        Loader {
+            id: scrollingHints
+
+            // Scrolls with the list, but is no part of it. Otherwise the list would take the focus away while
+            // somebody types a name.
+            z: 1
+            y: list.originY - list.contentY
+            width: parent.width
+            height: active ? implicitHeight : 0
+            active: root.cramped
+            sourceComponent: hints
         }
-        Keys.onReleased: event => {
-            byKeyboard = true;
-            event.accepted = false;
-        }
-        Keys.onPressed: event => {
-            byKeyboard = true;
-            const page = Math.max(1, Math.floor(height / 90));
-            switch (event.key) {
-            case Qt.Key_Return:
-            case Qt.Key_Enter:
-            case Qt.Key_Space:
-                if (currentIndex >= 0)
-                    root.openRow(currentIndex);
-                break;
-            case Qt.Key_PageDown:
-                currentIndex = Math.min(count - 1, currentIndex + page);
-                break;
-            case Qt.Key_PageUp:
-                currentIndex = Math.max(Math.min(count - 1, 0), currentIndex - page);
-                break;
-            default:
+        ListView {
+            id: list
+
+            // Only shows the focus while the keyboard is used. The tab key that leads here is released here.
+            property bool byKeyboard: false
+
+            function takeFocus() {
+                forceActiveFocus(Qt.OtherFocusReason);
+            }
+
+            anchors.fill: parent
+            model: PlayerSearch.results
+            clip: true
+            spacing: 6
+            reuseItems: true
+            activeFocusOnTab: true
+            boundsBehavior: Flickable.StopAtBounds
+            highlightMoveDuration: 0
+            Accessible.role: Accessible.List
+            Accessible.name: qsTr("Gefundene Partien")
+            ScrollBar.vertical: ScrollBar {}
+
+            onActiveFocusChanged: {
+                if (!activeFocus)
+                    byKeyboard = false;
+            }
+            Keys.onReleased: event => {
+                byKeyboard = true;
                 event.accepted = false;
-                return;
             }
-            event.accepted = true;
-        }
-
-        header: Column {
-            property real knownHeight: 0
-
-            // What appears above the first row must not stay out of sight.
-            onHeightChanged: {
-                if (list.contentY <= 1 - knownHeight)
-                    Qt.callLater(list.positionViewAtBeginning);
-                knownHeight = height;
+            Keys.onPressed: event => {
+                byKeyboard = true;
+                const page = Math.max(1, Math.floor(height / 90));
+                switch (event.key) {
+                case Qt.Key_Return:
+                case Qt.Key_Enter:
+                case Qt.Key_Space:
+                    if (currentIndex >= 0)
+                        root.openRow(currentIndex);
+                    break;
+                case Qt.Key_PageDown:
+                    currentIndex = Math.min(count - 1, currentIndex + page);
+                    break;
+                case Qt.Key_PageUp:
+                    currentIndex = Math.max(Math.min(count - 1, 0), currentIndex - page);
+                    break;
+                default:
+                    event.accepted = false;
+                    return;
+                }
+                event.accepted = true;
             }
-            width: list.width
-            bottomPadding: 6
-            spacing: 8
 
-            Loader {
-                width: parent.width
+            header: Column {
+                property real knownHeight: 0
+
+                // What appears above the first row must not stay out of sight.
+                onHeightChanged: {
+                    if (list.contentY <= 1 - knownHeight)
+                        Qt.callLater(list.positionViewAtBeginning);
+                    knownHeight = height;
+                }
+                width: list.width
+                bottomPadding: 6
+                spacing: 8
+
+                // Space for the filters, which lie above the list
+                Item {
+                    width: parent.width
+                    height: scrollingHints.height
+                    visible: height > 0
+                }
+                EmptyResults {
+                    width: parent.width
+                    visible: list.count === 0
+                    onNameRequested: root.back()
+                }
+            }
+            footer: Loader {
+                width: list.width
                 active: root.cramped
                 visible: active && item.needed
-                sourceComponent: hints
+                sourceComponent: status
             }
-            EmptyResults {
-                width: parent.width
-                visible: list.count === 0
-                onNameRequested: root.back()
-            }
-        }
-        footer: Loader {
-            width: list.width
-            active: root.cramped
-            visible: active && item.needed
-            sourceComponent: status
-        }
-        delegate: SearchResult {
-            width: list.width - 10
-            focused: ListView.isCurrentItem && list.activeFocus && list.byKeyboard
-            opening: GameLoader.busy && index === root.openedRow
-            onClicked: {
-                list.takeFocus();
-                list.byKeyboard = false;
-                root.openRow(index);
+            delegate: SearchResult {
+                width: list.width - 10
+                focused: ListView.isCurrentItem && list.activeFocus && list.byKeyboard
+                opening: GameLoader.busy && index === root.openedRow
+                onClicked: {
+                    list.takeFocus();
+                    list.byKeyboard = false;
+                    root.openRow(index);
+                }
             }
         }
     }
@@ -208,13 +248,24 @@ ColumnLayout {
         id: hints
 
         ColumnLayout {
-            readonly property bool needed: PlayerSearch.notice || PlayerSearch.filters.length > 0
-
             spacing: 6
 
+            QuickFilters {
+                id: quick
+
+                Layout.fillWidth: true
+                oneLine: root.stacked || root.cramped
+            }
+            Connections {
+                target: root
+
+                function onSubmitFilters() {
+                    quick.submit();
+                }
+            }
             FilterSummary {
                 Layout.fillWidth: true
-                onEditRequested: root.openFilter()
+                onClicked: root.openFilter()
             }
             AppText {
                 Layout.fillWidth: true

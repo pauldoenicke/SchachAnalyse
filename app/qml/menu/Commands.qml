@@ -17,6 +17,7 @@ QtObject {
     signal resultsRequested
     signal filterRequested
     signal appearanceRequested
+    signal analysisSettingsRequested
     signal fullScreenRequested
     signal quitRequested
     signal flipRequested
@@ -109,6 +110,65 @@ QtObject {
         listening: root.listening
         enabled: !GameSession.atEnd
         onTriggered: GameSession.goToEnd()
+    }
+
+    // Nothing about the evaluation works while it is locked.
+    readonly property bool canAnalyze: !GameAnalysis.locked
+    property bool showsBestMove: false
+
+    readonly property Command analyze: Command {
+        readonly property bool single: GameAnalysis.positionCount === 1
+
+        text: GameAnalysis.state === GameAnalysis.Running ? qsTr("Analyse anhalten")
+            : GameAnalysis.outdated ? qsTr("Neu analysieren")
+            : GameAnalysis.state === GameAnalysis.Paused ? qsTr("Analyse fortsetzen")
+            : GameAnalysis.state === GameAnalysis.Failed ? qsTr("Erneut versuchen")
+            : single ? qsTr("Stellung bewerten") : qsTr("Partie analysieren")
+        icon.source: "qrc:/icons/analysis/" + (GameAnalysis.state === GameAnalysis.Running ? "pause" : "start") + ".svg"
+        keys: "A"
+        listening: root.listening
+        enabled: root.canAnalyze && (GameAnalysis.state !== GameAnalysis.Finished || GameAnalysis.outdated) && !(single && GameAnalysis.followsBoard)
+        onTriggered: {
+            if (GameAnalysis.state === GameAnalysis.Running) {
+                GameAnalysis.pause();
+                return;
+            }
+            // Without classes, the variations are what there is to see.
+            if (!GameAnalysis.rated)
+                GameAnalysis.followsBoard = true;
+            if (!single)
+                GameAnalysis.start();
+        }
+    }
+    readonly property Command lines: Command {
+        text: GameAnalysis.followsBoard ? qsTr("Varianten ausblenden") : qsTr("Varianten anzeigen")
+        keys: "V"
+        listening: root.listening
+        enabled: root.canAnalyze
+        onTriggered: GameAnalysis.followsBoard = !GameAnalysis.followsBoard
+    }
+    readonly property Command bestMove: Command {
+        text: root.showsBestMove ? qsTr("Besten Zug ausblenden") : qsTr("Besten Zug zeigen")
+        icon.source: "qrc:/icons/analysis/best-move.svg"
+        keys: "B"
+        listening: root.listening
+        enabled: root.canAnalyze && (root.showsBestMove || GameAnalysis.position.lines.length > 0)
+        onTriggered: root.showsBestMove = !root.showsBestMove
+    }
+    readonly property Command bar: Command {
+        text: AnalysisSettings.showsBar ? qsTr("Bewertungsbalken ausblenden") : qsTr("Bewertungsbalken anzeigen")
+        keys: "W"
+        listening: root.listening
+        enabled: root.canAnalyze
+        onTriggered: AnalysisSettings.showsBar = !AnalysisSettings.showsBar
+    }
+    readonly property Command analysisSettings: Command {
+        text: qsTr("Analyse einstellen …")
+        icon.source: "qrc:/icons/analysis/settings.svg"
+        keys: "Ctrl+Shift+A"
+        listening: !root.blocked
+        enabled: root.canAnalyze
+        onTriggered: root.analysisSettingsRequested()
     }
 
     readonly property Command flip: Command {

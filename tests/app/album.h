@@ -9,7 +9,8 @@
 class Album
 {
 public:
-    Album(const QString &folder, const GameSourceSettings &sources) : folder_(folder), app_(sources)
+    explicit Album(const QString &folder, const GameSourceSettings &sources = AppWindow::withoutInternet(),
+                   const EngineProvider &engines = AppWindow::withoutEngine()) : folder_(folder), app_(sources, engines)
     {
         folder_.mkpath(QStringLiteral("."));
         app_.open();

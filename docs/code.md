@@ -10,6 +10,16 @@
 | `src/game/move_list_model.*` | `MoveListModel`: moves, variations, comments and result as rows |
 | `src/game/move_text.*` | Moves with German piece letters, comments without embedded commands |
 | `src/game/player.*` | `Player`: name, rating, clock and captured pieces at one position |
+| `src/analysis/game_analysis.*` | `GameAnalysis`: order of the searches, progress, lock, results for QML |
+| `src/analysis/move_evaluation_model.*` | `MoveEvaluationModel`: score, class, loss and best move for each position of the game |
+| `src/analysis/position_evaluation.*` | `PositionEvaluation`: score and variations of the position on the board as texts |
+| `src/analysis/position_analyzer.*` | `PositionAnalyzer`: one search at a time, start and restart of the engine |
+| `src/analysis/analysis_cache.*` | `AnalysisCache`: results in memory and on disk |
+| `src/analysis/analysis_level.*` | Depth, time, threads and memory for each level |
+| `src/analysis/analysis_settings.*` | `AnalysisSettings`: bar, number of variations, threads, memory and choice of Stockfish |
+| `src/analysis/engine_provider.h` | Where the engine comes from, replaced by the tests |
+| `src/analysis/engine_result.*` | Converts between the types of `core/` and `engine/` |
+| `src/analysis/engine_error_text.*` | Explains errors of the engine in German |
 | `src/board/board_model.*` | `BoardModel`: the 64 squares with piece, highlights and name for screen readers |
 | `src/board/board_drawing.*` | `BoardDrawing`: marked squares and arrows with their outline |
 | `src/board/piece_name.*` | File name and full name of a piece |
@@ -36,11 +46,11 @@
 | `src/menu/key_names.*` | Shortcuts as they are printed on a German keyboard |
 | `qml/Main.qml` | Main window with the layout for desktop, tablet and phone |
 | `qml/theme/` | `Theme.qml` with colors, sizes and durations, `Backdrop.qml` for the background |
-| `qml/board/` | Board with input by mouse, touch and keyboard, pieces, arrows, promotion, rows of the players |
-| `qml/analysis/` | Move list, controls and tools for drawing |
+| `qml/board/` | Evaluation bar and board with input by mouse, touch and keyboard, pieces, arrows, promotion, rows of the players |
+| `qml/analysis/` | Move list, controls, tools for drawing, and everything the analysis shows apart from the bar. `MoveClasses.qml` has names and symbols of the classes, `ClassIcon.qml` is the only component that draws them |
 | `qml/load/` | Loading and saving, choice of a game, questions about unsaved moves and the player of a linked game, file dialogs, drag and drop |
-| `qml/search/` | Games of a player on Chess.com, progress, messages and filter |
-| `qml/settings/` | Page for the appearance |
+| `qml/search/` | Games of a player on Chess.com, progress and messages. `QuickFilters.qml` lies above the list, `FilterSheet.qml` has all filters |
+| `qml/settings/` | Pages for the appearance and for the analysis |
 | `qml/menu/`, `qml/navigation/` | Commands, menu bar, switching between the views |
 | `qml/controls/` | Shared buttons, texts and pages |
 
@@ -60,7 +70,24 @@ session->setGame(game); // core::Game, shows its start, asks first if unsaved mo
 | `GameSession::gameChanged()` | Shows the board |
 | `GameLoader::gameShown(side)` | Turns the board to the side of the player whose game was opened |
 
-`loadWindow(engine, settings)` accepts other servers for Chess.com. The tests use that to talk to a local server.
+`loadWindow(engine, sources, engines)` accepts other servers for Chess.com and another engine. The tests use that to talk to a local server and to `tests/engine/test_engine.cpp`.
+
+Analysis in QML:
+
+```qml
+Button { text: qsTr("Analyse"); onClicked: GameAnalysis.start() }
+ProgressBar { value: GameAnalysis.progress; visible: GameAnalysis.state === GameAnalysis.Running }
+AppText { text: GameAnalysis.position.scoreText } // set followsBoard to evaluate without analyzing the game
+Repeater {
+    model: GameAnalysis.moves // row 0 is the start, row n the position after move n
+    delegate: Item {
+        required property moveEvaluation evaluation
+        visible: evaluation.moveClass === MoveEvaluation.Blunder
+    }
+}
+```
+
+`GameAnalysis.moves.count(0, MoveEvaluation.Brilliant)` counts the moves of White, `count(1, …)` those of Black. Both values have to be read again after `progressChanged()`, which bundles results from the cache. `moves` reports every single one with `dataChanged()`. Unknown numbers are -1. A binding only does that if it really uses a property with this signal: `GameAnalysis.evaluatedCount > 0 ? GameAnalysis.moves.count(0, …) : 0`.
 
 `APP_VERSION` and `APP_ID` come from the top-level `CMakeLists.txt` as compile definitions.
 
@@ -73,6 +100,13 @@ session->setGame(game); // core::Game, shows its start, asks first if unsaved mo
 | `rules/ending.h` | `Ending` applies automatically, `DrawClaims` only once a player claims the draw |
 | `game/game.h` | `Game`: headers, result, tree of moves, comments, annotation glyphs, clock times, repetitions |
 | `game/result.h` | `Result` and its text |
+| `evaluation/score.h` | `Score`: centipawns or mate, from White's point of view |
+| `evaluation/expected_points.h` | `expectedPoints()` of a score, depending on the rating |
+| `evaluation/move_class.h` | `classify()` with the thresholds and the rules for special moves |
+| `evaluation/sacrifice.h` | Recognizes offered pieces by calculating captures |
+| `evaluation/accuracy.h` | Accuracy of moves and players |
+| `evaluation/opening_book.h`, `evaluation/opening_list.h` | `isTheory()` and `findOpening()`, the list itself is generated by CMake |
+| `evaluation/game_review.h` | Applies all of this to a `Game`: `reviewMove()`, `reviewAccuracy()`, `openingAt()` |
 | `notation/fen.h` | `readFen()` with the reason for a rejection |
 | `notation/uci.h`, `notation/san.h` | Read and write moves. SAN is read tolerantly, but only unambiguous legal moves are accepted |
 | `notation/pgn_reader.h`, `notation/pgn_tokenizer.h` | `readPgn()` returns all readable games and a list of issues |
@@ -181,8 +215,13 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `app/tst_unsaved.cpp` | Question about unsaved moves before a new game, loading and quitting |
 | `app/tst_search.cpp` | Search by name, loading more, filter, opening a game and going back, every message, links, keyboard and touch, every window size |
 | `app/tst_layout.cpp` | Arrangement in all important window sizes, large text, rotation, safe areas |
-| `app/screenshots.cpp`, `app/search_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
+| `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
+| `app/analysis/tst_game_analysis.cpp` | Course of the analysis with `engine/test_engine.cpp`: pause, crash, new game, lock, cache, use in QML |
+| `app/analysis/tst_analysis_view.cpp` | Bar, symbols, overview, graph, variations, errors, lock and settings in the real window, every window size |
+| `app/analysis/tst_analysis_cache.cpp` | Stored results, damaged and foreign files, size limit |
+| `app/analysis/tst_opera_game.cpp` | The Opera Game from PGN to accuracy with the real Stockfish |
 | `core/rules/` | Move generation against published perft results, special moves, ends of the game |
+| `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples from historical games (`known_moves.h`), openings, accuracy against the tests of Lichess |
 | `core/game/` | Tree of moves, repetitions, draw claims and when a game is finished |
 | `core/notation/` | FEN, UCI, SAN and PGN, damaged and huge input, random changes with a fixed seed |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |

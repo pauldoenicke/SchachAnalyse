@@ -52,6 +52,7 @@ private slots:
     void contrastOfTexts();
     void highlights_data();
     void highlights();
+    void classesLookTheSameEverywhere();
     void oneTapChangesEverything();
     void changesAreShownAndCanBeUndone();
     void tilesWorkByKeyboard();
@@ -160,11 +161,41 @@ void TestThemes::highlights()
             }
         }
     }
+    // Each class has its own color for the last move. A frame makes up for boards in a similar color.
+    const auto classSquares = app_->singleton<QObject>("Theme")->property("moveClassSquares").value<QList<QColor>>();
+    const auto classLines = app_->singleton<QObject>("Theme")->property("moveClassLines").value<QList<QColor>>();
+    QCOMPARE(classSquares.size(), 10);
+    for (int i = 0; i < classSquares.size(); ++i) {
+        QVERIFY2(contrast(classLines.at(i), square) >= 2, qPrintable(QString::number(i)));
+        QVERIFY(difference(over(classSquares.at(i), square), over(color("selection"), square)) >= 15);
+        QVERIFY(difference(over(classSquares.at(i), square), over(color("check"), square)) >= 15);
+    }
+    QVERIFY(contrast(color("bestMoveLine"), color("bestMove")) >= 4.5);
     // The selection has the color of the last move and a frame around it.
     QVERIFY(contrast(color("selectionLine"), over(color("selection"), square)) >= 2);
     // Body of the black and outline of the white pieces
     QVERIFY(contrast(color("blackPlayer"), square) >= 2.5);
     QVERIFY(contrast(QColor("#55514e"), square) >= 1.6);
+}
+
+// The files contain the colors themselves, the board uses those of the theme.
+void TestThemes::classesLookTheSameEverywhere()
+{
+    const auto colors = app_->singleton<QObject>("Theme")->property("moveClasses").value<QList<QColor>>();
+    const QStringList files = app_->singleton<QObject>("MoveClasses")->property("files").toStringList();
+    QCOMPARE(colors.size(), 10);
+    QCOMPARE(files.size(), 10);
+    QCOMPARE(app_->singleton<QObject>("MoveClasses")->property("names").toStringList(),
+             QStringList({"Theorie", "Brillant", "Großartig", "Bester Zug", "Exzellent", "Gut", "Ungenauigkeit", "Fehler", "Verpasst", "Patzer"}));
+    for (int i = 0; i < files.size(); ++i) {
+        QFile file(":/icons/classification/" + files[i] + ".svg");
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY2(file.readAll().contains("r=\"12\" fill=\"" + colors[i].name().toUtf8() + '"'), qPrintable(files[i]));
+        // The symbol is white and carries the meaning, no matter what is behind the circle.
+        QVERIFY2(contrast(Qt::white, colors[i]) >= 3, qPrintable(files[i]));
+    }
+    for (const char *ink : {"barBlack", "barBlackInk"})
+        QVERIFY(contrast(color(ink), color("barWhite")) >= 4.5);
 }
 
 void TestThemes::oneTapChangesEverything()

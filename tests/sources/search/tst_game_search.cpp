@@ -26,6 +26,7 @@ private slots:
     void stopsSearchingAfterAWhile();
     void filters_data();
     void filters();
+    void changingTheFilterAsksOnce();
     void jumpsToDates();
     void closesGapsAfterDateFilter();
     void survivesCallsDuringSignals_data();
@@ -209,6 +210,32 @@ void TestGameSearch::filters()
     QTEST(ids(), "expected");
     // The games were already there.
     QCOMPARE(requestedMonths(), 1);
+}
+
+void TestGameSearch::changingTheFilterAsksOnce()
+{
+    addMonths(5);
+    const QString path = QStringLiteral("/pub/player/testplayer/games/2020/04");
+    m_archive.special[path] = {.hangs = true};
+    m_search->search("testplayer");
+    QTRY_COMPARE(m_server->paths().count(path), 1);
+    QCOMPARE(m_search->rowCount(), 1);
+    for (int change = 0; change < 20; ++change) {
+        m_search->setFilter({.colors = change % 2 ? GameSummary::White : GameSummary::Black});
+        QCOMPARE(m_search->rowCount(), change % 2); // What is there already is filtered at once.
+        QCOMPARE(m_search->state(), State::Loading);
+        QTest::qWait(2);
+    }
+    QCOMPARE(m_server->paths().count(path), 1);
+
+    // Stopping and going on still works.
+    m_search->cancel();
+    QCOMPARE(m_search->state(), State::Paused);
+    m_archive.special.clear();
+    m_search->loadMore();
+    waitUntilDone();
+    QCOMPARE(m_search->rowCount(), 5);
+    QCOMPARE(m_search->state(), State::Complete);
 }
 
 void TestGameSearch::jumpsToDates()

@@ -183,7 +183,7 @@ One subagent and one feature branch per work package.
 | 3 | `engine/` desktop, Android, iOS and browser | 1 | Known mates, abort, crash, on iOS also memory and runtime on the device | implemented, open on devices |
 | 4 | `app/`: board with highlights, move list, themes, responsive layout, touch operation | 2 | UI rules including H1 to H5, game can be clicked through | implemented, open on devices |
 | 5 | `sources/`: PubAPI, links, PGN/FEN | 2 | Tests with saved responses | implemented |
-| 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | open |
+| 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | implemented, open on devices |
 | 7 | Coach | 6 | One test position per motif | open |
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | open |
 | 9 | `server/` and `room/`: room and game | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end | open |
@@ -195,8 +195,9 @@ One subagent and one feature branch per work package.
 | 14 | Finish the documentation: README with images, `docs/building.md`, `docs/architecture.md` and `docs/code.md` complete, all in English | 1–13 | An agent without prior knowledge sets up, builds and tests the project alone from the docs | open |
 | 15 | Performance review, then improvements in agreement with the user | 1–14 | Measurements before and after, report with proposals, implementation only after OK | open |
 | 17 | Code reduction: look for unnecessary code, remove it only after confirmation by the user | 1–16 | List with proposals, implementation only after OK, all tests stay green, behavior unchanged | open |
+| 18 | Current design artifacts for easier changes of the user interface | 1–17 | Every view of the app is shown, comparison with screenshots of the app, a new session finds and uses them on its own | open |
 
-After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 16, 14, 15 and 17 follow in this order.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 16, 14, 15, 17 and 18 follow in this order.
 
 **App languages (work package 16)**
 
@@ -242,6 +243,15 @@ Every work package already records its part in bullet points, so that nothing is
 2. **List for the user:** per finding the place, why it is unnecessary, what is removed (lines, files), risk and recommendation.
 3. **Confirmation:** Only what the user confirms is removed. Without confirmation nothing changes.
 4. **Remove in small steps:** behavior stays the same, all tests stay green, docs and license texts are updated. Report of the lines before and after.
+
+**Design artifacts (work package 18)**
+
+- **Purpose:** The user tries out changes of the user interface on a clickable page before they are built in QML.
+- **Content:** Replaces the old mockup with the real state of the app: every view on desktop and phone, all themes in light and dark, states such as loading and errors, and an overview of colors, sizes, buttons, icons and pieces.
+- **One source:** Colors, sizes, icons and pieces are generated from the files of the app (`Theme.qml`, `theme_catalog.cpp`, `assets/`) by a script, not copied by hand.
+- **In the repo:** The files are in `.claude/design/`. The artifact on claude.ai is published from them, the same address stays.
+- **Used by Claude on its own:** A project skill in `.claude/skills/` loads for changes of the user interface. It says where the files are and how a change goes: first the page, then the OK of the user, then QML, then screenshots.
+- **Stays current:** `scripts/check.sh` reports when the generated files no longer match the app.
 
 ## Open
 

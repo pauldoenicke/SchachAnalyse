@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
 
@@ -138,43 +137,11 @@ ScrollPage {
         color: Appearance.darkSquares
         onRequested: colorDialog.choose(color, chosen => Appearance.darkSquares = chosen)
     }
-    Switch {
-        id: coordinates
-
+    SwitchRow {
         Layout.fillWidth: true
-        implicitHeight: Math.max(Theme.touchSize, label.implicitHeight)
-        padding: 0
         text: qsTr("Koordinaten")
         checked: Appearance.coordinates
         onToggled: Appearance.coordinates = checked
-
-        contentItem: AppText {
-            id: label
-
-            text: coordinates.text
-            font.weight: Font.DemiBold
-            rightPadding: coordinates.indicator.width + 12
-            verticalAlignment: Text.AlignVCenter
-        }
-        indicator: Rectangle {
-            x: coordinates.width - width
-            y: (coordinates.height - height) / 2
-            width: 48
-            height: 28
-            radius: 14
-            color: coordinates.checked ? Theme.accent : Theme.raised
-            border.color: coordinates.checked ? Theme.accentLine : Theme.dim
-
-            Rectangle {
-                x: coordinates.checked ? parent.width - width - 4 : 4
-                anchors.verticalCenter: parent.verticalCenter
-                width: 20
-                height: 20
-                radius: 10
-                color: coordinates.checked ? Theme.accentInk : Theme.dim
-            }
-            FocusRing { target: coordinates }
-        }
     }
 
     Heading { text: qsTr("Figuren") }

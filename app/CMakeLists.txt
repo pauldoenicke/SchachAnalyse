@@ -3,17 +3,29 @@
 set(qml_files
   qml/Main.qml
   qml/analysis/AnalysisPage.qml
+  qml/analysis/AnalysisStatus.qml
+  qml/analysis/ClassIcon.qml
+  qml/analysis/ClassRow.qml
   qml/analysis/DrawingTools.qml
+  qml/analysis/EngineLines.qml
+  qml/analysis/EvaluationGraph.qml
+  qml/analysis/GameOverview.qml
+  qml/analysis/LevelChoice.qml
   qml/analysis/MoveButton.qml
+  qml/analysis/MoveClasses.qml
   qml/analysis/MoveControls.qml
   qml/analysis/MoveList.qml
   qml/analysis/MoveRow.qml
+  qml/analysis/MoveVerdict.qml
+  qml/analysis/PanelTabs.qml
+  qml/analysis/StartAgainButton.qml
   qml/analysis/VariationRow.qml
   qml/board/Board.qml
   qml/board/BoardArrow.qml
   qml/board/BoardPiece.qml
   qml/board/BoardSquare.qml
   qml/board/BoardView.qml
+  qml/board/EvaluationBar.qml
   qml/board/PlayerRow.qml
   qml/board/PromotionChooser.qml
   qml/controls/AppButton.qml
@@ -23,7 +35,10 @@ set(qml_files
   qml/controls/Icon.qml
   qml/controls/IconButton.qml
   qml/controls/MessageBox.qml
+  qml/controls/ProgressLine.qml
+  qml/controls/ScrollColumn.qml
   qml/controls/ScrollPage.qml
+  qml/controls/SwitchRow.qml
   qml/load/FileDialogs.qml
   qml/load/DropTarget.qml
   qml/load/GameChoice.qml
@@ -40,12 +55,15 @@ set(qml_files
   qml/navigation/NavigationBar.qml
   qml/navigation/NavigationButton.qml
   qml/search/EmptyResults.qml
+  qml/search/FilterButton.qml
   qml/search/FilterOption.qml
   qml/search/FilterSheet.qml
   qml/search/FilterSummary.qml
+  qml/search/QuickFilters.qml
   qml/search/SearchPage.qml
   qml/search/SearchResult.qml
   qml/search/SearchStatus.qml
+  qml/settings/AnalysisSettingsPage.qml
   qml/settings/AppearancePage.qml
   qml/settings/ChoiceButton.qml
   qml/settings/ChoiceTile.qml
@@ -54,7 +72,7 @@ set(qml_files
   qml/theme/Backdrop.qml
   qml/theme/Theme.qml
 )
-set_source_files_properties(qml/theme/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/theme/Theme.qml qml/analysis/MoveClasses.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 # A library, so that the tests load the same window as the app.
 qt_add_library(SchachAnalyseUi STATIC)
@@ -62,6 +80,25 @@ qt_add_qml_module(SchachAnalyseUi
   URI SchachAnalyse
   QML_FILES ${qml_files}
   SOURCES
+    src/analysis/analysis_cache.cpp
+    src/analysis/analysis_cache.h
+    src/analysis/analysis_level.cpp
+    src/analysis/analysis_level.h
+    src/analysis/analysis_settings.cpp
+    src/analysis/analysis_settings.h
+    src/analysis/engine_error_text.cpp
+    src/analysis/engine_error_text.h
+    src/analysis/engine_provider.h
+    src/analysis/engine_result.cpp
+    src/analysis/engine_result.h
+    src/analysis/game_analysis.cpp
+    src/analysis/game_analysis.h
+    src/analysis/move_evaluation_model.cpp
+    src/analysis/move_evaluation_model.h
+    src/analysis/position_analyzer.cpp
+    src/analysis/position_analyzer.h
+    src/analysis/position_evaluation.cpp
+    src/analysis/position_evaluation.h
     src/application.cpp
     src/application.h
     src/board/board_drawing.cpp
@@ -128,6 +165,22 @@ qt_add_qml_module(SchachAnalyseUi
 
 set(icons
   logo.svg
+  analysis/best-move.svg
+  analysis/overview.svg
+  analysis/pause.svg
+  analysis/retry.svg
+  analysis/settings.svg
+  analysis/start.svg
+  classification/best.svg
+  classification/blunder.svg
+  classification/book.svg
+  classification/brilliant.svg
+  classification/excellent.svg
+  classification/good.svg
+  classification/great.svg
+  classification/inaccuracy.svg
+  classification/miss.svg
+  classification/mistake.svg
   controls/check.svg
   controls/close.svg
   drawing/clear.svg
@@ -164,10 +217,10 @@ qt_add_resources(SchachAnalyseUi assets
 target_compile_definitions(SchachAnalyseUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
 target_include_directories(SchachAnalyseUi PUBLIC src)
 # The code that Qt generates for the QML types includes their headers without the folder.
-foreach(folder IN ITEMS board game load menu pieces search settings)
+foreach(folder IN ITEMS analysis board game load menu pieces search settings)
   target_include_directories(SchachAnalyseUi PRIVATE src/${folder})
 endforeach()
-target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachCore SchachAnalyseSources PRIVATE Qt6::Svg)
+target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachAnalyseEngine SchachAnalyseSources SchachCore PRIVATE Qt6::Svg)
 if(EMSCRIPTEN)
   # Offers files as a download. Qt has no public function for that outside of Qt Widgets.
   find_package(Qt6 6.12 REQUIRED COMPONENTS GuiPrivate)
