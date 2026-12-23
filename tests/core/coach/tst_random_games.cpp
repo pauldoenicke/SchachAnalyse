@@ -100,12 +100,12 @@ QString problemWith(const Claim &claim)
     const Position after = *claim.before.after(claim.move);
     const PlainBoard board(after);
     const bool white = reason.player == Color::White;
-    if (reason.material.pawns > 0) {
+    if (reason.material.worth > 0) {
         // Won back from the opponent's last move does not count as won.
         const int lost = claim.earlier ? balanceFor(*claim.earlier, reason.player) - balanceFor(claim.before, reason.player) : 0;
         bool wins = false;
         for (std::size_t plies = 0; plies <= claim.continuation.size(); ++plies)
-            wins |= gainAfter(claim, plies) >= reason.material.pawns && gainAfter(claim, plies) > lost;
+            wins |= gainAfter(claim, plies) >= reason.material.worth && gainAfter(claim, plies) > lost;
         if (!wins || gainAfter(claim, claim.continuation.size()) <= 0)
             return "does not win that much";
     }
@@ -211,6 +211,10 @@ void TestRandomGames::claimsAreTrue()
             };
             add(explanation->better, earlier);
             add(explanation->punishment, explanation->played.position);
+            if (explanation->next) {
+                const std::optional<MoveInPosition> &reply = explanation->next->reply;
+                add(explanation->next->move, reply ? reply->position : explanation->played.position);
+            }
             for (const Claim &claim : claims) {
                 ++seen[claim.reason.motif];
                 const QString problem = problemWith(claim);

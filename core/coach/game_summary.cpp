@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/coach/game_summary.h"
 
+#include "core/coach/effects.h"
 #include "core/coach/explanation.h"
 
 #include <algorithm>
@@ -12,22 +13,43 @@ namespace {
 
 using Problem = GameSummary::Problem;
 
+std::optional<Problem> problemOf(const Reason &damage)
+{
+    if (damage.material.worth > 0)
+        return Problem::LostMaterial;
+    switch (damage.motif) {
+    case Motif::Checkmate:
+    case Motif::BackRankMate:
+    case Motif::ForcedMate:
+    case Motif::MateThreat:
+    case Motif::KingHunt:
+    case Motif::LaterMateThreat:
+    case Motif::KingLosesCastling:
+    case Motif::LaterCastlingLoss:
+    case Motif::WeakenedKing:
+    case Motif::LostCastling:
+        return Problem::KingInDanger;
+    case Motif::LostTime:
+    case Motif::MoreDevelopment:
+        return Problem::SlowDevelopment;
+    default:
+        return std::nullopt;
+    }
+}
+
 std::optional<Problem> problemOf(const MoveExplanation &explanation)
 {
     if (explanation.punishment)
-        return explanation.punishment->reason.motif <= Motif::ForcedMate ? Problem::KingInDanger : Problem::LostMaterial;
-    for (const Reason &reason : explanation.reasons) {
-        if (reason.motif == Motif::WeakenedKing || reason.motif == Motif::LostCastling)
-            return Problem::KingInDanger;
-        if (reason.motif == Motif::LostTime)
-            return Problem::SlowDevelopment;
+        return problemOf(explanation.punishment->reason);
+    // The first reason can also be what the move does.
+    if (!explanation.reasons.empty() && explanation.reasons.back().motif >= Motif::WeakenedKing) {
+        if (const std::optional<Problem> problem = problemOf(explanation.reasons.back()))
+            return problem;
     }
     const Reason &better = explanation.better->reason;
-    if (better.motif <= Motif::ForcedMate)
-        return Problem::MissedMate;
-    if (better.material.pawns > 0)
-        return Problem::MissedMaterial;
-    return std::nullopt;
+    return isMate(better.motif) ? std::optional(Problem::MissedMate)
+        : better.material.worth > 0 ? std::optional(Problem::MissedMaterial)
+                                    : std::nullopt;
 }
 
 class Tally
@@ -88,7 +110,6 @@ std::optional<GameSummary> summarize(const Game &game, Evaluations evaluations)
         summary.keyMoment = decision(evaluations, Color::Black);
 
     std::array<Tally, 2> tallies;
-    double greatestLoss = 0;
     for (std::size_t ply = 1; ply < line.size(); ++ply) {
         const std::optional<MoveExplanation> explanation = explainMove(game, ply, evaluations);
         if (!explanation)
@@ -99,11 +120,10 @@ std::optional<GameSummary> summarize(const Game &game, Evaluations evaluations)
         const bool weak = isWeak(explanation->moveClass);
         if (summary.keyMoment && summary.keyMoment->ply == ply && weak && player != summary.keyMoment->winner)
             summary.keyMoment->kind = GameSummary::KeyMoment::Kind::Mistake;
-        const double loss = reviewMove(game, ply, evaluations)->loss;
-        if (game.result() == Result::Draw && weak && loss > greatestLoss
+        // The last missed win counts. Whatever was given away earlier, the player still got another chance.
+        if (game.result() == Result::Draw && weak
             && standingOf(evaluations[ply - 1]->score, player) == Standing::Won
             && standingOf(evaluations[ply]->score, player) != Standing::Won) {
-            greatestLoss = loss;
             summary.keyMoment = {GameSummary::KeyMoment::Kind::MissedWin, ply, player};
         }
     }

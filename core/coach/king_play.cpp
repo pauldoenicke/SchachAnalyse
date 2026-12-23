@@ -37,6 +37,16 @@ bool isBackRankMate(const Position &position, const PlacedPiece &attacker, const
 
 } // namespace
 
+std::optional<Move> mateInOne(const Position &position)
+{
+    for (const Move &move : position.legalMoves()) {
+        const Position after = *position.after(move);
+        if (after.inCheck() && after.legalMoves().empty())
+            return move;
+    }
+    return std::nullopt;
+}
+
 std::optional<Reason> findMate(const PlayedLine &line)
 {
     if (line.after().ending() != Ending::Checkmate)

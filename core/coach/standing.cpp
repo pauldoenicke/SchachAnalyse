@@ -8,6 +8,7 @@ namespace {
 // Limits in centipawns as in the usual symbols of chess books: = below 0.7 pawns, +- from 3 pawns
 constexpr int kBetter = 70;
 constexpr int kWon = 300;
+constexpr int kShortMate = 4;
 
 } // namespace
 
@@ -22,6 +23,12 @@ Standing standingOf(const Score &score, Color player)
         : value > -kBetter ? Standing::Equal
         : value > -kWon    ? Standing::Worse
                            : Standing::Lost;
+}
+
+bool isShortMate(const Score &score, Color winner)
+{
+    const Mate *mate = std::get_if<Mate>(&score);
+    return mate && mate->winner == winner && mate->moves <= kShortMate;
 }
 
 } // namespace core

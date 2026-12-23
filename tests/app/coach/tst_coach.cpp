@@ -10,6 +10,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
+#include <QTranslator>
 
 namespace {
 
@@ -59,6 +60,8 @@ class TestCoach : public QObject
 private slots:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
     void commentOnMoves();
+    void arrows();
+    void anotherLanguage();
     void summary();
     void silentWhileLocked();
     void silentForOpenGames();
@@ -81,8 +84,8 @@ void TestCoach::commentOnMoves()
     QVERIFY(weak.valid);
     QVERIFY(weak.text.startsWith("Der Bauer schlägt auf b5 zurück."));
     QCOMPARE(weak.moveClass, MoveEvaluation::Inaccuracy);
-    QCOMPARE(weak.squares, (QList<int>{33, 60})); // b5, e8
-    QCOMPARE(weak.arrows, (QList<CoachArrow>{{52, 25, CoachArrow::Better}})); // e7 to b4
+    QCOMPARE(weak.squares, QList<int>{33}); // b5
+    QCOMPARE(weak.arrows, (QList<CoachArrow>{{26, 33, CoachArrow::Reply}, {52, 25, CoachArrow::Better}})); // c4 to b5, e7 to b4
     QCOMPARE(weak.betterMove, "Db4+");
     QVERIFY(weak.betterLine.startsWith("10… Db4+ 11. "));
     QCOMPARE(weak.betterFrom, 52);
@@ -99,6 +102,50 @@ void TestCoach::commentOnMoves()
     QCOMPARE(strong.squares, QList<int>{33});
     QVERIFY(strong.betterMove.isEmpty() && strong.betterLine.isEmpty());
     QCOMPARE(strong.betterNode, -1);
+}
+
+// From the attacker to its targets, never the other way round
+void TestCoach::arrows()
+{
+    const std::unique_ptr<Setup> opera(operaSetup());
+    opera->goToPly(6); // 3... Bg4 pins the knight on f3 to the queen on d1.
+    QCOMPARE(opera->coach.comment().arrows, (QList<CoachArrow>{{30, 21, CoachArrow::Effect}, {30, 3, CoachArrow::Effect}}));
+    QCOMPARE(opera->coach.comment().squares, (QList<int>{30, 21, 3}));
+
+    const AnalyzedGame capablanca = readAnalyzedGame("capablanca_tartakower");
+    Setup setup(capablanca.game, capablanca.evaluations);
+    setup.goToPly(79); // 40. Rg7+ attacks the king on g8 and the pawn on c7.
+    QCOMPARE(setup.coach.comment().arrows, (QList<CoachArrow>{{54, 50, CoachArrow::Effect}, {54, 62, CoachArrow::Effect}}));
+}
+
+// Marks every text that it is asked for.
+class MarkingTranslator : public QTranslator
+{
+public:
+    QString translate(const char *context, const char *source, const char *, int) const override
+    {
+        return qstrncmp(context, "Coach", 5) == 0 ? QStringLiteral("*") + QString::fromUtf8(source) : QString();
+    }
+    bool isEmpty() const override { return false; }
+};
+
+void TestCoach::anotherLanguage()
+{
+    const std::unique_ptr<Setup> setup(operaSetup());
+    setup->goToPly(20);
+    const QString german = setup->coach.comment().text;
+    const QString summary = setup->coach.summary();
+    QVERIFY(!german.contains(u'*') && !summary.contains(u'*'));
+
+    QSignalSpy changed(&setup->coach, &Coach::changed);
+    MarkingTranslator translator;
+    QCoreApplication::installTranslator(&translator);
+    QVERIFY(changed.count() > 0);
+    QVERIFY(setup->coach.comment().text.startsWith(u'*'));
+    QVERIFY(setup->coach.summary().startsWith(u'*'));
+    QCoreApplication::removeTranslator(&translator);
+    QCOMPARE(setup->coach.comment().text, german);
+    QCOMPARE(setup->coach.summary(), summary);
 }
 
 void TestCoach::summary()

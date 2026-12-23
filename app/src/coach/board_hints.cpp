@@ -19,8 +19,10 @@ std::vector<Relation> relationsIn(const core::Reason &reason)
     case Motif::Check:
     case Motif::Threat:
     case Motif::Protection:
-    case Motif::Pressure:
-    case Motif::Support:
+    case Motif::TradeOffer:
+    case Motif::AttacksPinnedPiece:
+    case Motif::CoversPiece:
+    case Motif::PawnLever:
         return {{0, 1}};
     case Motif::Fork:
     case Motif::Skewer:

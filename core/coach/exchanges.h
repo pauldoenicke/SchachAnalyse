@@ -12,7 +12,7 @@ namespace core {
 std::optional<Reason> findRecapture(const PlayedLine &line);
 // Trade, or SimplifyingTrade for a player who is already winning with more material.
 std::optional<Reason> findTrade(const PlayedLine &line, Standing after);
-std::optional<Reason> findQueenTradeOffer(const PlayedLine &line);
+std::optional<Reason> findTradeOffer(const PlayedLine &line);
 std::optional<Reason> findCapture(const PlayedLine &line);
 
 } // namespace core

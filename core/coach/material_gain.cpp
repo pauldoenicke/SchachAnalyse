@@ -5,30 +5,26 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <functional>
-#include <utility>
 
 namespace core {
 
 namespace {
 
-// Pawns, minor pieces, rooks and queens. Knights and bishops count the same.
-using Difference = std::array<int, 4>;
+// Pawns, knights, bishops, rooks and queens
+using Difference = std::array<int, 5>;
 
-constexpr std::array<int, 4> kWorth{1, 3, 5, 9};
+constexpr std::array kTypes{PieceType::Pawn, PieceType::Knight, PieceType::Bishop, PieceType::Rook, PieceType::Queen};
 
 Difference differenceOn(const Position &position, Color player)
 {
     Difference difference{};
     for (std::uint8_t index = 0; index < 64; ++index) {
         const std::optional<Piece> piece = position.pieceAt(Square{index});
-        if (!piece || piece->type == PieceType::King)
-            continue;
-        const std::size_t kind = piece->type == PieceType::Pawn ? 0
-            : piece->type == PieceType::Rook                    ? 2
-            : piece->type == PieceType::Queen                   ? 3
-                                                                : 1;
-        difference[kind] += piece->color == player ? 1 : -1;
+        const auto kind = piece ? std::ranges::find(kTypes, piece->type) : kTypes.end();
+        if (kind != kTypes.end())
+            difference[kind - kTypes.begin()] += piece->color == player ? 1 : -1;
     }
     return difference;
 }
@@ -37,38 +33,49 @@ int worthOf(const Difference &difference)
 {
     int worth = 0;
     for (std::size_t kind = 0; kind < difference.size(); ++kind)
-        worth += difference[kind] * kWorth[kind];
+        worth += difference[kind] * pieceValue(kTypes[kind]);
     return worth;
 }
 
 MaterialGain namedGain(const Difference &difference)
 {
-    using enum MaterialGain::Amount;
-    static constexpr std::pair<Difference, MaterialGain::Amount> kNamed[] = {
-        {{1, 0, 0, 0}, Pawn},      {{2, 0, 0, 0}, TwoPawns}, {{0, 1, 0, 0}, MinorPiece},
-        {{0, -1, 1, 0}, Exchange}, {{0, 0, 1, 0}, Rook},     {{0, 0, 0, 1}, Queen},
-    };
     const int worth = worthOf(difference);
     if (worth <= 0)
         return {};
-    const auto named = std::ranges::find(kNamed, difference, &std::pair<Difference, MaterialGain::Amount>::first);
-    return {named == std::end(kNamed) ? Other : named->second, worth};
+    auto [pawns, knights, bishops, rooks, queens] = difference;
+    // A bishop for a knight is an even trade.
+    const int traded = knights * bishops < 0 ? std::min(std::abs(knights), std::abs(bishops)) : 0;
+    knights += knights < 0 ? traded : -traded;
+    bishops += bishops < 0 ? traded : -traded;
+    return {worth, pawns, knights, bishops, rooks, queens};
+}
+
+struct Start
+{
+    Difference difference{};
+    int worth = -1000;
+};
+
+// The position in which the side had the most
+Start bestOf(std::span<const Position> positions, Color side)
+{
+    Start best;
+    for (const Position &position : positions) {
+        const Difference difference = differenceOn(position, side);
+        if (worthOf(difference) >= best.worth)
+            best = {difference, worthOf(difference)};
+    }
+    return best;
 }
 
 } // namespace
 
 MaterialGain gainOf(PieceType type)
 {
-    using enum MaterialGain::Amount;
-    switch (type) {
-    case PieceType::Pawn: return {Pawn, 1};
-    case PieceType::Knight:
-    case PieceType::Bishop: return {MinorPiece, 3};
-    case PieceType::Rook: return {Rook, 5};
-    case PieceType::Queen: return {Queen, 9};
-    case PieceType::King: break;
-    }
-    return {};
+    Difference difference{};
+    if (const auto kind = std::ranges::find(kTypes, type); kind != kTypes.end())
+        difference[kind - kTypes.begin()] = 1;
+    return namedGain(difference);
 }
 
 int materialBalance(const Position &position, Color player)
@@ -78,16 +85,7 @@ int materialBalance(const Position &position, Color player)
 
 GainAlongLine gainAlong(std::span<const Position> line, std::span<const Position> earlier, Color player)
 {
-    Difference start{};
-    int most = -1000;
-    for (const Position &position : earlier) {
-        const Difference difference = differenceOn(position, player);
-        if (worthOf(difference) >= most) {
-            most = worthOf(difference);
-            start = difference;
-        }
-    }
-
+    const auto [start, most] = bestOf(earlier, player);
     GainAlongLine result;
     result.start = most;
     MaterialGain &least = result.gain;
@@ -104,17 +102,47 @@ GainAlongLine gainAlong(std::span<const Position> line, std::span<const Position
         MaterialGain gain = namedGain(difference);
         // The line may end in the middle of an exchange.
         if (open > 0 && position.sideToMove() != player)
-            gain = {MaterialGain::Amount::Other, gain.pawns - open};
-        if (gain.pawns <= 0) {
-            if (least.pawns > 0)
+            gain = {.worth = gain.worth - open};
+        if (gain.worth <= 0) {
+            if (least.worth > 0)
                 return {};
-        } else if (least.pawns == 0 || gain.pawns < least.pawns) {
-            if (least.pawns == 0)
+        } else if (least.worth == 0 || gain.worth < least.worth) {
+            if (least.worth == 0)
                 result.position = index;
             least = gain;
         }
     }
     return result;
+}
+
+GainAlongLine lastingGain(std::span<const Position> line, std::span<const Position> earlier, Color side, std::size_t until)
+{
+    const Start start = bestOf(earlier, side);
+    // Only positions after an answer of the other side, which could have taken back there.
+    std::vector<std::size_t> answers;
+    std::vector<Difference> least; // from this answer to the end of the line
+    for (std::size_t index = 0; index < line.size(); ++index) {
+        if (line[index].sideToMove() != side)
+            continue;
+        Difference difference = differenceOn(line[index], side);
+        std::ranges::transform(difference, start.difference, difference.begin(), std::minus{});
+        answers.push_back(index);
+        least.push_back(difference);
+    }
+    for (std::size_t index = least.size(); index-- > 1;) {
+        if (worthOf(least[index]) < worthOf(least[index - 1]))
+            least[index - 1] = least[index];
+    }
+    // The last answer alone proves nothing, because nobody knows how it goes on.
+    std::size_t latest = answers.size() < 2 ? 0 : answers.size() - 2;
+    while (latest > 0 && answers[latest] > until + 1)
+        --latest;
+    if (answers.size() < 2 || worthOf(least[latest]) <= 0)
+        return gainAlong(line, earlier, side);
+    std::size_t first = latest;
+    while (first > 0 && worthOf(least[first - 1]) == worthOf(least[latest]))
+        --first;
+    return {.gain = namedGain(least[latest]), .start = start.worth, .position = answers[first] == 0 ? 0 : answers[first] - 1};
 }
 
 } // namespace core

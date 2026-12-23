@@ -27,10 +27,13 @@ bool overlap(const Reason &first, const Reason &second);
 // Mate or a draw on the board
 bool endsGame(Motif motif);
 
-// Only worth mentioning if there is nothing else to say
-bool saysLittle(Motif motif);
+// Mate on the board or in a few moves
+bool isMate(Motif motif);
 
 // Mate, material or an immediate draw, so more than a good place for a piece.
 bool isDecisive(Motif motif);
+
+// Says so little that the next moves are more interesting.
+bool leavesQuestions(Motif motif);
 
 } // namespace core

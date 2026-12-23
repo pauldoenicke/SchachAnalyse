@@ -49,6 +49,12 @@ void TestGameSummary::historicalGames()
     QCOMPARE(summary.white.weakMoves, 0);
     QCOMPARE(summary.black.moves, 16);
     QCOMPARE(summary.black.weakMoves, 4);
+    // One sacrifice, one double threat, one lost queen: nothing happened twice.
+    QVERIFY(!summary.black.problem);
+
+    // Black won nearly everything. His opponent's sacrifices are no lost material.
+    const AnalyzedGame immortal = readAnalyzedGame("immortal");
+    QVERIFY(summarize(immortal.game, immortal.evaluations)->black.problem != GameSummary::Problem::LostMaterial);
 
     const AnalyzedGame capablanca = readAnalyzedGame("capablanca_tartakower");
     const GameSummary endgame = *summarize(capablanca.game, capablanca.evaluations);
@@ -81,6 +87,11 @@ void TestGameSummary::drawWithMissedWin()
     QCOMPARE(moment->kind, Kind::MissedWin);
     QCOMPARE(moment->ply, 5);
     QCOMPARE(moment->winner, Color::White);
+    // The last chance decides, even if an earlier one was greater.
+    const AnalyzedGame twice = gameWithScores({900, 0, 0, 400, 400, 0, 0}, Result::Draw);
+    const auto last = summarize(twice.game, twice.evaluations)->keyMoment;
+    QCOMPARE(last->kind, Kind::MissedWin);
+    QCOMPARE(last->ply, 5);
     const AnalyzedGame even = gameWithScores({0, 30, 0, 30, 0, 30, 0}, Result::Draw);
     QVERIFY(!summarize(even.game, even.evaluations)->keyMoment);
 }

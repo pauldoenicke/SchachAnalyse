@@ -12,9 +12,6 @@
 namespace {
 
 using core::Motif;
-using core::Standing;
-
-constexpr std::size_t kShownPlies = 2;
 
 struct Text
 {
@@ -32,13 +29,6 @@ QString openingText(const core::Opening &opening)
     return Text::tr("Das ist Eröffnungstheorie: %1.", "name of the opening").arg(QString::fromUtf8(opening.name.data(), opening.name.size()));
 }
 
-QString continuationText(const core::Alternative &alternative)
-{
-    const core::Position after = *alternative.first.position.after(alternative.first.move);
-    const std::vector<core::Move> &moves = alternative.continuation;
-    return movesText({after, moves.front()}, {moves.begin() + 1, moves.end()}, kShownPlies);
-}
-
 QString punishmentText(const core::Alternative &punishment)
 {
     const core::Reason &reason = punishment.reason;
@@ -46,59 +36,127 @@ QString punishmentText(const core::Alternative &punishment)
     const QString side = sideName(reason.player);
     switch (reason.motif) {
     case Motif::Checkmate:
-    case Motif::BackRankMate: return Text::tr("Das erlaubt %1 das sofortige Matt mit %2.").arg(side, move);
+    case Motif::BackRankMate: return Text::tr("Das erlaubt %1 das sofortige Matt mit %2.", "%1: side, %2: move").arg(side, move);
     case Motif::ForcedMate:
-        return Text::tr("Danach erzwingt %1 mit %2 das Matt in spätestens %n Zügen.", "always at least two", reason.number + 1)
+        return Text::tr("Danach erzwingt %1 mit %2 das Matt in spätestens %n Zügen.", "%1: side, %2: move, always at least two moves",
+                        reason.number + 1)
             .arg(side, move);
     case Motif::CapturedLoosePiece:
-        return asSentence(Text::tr("%1 ist nicht gedeckt, %2 gewinnt mit %3 %4.")
+        return asSentence(Text::tr("%1 ist nicht gedeckt, %2 gewinnt mit %3 %4.",
+                                   "%1: piece on a square as subject, %2: side, %3: move, %4: won pieces as object")
                               .arg(pieceOnSquare(reason.pieces[1], Role::Subject), side, move, materialText(reason.material)));
-    case Motif::MaterialGain: return Text::tr("Nach %1 gewinnt %2 %3.").arg(move, side, materialText(reason.material));
+    case Motif::MaterialGain:
+        return Text::tr("Nach %1 gewinnt %2 %3.", "%1: move, %2: side, %3: won pieces as object").arg(move, side, materialText(reason.material));
+    case Motif::LaterGain:
+        if (reason.move->move == punishment.first.move) {
+            return (isCapturedPiece(reason.material, *reason.move)
+                        ? Text::tr("Nach %1 gewinnt %2 %3.", "%1: move, %2: side, %3: won pieces as object")
+                        : Text::tr("Nach %1 gewinnt %2 unterm Strich %3.", "%1: move, %2: side, %3: won pieces as object"))
+                .arg(move, side, materialText(reason.material));
+        }
+        if (reason.move->move.promotion) {
+            return Text::tr("Nach %1 verwandelt %2 kurz darauf mit %3 einen Bauern.",
+                            "%1: move, %2: side that made it, %3: a later move of the same side")
+                .arg(move, side, moveName(*reason.move));
+        }
+        if (!isCapturedPiece(reason.material, *reason.move)) {
+            return Text::tr("Nach %1 folgt kurz darauf %2, und unterm Strich gewinnt %3 %4.",
+                            "%1: move, %2: a later move of the same side, %3: side that made both, %4: won pieces as object")
+                .arg(move, moveName(*reason.move), side, materialText(reason.material));
+        }
+        return Text::tr("Nach %1 gewinnt %2 kurz darauf mit %3 %4.",
+                        "%1: move, %2: side that made it, %3: a later move of the same side, %4: won pieces as object")
+            .arg(move, side, moveName(*reason.move), materialText(reason.material));
     default: break;
     }
     const QString answer = reasonText(reason, variantOf(punishment.first));
+    if (reason.motif > Motif::LaterGain && reason.motif < Motif::OfferedPawn)
+        return answer;
     return core::isDecisive(reason.motif)
-        ? Text::tr("Das erlaubt %1: %2", "%2 is a complete sentence").arg(move, answer)
-        : Text::tr("Die beste Antwort ist %1: %2", "%2 is a complete sentence").arg(move, answer);
+        ? Text::tr("Das erlaubt %1: %2", "%1: move, %2: complete sentence about it").arg(move, answer)
+        : Text::tr("Die beste Antwort ist %1: %2", "%1: move, %2: complete sentence about it").arg(move, answer);
 }
 
+QString nextText(const core::NextStep &next)
+{
+    const QString move = moveName(next.move.first);
+    const QString answer = reasonText(next.move.reason, variantOf(next.move.first));
+    if (!next.reply)
+        return Text::tr("Am stärksten ist jetzt %1: %2", "%1: reply of the opponent, %2: complete sentence about it").arg(move, answer);
+    return Text::tr("Auf %1 folgt am besten %2: %3", "%1: reply of the opponent, %2: next move, %3: complete sentence about it")
+        .arg(moveName(*next.reply), move, answer);
+}
+
+// Is the move that the reason names the better one itself? Then the sentence must not name it twice.
+bool startsWith(const core::Reason &reason, const core::Alternative &better)
+{
+    return reason.move->move == better.first.move && reason.move->position.repeats(better.first.position);
+}
+
+// Always begins with the better move.
 QString betterText(const core::MoveExplanation &explanation)
 {
     const core::Alternative &better = *explanation.better;
-    const bool allowsMate = explanation.punishment && explanation.punishment->reason.motif <= Motif::ForcedMate;
-    // Then the sentence before already says how the standing changed.
-    const bool standingKnown = !explanation.reasons.empty() && explanation.reasons.back().motif == Motif::WorseStanding;
     const core::Reason &reason = better.reason;
     const QString move = moveName(better.first);
     const QString side = sideName(reason.player);
+    const bool allowsMate = explanation.punishment && core::isMate(explanation.punishment->reason.motif);
+    if (allowsMate && !core::isDecisive(reason.motif))
+        return Text::tr("Besser war %1, das hätte das schnelle Matt verhindert.").arg(move);
     switch (reason.motif) {
     case Motif::Checkmate:
-    case Motif::BackRankMate: return Text::tr("Mit %1 hätte %2 sofort mattgesetzt.").arg(move, side);
+    case Motif::BackRankMate: return Text::tr("Besser war %1 mit sofortigem Matt.").arg(move);
     case Motif::ForcedMate:
-        return Text::tr("Mit %1 hätte %2 das Matt in spätestens %n Zügen erzwungen.", "always at least two", reason.number + 1)
-            .arg(move, side);
+        return Text::tr("Besser war %1, das erzwingt Matt in spätestens %n Zügen.", "%1: move, always at least two moves", reason.number + 1)
+            .arg(move);
     case Motif::CapturedLoosePiece:
     case Motif::MaterialGain:
-        return Text::tr("Mit %1 hätte %2 %3 gewonnen.").arg(move, side, materialText(reason.material));
-    case Motif::PlainMove:
-        if (allowsMate)
-            return Text::tr("%1 hätte das erzwungene Matt vermieden.").arg(move);
-        if (reason.after > reason.before && !standingKnown) {
-            switch (reason.after) {
-            case Standing::Won: return Text::tr("Mit %1 stünde %2 auf Gewinn.").arg(move, side);
-            case Standing::Better: return Text::tr("Mit %1 stünde %2 besser.").arg(move, side);
-            case Standing::Equal: return Text::tr("Mit %1 wäre die Stellung ausgeglichen geblieben.").arg(move);
-            default: return Text::tr("%1 hätte mehr Widerstand geleistet.").arg(move);
-            }
+        return Text::tr("Besser war %1, damit hätte %2 %3 gewonnen.", "%1: move, %2: side, %3: won pieces as object")
+            .arg(move, side, materialText(reason.material));
+    case Motif::PreventsCapture:
+        return Text::tr("Besser war %1, denn danach lohnt sich %2 nicht mehr.", "%1: move, %2: capture by the opponent")
+            .arg(move, moveName(*reason.move));
+    case Motif::PlainMove: return Text::tr("Besser war %1.").arg(move);
+    case Motif::Plan:
+        if (moveName(*reason.move) == moveName(*reason.followUp))
+            return Text::tr("Besser war %1.").arg(move);
+        return Text::tr("Besser war %1, auf %2 folgt dann %3.", "%1: move, %2: reply of the opponent, %3: next move of the same side")
+            .arg(move, moveName(*reason.move), moveName(*reason.followUp));
+    case Motif::LaterGain:
+        if (startsWith(reason, better)) {
+            return Text::tr("Besser war %1, damit hätte %2 %3 gewonnen.", "%1: move, %2: side, %3: won pieces as object")
+                .arg(move, side, materialText(reason.material));
         }
-        if (better.continuation.empty())
-            return Text::tr("Genauer war %1.").arg(move);
-        return Text::tr("Genauer war %1, zum Beispiel mit der Folge %2.", "%2: a few moves")
-            .arg(move, continuationText(better));
-    default:
-        return Text::tr("Besser war %1: %2", "%2 is a complete sentence")
-            .arg(move, reasonText(reason, variantOf(better.first)));
+        break;
+    case Motif::KingHunt:
+        if (startsWith(reason, better)) {
+            return Text::tr("Besser war %1, danach kommt der König von %2 nicht mehr zur Ruhe und muss mehrere Schachs aushalten.",
+                            "%1: move with check, %2: other side")
+                .arg(move, sideName(better.first.position.after(better.first.move)->sideToMove()));
+        }
+        break;
+    case Motif::LaterCastlingLoss:
+        if (startsWith(reason, better)) {
+            return Text::tr("Besser war %1, denn danach muss der König ziehen und %2 darf nicht mehr rochieren.",
+                            "%1: move with check, %2: other side")
+                .arg(move, sideName(better.first.position.after(better.first.move)->sideToMove()));
+        }
+        break;
+    case Motif::LaterPassedPawn:
+        if (startsWith(reason, better)) {
+            return Text::tr("Besser war %1 mit einem Freibauern auf %2, den kein gegnerischer Bauer mehr aufhalten kann.",
+                            "%1: move, %2: square")
+                .arg(move, squareName(reason.pieces[0].square));
+        }
+        break;
+    case Motif::LaterPawnEndgame:
+        if (startsWith(reason, better))
+            return Text::tr("Besser war %1 mit einem guten Endspiel, in dem nur Könige und Bauern übrig sind.").arg(move);
+        break;
+    default: break;
     }
+    return Text::tr("Besser war %1: %2", "%1: move, %2: complete sentence about it")
+        .arg(move, reasonText(reason, variantOf(better.first)));
 }
 
 } // namespace
@@ -106,15 +164,21 @@ QString betterText(const core::MoveExplanation &explanation)
 QString explanationText(const core::MoveExplanation &explanation)
 {
     QStringList sentences;
-    if (explanation.opening)
-        sentences << openingText(*explanation.opening);
-    else if (explanation.moveClass == core::MoveClass::Theory)
-        sentences << Text::tr("Der Zug folgt weiter der Eröffnungstheorie.");
+    // For a mistake, the opening does not matter.
+    if (explanation.moveClass == core::MoveClass::Theory && !explanation.better) {
+        sentences << (explanation.opening ? openingText(*explanation.opening)
+                                          : Text::tr("Der Zug folgt weiter der Eröffnungstheorie."));
+    }
     const core::Reason *previous = nullptr;
     for (const core::Reason &reason : explanation.reasons) {
-        sentences << reasonText(reason, variantOf(explanation.played), previous);
+        // With a next step, the standing alone is enough.
+        const bool isShort = reason.motif == Motif::PlainMove && explanation.next;
+        sentences << (isShort ? standingText(reason, variantOf(explanation.played))
+                              : reasonText(reason, variantOf(explanation.played), previous));
         previous = &reason;
     }
+    if (explanation.next)
+        sentences << nextText(*explanation.next);
     if (explanation.punishment)
         sentences << punishmentText(*explanation.punishment);
     if (explanation.better)

@@ -132,7 +132,7 @@ std::optional<Reason> findOverloadedDefender(const PlayedLine &line)
 
 std::optional<Reason> findCapturedLoosePiece(const PlayedLine &line)
 {
-    if (!line.captured() || line.isRecapture() || line.gain().pawns == 0
+    if (!line.captured() || line.isRecapture() || line.gain().worth == 0
         || !attackersOf(line.after(), line.move().to, line.opponent()).empty())
         return std::nullopt;
     return Reason{.motif = Motif::CapturedLoosePiece, .player = line.player(), .pieces = {line.moved(), *line.captured()},

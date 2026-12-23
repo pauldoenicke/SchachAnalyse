@@ -33,6 +33,8 @@ public:
     // Has the opponent just captured on this square himself?
     bool isRecapture() const;
 
+    // The last positions before the move, oldest first
+    const std::vector<Position> &earlier() const { return earlier_; }
     // Starts with the reply of the opponent. Moves with an even index are his.
     const std::vector<Move> &continuation() const { return continuation_; }
     // The first one is after(), then one after each move of the continuation.
@@ -46,6 +48,8 @@ public:
     MaterialGain gain() const { return gain_.gain; } // for the player
     // The same for a capture, named after the captured piece if the player keeps its worth.
     MaterialGain gainByCapture() const;
+    // The same with the position in which the player gets ahead
+    const GainAlongLine &gainAlongLine() const { return gain_; }
     // Is the player ahead as soon as the exchange in this position is over?
     bool gainsFrom(std::size_t position) const;
     // Does the opponent take the moved piece on its new square within his next three moves?

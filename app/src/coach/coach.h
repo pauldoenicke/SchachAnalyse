@@ -49,6 +49,10 @@ public:
 signals:
     void changed();
 
+protected:
+    // The texts are finished sentences, so another language needs new ones.
+    bool eventFilter(QObject *object, QEvent *event) override;
+
 private:
     bool isAllowed() const;
     void updateComment();

@@ -4,6 +4,7 @@
 #include "../position_from_fen.h"
 #include "analyzed_game.h"
 
+#include "core/coach/consequences.h"
 #include "core/coach/drawbacks.h"
 #include "core/coach/effects.h"
 
@@ -86,6 +87,9 @@ private slots:
     void inHistoricalGames();
     void inSinglePositions_data();
     void inSinglePositions();
+    void consequences_data();
+    void consequences();
+    void doubledPawns();
     void weakenedKing();
     void lostCastling();
     void lostTime();
@@ -122,8 +126,11 @@ void TestMotifs::inHistoricalGames_data()
         {"captured loose pawn", {"immortal", 5, W}, Motif::CapturedLoosePiece, "wBb5 bPb5"},
         {"captured protected bishop", {"capablanca_tartakower", 10, W}, Motif::CapturedLoosePiece, kNone},
         {"captured loose piece without a gain", {"opera", 5, B}, Motif::CapturedLoosePiece, kNone},
-        {"material", {"opera", 13, W}, Motif::MaterialGain, ""},
+        {"material", {"immortal", 15, W}, Motif::MaterialGain, ""},
         {"quiet move", {"opera", 1, B}, Motif::MaterialGain, kNone},
+        {"gain long after the capture", {"opera", 13, W}, Motif::MaterialGain, kNone},
+        {"gain that follows", {"opera", 13, W}, Motif::LaterGain, ""},
+        {"nothing follows", {"opera", 8, W}, Motif::LaterGain, kNone},
         {"capturing back", {"opera", 5, W}, Motif::MaterialGain, kNone},
         {"discovered check", {"byrne_fischer", 20, B}, Motif::DiscoveredCheck, "bNd4 bBc4 wKf1"},
         {"check by the moved piece", {"byrne_fischer", 19, B}, Motif::DiscoveredCheck, kNone},
@@ -146,8 +153,6 @@ void TestMotifs::inHistoricalGames_data()
         {"pin to the queen by White", {"opera", 9, W}, Motif::Pin, "wBg5 bNf6 bQe7"},
         {"bishop without a target", {"byrne_fischer", 3, B}, Motif::Pin, kNone},
         {"piece moves away", {"immortal", 12, B}, Motif::EscapedAttack, "bQg6"},
-        {"queen that is caught in the end", {"immortal", 13, B}, Motif::EscapedAttack, kNone},
-        {"piece that is traded at once", {"capablanca_tartakower", 33, B}, Motif::EscapedAttack, kNone},
         {"piece was not attacked", {"byrne_fischer", 9, W}, Motif::EscapedAttack, kNone},
         {"interrupted protection", {"immortal", 19, W}, Motif::Interference, "wPe5 bQb2 bPg7"},
         {"pawn next to the line", {"immortal", 12, W}, Motif::Interference, kNone},
@@ -165,47 +170,54 @@ void TestMotifs::inHistoricalGames_data()
         {"trade", {"capablanca_tartakower", 10, W}, Motif::Trade, "wBe7 bBe7"},
         {"captured pawn", {"opera", 5, B}, Motif::Trade, kNone},
         {"passed pawn that is captured at once", {"capablanca_tartakower", 19, B}, Motif::NewPassedPawn, kNone},
+        {"offered pawn", {"immortal", 2, W}, Motif::OfferedPawn, "wPf4"},
+        {"protected pawn is no offer", {"opera", 3, W}, Motif::OfferedPawn, kNone},
         {"advanced passed pawn", {"capablanca_tartakower", 37, W}, Motif::AdvancedPassedPawn, "wPg6"},
         {"pawn that can be stopped", {"capablanca_tartakower", 27, W}, Motif::AdvancedPassedPawn, kNone},
         {"development", {"byrne_fischer", 1, W}, Motif::Development, "wNf3"},
         {"second move of a knight", {"opera", 10, W}, Motif::Development, kNone},
         {"pawn in the center", {"opera", 1, W}, Motif::CenterPawn, "wPe4"},
         {"pawn beside the center", {"byrne_fischer", 2, W}, Motif::CenterPawn, kNone},
-        {"way for one piece", {"immortal", 4, B}, Motif::OpenedLine, "bPb5 bBc8"},
+        {"way for one piece", {"opera", 2, B}, Motif::OpenedLines, "bPd6 bBc8"},
         {"way for two pieces", {"capablanca_tartakower", 1, B}, Motif::OpenedLines, "bPe6 bQd8 bBf8"},
-        {"pawn at the edge", {"capablanca_tartakower", 12, W}, Motif::OpenedLine, kNone},
+        {"way behind a pawn that is lost", {"immortal", 4, B}, Motif::OpenedLines, kNone},
+        {"pawn at the edge", {"capablanca_tartakower", 12, W}, Motif::OpenedLines, kNone},
         {"pawn controls the center", {"byrne_fischer", 2, W}, Motif::CenterControl, "wPc4"},
         {"pawn away from the center", {"capablanca_tartakower", 12, W}, Motif::CenterControl, kNone},
-        {"space on the wing", {"capablanca_tartakower", 12, W}, Motif::WingPawn, "wPa4"},
-        {"small step", {"byrne_fischer", 26, W}, Motif::WingPawn, kNone},
         {"king next to the passed pawn", {"capablanca_tartakower", 38, W}, Motif::KingSupportsPawn, "wKg5 wPg6"},
         {"king far from the pawn", {"capablanca_tartakower", 22, W}, Motif::KingSupportsPawn, kNone},
+        {"king in front of the passed pawn", {"capablanca_tartakower", 39, B}, Motif::StopsPassedPawn, "bKg8 wPg6"},
+        {"king beside the passed pawn", {"capablanca_tartakower", 43, W}, Motif::StopsPassedPawn, kNone},
         {"rook on the seventh rank", {"capablanca_tartakower", 30, W}, Motif::SeventhRank, "wRh7"},
         {"rook on the first rank", {"opera", 14, W}, Motif::SeventhRank, kNone},
         {"open file", {"opera", 14, W}, Motif::OpenFile, "wRd1"},
         {"half-open file is not open", {"capablanca_tartakower", 14, W}, Motif::OpenFile, kNone},
         {"half-open file", {"capablanca_tartakower", 14, W}, Motif::HalfOpenFile, "wRb1"},
         {"file with an own pawn", {"capablanca_tartakower", 18, W}, Motif::HalfOpenFile, kNone},
-        {"rook behind a pawn", {"capablanca_tartakower", 18, W}, Motif::RookBehindPawn, "wRe1 wPe3"},
-        {"rook without a pawn", {"opera", 14, W}, Motif::RookBehindPawn, kNone},
         {"connected rooks", {"capablanca_tartakower", 9, W}, Motif::ConnectedRooks, "wRa1 wRf1"},
         {"rooks with a piece between them", {"capablanca_tartakower", 8, W}, Motif::ConnectedRooks, kNone},
         {"taken square", {"opera", 8, B}, Motif::TakenSquare, "bPc6 wNc3"},
-        {"square without interest", {"byrne_fischer", 2, W}, Motif::TakenSquare, kNone},
+        {"squares that no piece could reach", {"opera", 1, W}, Motif::TakenSquare, kNone},
         {"way out for the king", {"byrne_fischer", 26, W}, Motif::EscapeSquare, "wKg1"},
+        {"castling comes next", {"byrne_fischer", 15, W}, Motif::PreparesCastling, ""},
+        {"castling was possible before", {"byrne_fischer", 16, W}, Motif::PreparesCastling, kNone},
+        {"next move became possible", {"byrne_fischer", 7, B}, Motif::Preparation, ""},
+        {"next move was possible before", {"opera", 2, W}, Motif::Preparation, kNone},
+        {"attack on a pinned rook", {"opera", 14, W}, Motif::AttacksPinnedPiece, "wRd1 bRd7"},
+        {"attack on a free piece", {"opera", 9, B}, Motif::AttacksPinnedPiece, kNone},
+        {"pin released by the queen", {"opera", 14, B}, Motif::ReleasedPin, "bNf6"},
+        {"pin stays", {"opera", 10, B}, Motif::ReleasedPin, kNone},
+        {"pawn asks a pawn", {"capablanca_tartakower", 19, W}, Motif::PawnLever, "wPe4 bPf5"},
+        {"pawn without contact", {"opera", 1, W}, Motif::PawnLever, kNone},
+        {"knight in the center", {"immortal", 17, W}, Motif::CentralKnight, "wNd5"},
+        {"knight beside the center", {"opera", 2, W}, Motif::CentralKnight, kNone},
+        {"covered pawn", {"opera", 8, W}, Motif::CoversPiece, "wNc3 wPe4"},
+        {"pawn that was covered before", {"opera", 9, W}, Motif::CoversPiece, kNone},
         {"king already has a way out", {"capablanca_tartakower", 23, W}, Motif::EscapeSquare, kNone},
-        {"only one reply", {"byrne_fischer", 36, B}, Motif::SingleReply, ""},
-        {"several replies", {"opera", 2, W}, Motif::SingleReply, kNone},
         {"capture", {"opera", 5, B}, Motif::Capture, "bPe5 wPe5"},
         {"no capture", {"opera", 2, B}, Motif::Capture, kNone},
         {"check", {"opera", 11, W}, Motif::Check, "wBb5 bKe8"},
         {"no check", {"opera", 9, W}, Motif::Check, kNone},
-        {"pressure", {"capablanca_tartakower", 15, W}, Motif::Pressure, "wQh3 bPh7"},
-        {"no contact", {"opera", 1, W}, Motif::Pressure, kNone},
-        {"support", {"capablanca_tartakower", 21, W}, Motif::Support, "wPg3 wPf4"},
-        {"nothing to support", {"opera", 1, W}, Motif::Support, kNone},
-        {"more squares", {"capablanca_tartakower", 17, W}, Motif::MoreActivity, "wQf3"},
-        {"hardly more squares", {"capablanca_tartakower", 14, B}, Motif::MoreActivity, kNone},
     };
     for (const Case &row : cases)
         QTest::newRow(row.name) << QString(row.move.game) << static_cast<int>(row.move.ply()) << row.motif << QString(row.pieces);
@@ -282,9 +294,50 @@ void TestMotifs::inSinglePositions_data()
         {"new passed pawn", "4k3/8/1p6/2P5/8/8/8/4K3 w - - 0 1", "c5c6 e8d8", Motif::NewPassedPawn, "wPc6"},
         {"active king", "4k3/4p3/8/8/8/8/4P3/4K3 w - - 0 1", "e1d2 e8d7", Motif::ActiveKing, "wKd2"},
         {"king move with queens", "3qk3/4p3/8/8/8/8/4P3/3QK3 w - - 0 1", "e1f2 e8f7", Motif::ActiveKing, kNone},
-        {"offer to trade queens", "3qk3/4p3/8/8/8/8/4P3/Q3K3 w - - 0 1", "a1d4 d8d4", Motif::QueenTradeOffer, kNone},
+        {"offer to trade queens", "3qk3/4p3/8/8/8/8/4P3/Q3K3 w - - 0 1", "a1d4 d8d4", Motif::TradeOffer, kNone},
         {"protected offer to trade queens", "3qk3/4p3/8/8/8/4K3/4P3/Q7 w - - 0 1", "a1d4 d8d4 e3d4",
-         Motif::QueenTradeOffer, "wQd4 bQd8"},
+         Motif::TradeOffer, "wQd4 bQd8"},
+        {"offer to trade rooks", "3rk3/8/8/8/8/8/8/R3K3 w - - 0 1", "a1d1 d8d1 e1d1", Motif::TradeOffer, "wRd1 bRd8"},
+        {"rook without protection", "3rk3/8/8/8/8/8/8/R5K1 w - - 0 1", "a1d1 d8d1", Motif::TradeOffer, kNone},
+        // The bishop on b5 can be taken.
+        {"pin by a piece that hangs", "4k3/1p3ppp/p1n5/8/8/8/PP3PPP/4KB2 w - - 0 1", "f1b5 a6b5", Motif::Pin, kNone},
+        // The bishop was already attacked by the queen before the rook came as well.
+        {"target that could be taken before", "4k3/8/8/3b4/8/8/3Q4/R3K3 w - - 0 1", "a1a5 d5f7", Motif::Threat, kNone},
+        {"target attacked for the first time", "4k3/8/8/3b4/8/8/8/R5K1 w - - 0 1", "a1a5 d5f7", Motif::Threat, "wRa5 bBd5"},
+        // Protected, but attacked by a pawn, so it is lost all the same.
+        {"piece that still hangs", "4k3/8/8/2p5/3N4/8/8/2B1K3 w - - 0 1", "c1e3 c5d4 e3d4", Motif::Protection, kNone},
+        {"way out without any danger", "3k4/8/8/8/8/8/5PPP/6K1 w - - 0 1", "h2h3 d8e7", Motif::EscapeSquare, kNone},
+        {"way out against a rook", "3rk3/8/8/8/8/8/5PPP/6K1 w - - 0 1", "h2h3 d8d1 g1h2", Motif::EscapeSquare, "wKg1"},
+        {"second way out", "3rk3/8/8/8/8/6P1/5P1P/6K1 w - - 0 1", "h2h3 d8d1 g1g2", Motif::EscapeSquare, kNone},
+        // Whoever answers a check and leaves a rook hanging has not offered it.
+        {"rook left behind in check", "4r1k1/2b2pp1/p3pN2/P1Pp1b2/3P4/4P2q/1r2B3/2R2RK1 b - - 0 32", "g8h8 f1f2",
+         Motif::Sacrifice, kNone},
+        {"rook behind a passed pawn", "6k1/8/8/1P6/8/8/6P1/R5K1 w - - 0 1", "a1b1 g8f7", Motif::RookBehindPassedPawn, "wRb1 wPb5"},
+        {"rook beside a passed pawn", "6k1/8/8/1P6/8/8/6P1/R5K1 w - - 0 1", "a1a5 g8f7", Motif::RookBehindPassedPawn, kNone},
+        {"rooks on one file", "3r2k1/5ppp/8/8/8/8/3R1PPP/R5K1 w - - 0 1", "a1d1 d8d2 d1d2", Motif::DoubledRooks, "wRd1 wRd2"},
+        {"rooks on two files", "3r2k1/5ppp/8/8/8/8/3R1PPP/R5K1 w - - 0 1", "a1a7 d8d2", Motif::DoubledRooks, kNone},
+        {"queen looks at the king", "r5k1/5ppp/8/8/8/8/5PPP/R2Q2K1 w - - 0 1", "d1g4 a8d8", Motif::AimsAtKing, kNone},
+        {"queen looks at two squares", "r5k1/5ppp/8/8/8/3B4/5PPP/R2Q2K1 w - - 0 1", "d1h5 a8d8", Motif::AimsAtKing, "wQh5 bKg8"},
+        {"pawn storm", "r4rk1/ppp2ppp/8/8/8/5P2/PPP3PP/1KR4R w - - 0 21", "g2g4 a8d8", Motif::PawnStorm, "wPg4 bKg8"},
+        {"pawn in front of the own king", "r4rk1/ppp2ppp/8/8/8/5P2/PPP3PP/2R2RK1 w - - 0 21", "g2g4 a8d8", Motif::PawnStorm, kNone},
+        {"opposition", "8/8/3k4/8/8/4K3/4P3/8 w - - 0 1", "e3d4 d6e6 d4e4 e6d6", Motif::Opposition, "wKd4 bKd6"},
+        {"opponent moves a pawn", "8/7p/3k4/8/8/4K3/4P3/8 w - - 0 1", "e3d4 h7h5", Motif::Opposition, kNone},
+        {"king on its way to a pawn", "8/8/8/p5k1/8/8/1K6/8 w - - 0 1", "b2b3 g5f5 b3a4 f5e5 a4a5", Motif::KingHeadsForPawn, "wKb3 bPa5"},
+        {"king moves away from the pawn", "8/8/8/p5k1/8/8/1K6/8 w - - 0 1", "b2c2 g5f5 c2b3 f5e5 b3a4 e5d5 a4a5",
+         Motif::KingHeadsForPawn, kNone},
+        {"rook prepares an advance", "3r2k1/5ppp/4p3/3p4/8/4P3/3P1PPP/R5K1 w - - 0 1", "a1d1 g8f8 d2d4", Motif::SupportsAdvance, kNone},
+        {"piece prepares an advance", "3rr1k1/5ppp/8/3p4/8/2N5/4PPPP/R5K1 w - - 0 1", "a1e1 g8f8 e2e4", Motif::SupportsAdvance, "wRe1"},
+        // Two moves later: a4 first, then b5.
+        {"pawn prepares an advance", "4k3/8/p7/8/1P6/P7/8/4K3 w - - 0 1", "a3a4 e8d7 e1d2 d7c6 b4b5", Motif::SupportsAdvance, "wPa4"},
+        // By then, a knight stands where the pawn was.
+        {"other piece prepares an advance", "4k3/8/8/4p3/8/1P3N2/3P4/4K3 w - - 0 1", "d2d4 e5d4 f3d4 e8d7 b3b4", Motif::SupportsAdvance,
+         kNone},
+        {"bishop on its way", "3r2k1/5ppp/8/8/8/8/2B2PPP/6K1 w - - 0 1", "c2d1 g8f8 g2g3 f8g8 d1f3", Motif::Route, "wBd1"},
+        {"king that walks back", "4k3/8/8/p7/P7/8/4K3/8 w - - 0 1", "e2e1 e8e7 e1d1", Motif::Route, kNone},
+        {"knight on its way", "6k1/5ppp/8/8/8/8/5PPP/6KN w - - 0 1", "h1g3 g8f8 g3e4", Motif::Route, "wNg3"},
+        {"knight that could go there at once", "6k1/5ppp/8/8/8/8/5PPP/6KN w - - 0 1", "h1g3 g8f8 g3h1", Motif::Route, kNone},
+        // The new queen did not stand on the board before.
+        {"promotion opens no line", "8/P6k/8/8/8/8/7K/8 w - - 0 1", "a7a8q h7g6", Motif::OpenedLines, kNone},
         // En passant
         {"captured in passing", "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2", "e5d6 e8d7 e1d2", Motif::Capture, "wPd6 bPd5"},
     };
@@ -302,6 +355,113 @@ void TestMotifs::inSinglePositions()
     const std::vector<Move> moves = movesFrom(position, line);
     const PlayedLine played(std::vector{position}, moves.front(), std::span(moves).subspan(1));
     QCOMPARE(found(effectsOf(played, {Centipawns{0}, true}), motif), pieces);
+}
+
+void TestMotifs::consequences_data()
+{
+    QTest::addColumn<QString>("fen");
+    QTest::addColumn<QString>("line");
+    QTest::addColumn<bool>("forPlayer");
+    QTest::addColumn<Motif>("motif");
+    QTest::addColumn<QString>("pieces"); // and the move, if there is one
+
+    struct Case
+    {
+        const char *name;
+        const char *fen;
+        const char *line;
+        bool forPlayer;
+        Motif motif;
+        const char *pieces;
+    };
+    const Case cases[] = {
+        // Black attacks the knight and takes it two moves later.
+        {"piece that falls later", "4k3/pp6/8/8/3N3r/8/PP6/4K3 w - - 0 1", "a2a3 a7a6 b2b3 h4d4 e1e2 d4d8 b3b4 d8d7", false,
+         Motif::LaterGain, " h4d4"},
+        {"piece that is taken back", "4k3/pp6/8/8/3N3r/2P5/PP6/4K3 w - - 0 1", "a2a3 a7a6 b2b3 h4d4 c3d4 e8d7 e1e2 d7d6", false,
+         Motif::LaterGain, kNone},
+        // The line ends before anybody could see whether the knight is really lost.
+        {"gain at the very end", "4k3/pp6/8/8/3N3r/8/PP5P/4K3 w - - 0 1", "a2a3 h4h2 b2b3 h2h4 b3b4 h4d4 a3a4", false,
+         Motif::LaterGain, " h4h2"},
+        {"piece that the player wins", "4k3/pp6/8/8/3n3R/8/PP6/4K3 w - - 0 1", "h4h7 a7a6 h7h4 b7b6 h4d4 e8e7 d4d1 e7e6 d1d2 e6e5", true,
+         Motif::LaterGain, " h4d4"},
+        {"piece attacked with the second move", "4k3/pp3p2/8/8/8/2N5/PP6/4K3 b - - 0 1", "f7f5 c3d5 e8d8 d5f6 d8e7 f6d5", false,
+         Motif::LaterThreat, kNone},
+        {"pawn attacked with the second move", "4k3/8/6p1/8/8/8/P7/2N1K3 b - - 0 1", "e8f8 c1d3 f8e8 d3e5 e8f8 e5f3", false,
+         Motif::LaterThreat, kNone},
+        {"queen attacked with the second move", "r3k3/8/8/3q4/8/8/2P1P3/R3KN2 b - - 0 1", "a8b8 f1g3 b8a8 c2c4 d5d8 e1f1", false,
+         Motif::LaterThreat, "wPc4 bQd5 c2c4"},
+        {"mate threatened later", "6k1/5ppp/8/8/8/8/P4PPP/3QR1K1 b - - 0 1", "h7h6 a2a3 h6h5 d1d3 g7g6", false, Motif::LaterMateThreat, "d1d3"},
+        {"mate that is no longer possible", "6k1/5ppp/8/8/8/8/P4PPP/3QR1K1 b - - 0 1", "g7g6 a2a3 g8g7 d1d3 g7f8", false, Motif::LaterMateThreat,
+         kNone},
+        {"several checks", "r3k3/8/8/8/8/8/3Q4/4K3 b - - 0 1", "a8a7 d2e3 e8d8 e3a7", false, Motif::KingHunt, kNone},
+        {"king that gets no rest", "4k3/8/8/8/8/8/3Q4/4K3 b - - 0 1", "e8f8 d2d8 f8f7 d8d7 f7f6 d7d6", false, Motif::KingHunt,
+         "bKf8 d2d8"},
+        {"castling that is lost", "r3k2r/pp3ppp/8/8/8/3Q4/PP3PPP/4K3 b kq - 0 1", "h7h6 d3b5 e8f8 b5b7", false,
+         Motif::LaterCastlingLoss, "bKf8 d3b5"},
+        {"check that is blocked", "r1b1k2r/pp3ppp/8/8/8/3Q4/PP3PPP/4K3 b kq - 0 1", "h7h6 d3b5 c8d7", false, Motif::LaterCastlingLoss,
+         kNone},
+        {"pawn that becomes passed", "4k3/8/5p2/4n1P1/8/3P4/8/4K3 b - - 0 1", "e5d3 e1e2 d3f4 e2f3 f6g5", false,
+         Motif::LaterPassedPawn, kNone},
+        {"trade that leaves a passed pawn", "4k3/8/6p1/5n2/5BP1/8/8/4K3 b - - 0 1", "e8e7 g4f5 e7f7 e1e2 f7f8 f5g6", false,
+         Motif::LaterPassedPawn, "wPg6 f5g6"},
+        {"only kings and pawns", "4k3/pp3p2/4p3/3n4/8/1B6/PP3P2/4K3 b - - 0 1", "a7a6 b3d5 e6d5 e1e2 e8e7", false,
+         Motif::LaterPawnEndgame, "e6d5"},
+        {"knights stay on the board", "4k3/pp3p2/4p3/3n4/8/1B6/PP3P2/4K3 b - - 0 1", "a7a6 e1e2 e8e7 e2d2", false,
+         Motif::LaterPawnEndgame, kNone},
+        {"king that comes in", "8/pp4k1/8/8/3K4/8/PP6/8 b - - 0 1", "g7g8 d4d5 g8f7 d5d6 f7f6 d6d7 f6f7 d7c7", false,
+         Motif::KingInvades, "wKc7"},
+        {"king that stays at home", "8/pp4k1/8/8/8/8/PP2K3/8 b - - 0 1", "g7g8 e2e3 g8f7 e3e4 f7f6 e4d3", false, Motif::KingInvades,
+         kNone},
+        {"two attacks that are evaded", "4k3/8/8/8/3q4/8/2P1PN2/R3K3 b - - 0 1", "e8d8 e2e3 d4d7 a1d1 d7d1 f2d1", false,
+         Motif::GainedTime, kNone},
+        {"queen that has to run", "4k3/8/8/3q4/8/8/2P1P3/R1N1K3 b - - 0 1", "e8e7 c2c4 d5c6 a1a6 c6c7", false, Motif::GainedTime,
+         "wPc4 wRa6 c2c4"},
+        {"pieces at home", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1",
+         "h7h6 g1f3 a7a6 b1c3 h6h5 e2e3 a6a5 f1c4 h5h4", false, Motif::MoreDevelopment, ""},
+        {"both sides develop", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1",
+         "g8f6 g1f3 b8c6 b1c3 e7e6 e2e3 f8e7 f1e2 e8g8", false, Motif::MoreDevelopment, kNone},
+    };
+    for (const Case &row : cases)
+        QTest::newRow(row.name) << QString(row.fen) << QString(row.line) << row.forPlayer << row.motif << QString(row.pieces);
+}
+
+void TestMotifs::consequences()
+{
+    QFETCH(QString, fen);
+    QFETCH(QString, line);
+    QFETCH(bool, forPlayer);
+    QFETCH(Motif, motif);
+    QFETCH(QString, pieces);
+    const Position position = positionFromFen(fen.toStdString());
+    const std::vector<Move> moves = movesFrom(position, line);
+    const PlayedLine played(std::vector{position}, moves.front(), std::span(moves).subspan(1));
+    const std::vector<Reason> reasons = consequencesOf(played, forPlayer ? played.player() : played.opponent());
+    const auto reason = std::ranges::find(reasons, motif, &Reason::motif);
+    QString text = kNone;
+    if (reason != reasons.end()) {
+        text = describe(*reason);
+        if (reason->move)
+            text += (reason->pieces.empty() && motif != Motif::LaterGain ? "" : " ") + QString::fromStdString(writeUci(reason->move->move));
+    }
+    QCOMPARE(text, pieces);
+}
+
+void TestMotifs::doubledPawns()
+{
+    const auto after = [](const char *fen, const char *line) {
+        const Position position = positionFromFen(fen);
+        const std::vector<Move> moves = movesFrom(position, line);
+        return findDoubledPawns(PlayedLine(std::vector{position}, moves.front(), std::span(moves).subspan(1)));
+    };
+    constexpr const char *kFen = "4k3/pp3ppp/8/8/6b1/5N2/PP3PPP/4K3 w - - 0 1";
+    const std::optional<Reason> doubled = after(kFen, "a2a3 g4f3 g2f3 e8d7");
+    QVERIFY(doubled);
+    QCOMPARE(describe(*doubled), "wPf2 wPf3");
+    QCOMPARE(writeUci(doubled->move->move), "g2f3");
+    QVERIFY(!after(kFen, "h2h3 g4f3 e1f1 e8d7")); // White does not take back.
+    // The pawns were doubled before, only one of them is another one now.
+    QVERIFY(!after("4k3/pp3ppp/8/8/5Pbr/5N2/PP3PPP/4K3 w - - 0 1", "a2a3 g4f3 g2f3 h4f4"));
 }
 
 void TestMotifs::weakenedKing()
@@ -349,20 +509,20 @@ void TestMotifs::lostTime()
 
 void TestMotifs::materialAlongTheLine()
 {
-    using Amount = MaterialGain::Amount;
     const auto gain = [](const char *fen, const char *line) {
         const Position position = positionFromFen(fen);
         const std::vector<Move> moves = movesFrom(position, line);
         return PlayedLine(std::vector{position}, moves.front(), std::span(moves).subspan(1)).gain();
     };
-    QCOMPARE(gain("4k3/8/8/3p4/8/8/8/3RK3 w - - 0 1", "d1d5").amount, Amount::Pawn);
-    QCOMPARE(gain("3rk3/8/8/3n4/8/8/8/3RK3 w - - 0 1", "d1d5").amount, Amount::None); // The rook is taken back.
-    QCOMPARE(gain("4k3/8/2p5/3r4/8/1B6/8/4K3 w - - 0 1", "b3d5 c6d5").amount, Amount::Exchange);
-    QCOMPARE(gain("4k3/8/2p5/3r4/8/1B6/8/4K3 w - - 0 1", "b3d5").amount, Amount::Other); // The reply is missing.
-    QCOMPARE(gain("4k3/8/2p5/3r4/8/1B6/8/4K3 w - - 0 1", "b3d5").pawns, 2);
-    QCOMPARE(gain("4k3/8/8/3q4/8/1B6/8/4K3 w - - 0 1", "b3d5").amount, Amount::Queen);
-    QCOMPARE(gain("4k3/8/8/3n4/8/1B6/8/4K3 w - - 0 1", "b3d5").amount, Amount::MinorPiece);
-    QCOMPARE(gain("4k3/8/8/3r4/8/1B6/8/4K3 w - - 0 1", "b3d5").amount, Amount::Rook);
+    using Gain = MaterialGain;
+    QCOMPARE(gain("4k3/8/8/3p4/8/8/8/3RK3 w - - 0 1", "d1d5"), (Gain{.worth = 1, .pawns = 1}));
+    QCOMPARE(gain("3rk3/8/8/3n4/8/8/8/3RK3 w - - 0 1", "d1d5"), Gain{}); // The rook is taken back.
+    QCOMPARE(gain("4k3/8/2p5/3r4/8/1B6/8/4K3 w - - 0 1", "b3d5 c6d5"), (Gain{.worth = 2, .bishops = -1, .rooks = 1}));
+    QCOMPARE(gain("4k3/8/2p5/3r4/8/1B6/8/4K3 w - - 0 1", "b3d5"), Gain{.worth = 2}); // The reply is missing.
+    QCOMPARE(gain("4k3/8/8/3q4/8/1B6/8/4K3 w - - 0 1", "b3d5"), (Gain{.worth = 9, .queens = 1}));
+    QCOMPARE(gain("4k3/8/8/3n4/8/1B6/8/4K3 w - - 0 1", "b3d5"), (Gain{.worth = 3, .knights = 1}));
+    // A bishop for a knight and a pawn: only the pawn counts.
+    QCOMPARE(gain("4k3/8/4p3/3n4/8/1B6/8/3RK3 w - - 0 1", "b3d5 e6d5 d1d5 e8e7"), (Gain{.worth = 1, .pawns = 1}));
 }
 
 Q_DECLARE_METATYPE(Motif)

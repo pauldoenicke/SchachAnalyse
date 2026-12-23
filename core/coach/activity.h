@@ -6,22 +6,21 @@
 
 #include <optional>
 
-// Where pieces stand and how much they reach.
+// Pieces that get good places
 namespace core {
 
-// From 0 on the player's first rank to 7
-int rankFor(Color player, Square square);
-// Squares the piece attacks that are not taken by its own side.
-int reach(const Position &position, Square square);
-// No queens, and at most a rook and a minor piece on each side
-bool isEndgame(const Position &position);
 // Knights and bishops on their original squares
 int undevelopedPieces(const Position &position, Color player);
 
 std::optional<Reason> findDevelopment(const PlayedLine &line);
-std::optional<Reason> findActiveKing(const PlayedLine &line);
-std::optional<Reason> findRookPlace(const PlayedLine &line); // SeventhRank, OpenFile, HalfOpenFile or RookBehindPawn
+std::optional<Reason> findRookPlace(const PlayedLine &line); // SeventhRank, OpenFile or HalfOpenFile
 std::optional<Reason> findConnectedRooks(const PlayedLine &line);
-std::optional<Reason> findMoreActivity(const PlayedLine &line);
+std::optional<Reason> findDoubledRooks(const PlayedLine &line);
+std::optional<Reason> findRookBehindPassedPawn(const PlayedLine &line);
+// Directly in front of a passed pawn, for the king also one square further
+std::optional<Reason> findStoppedPassedPawn(const PlayedLine &line);
+// Before the endgame: the piece attacks at least two squares next to the king, and none before.
+std::optional<Reason> findAimAtKing(const PlayedLine &line);
+std::optional<Reason> findCentralKnight(const PlayedLine &line);
 
 } // namespace core

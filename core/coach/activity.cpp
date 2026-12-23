@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/coach/activity.h"
 
-#include "core/evaluation/sacrifice.h"
+#include "core/coach/endgame_king.h"
+#include "core/coach/loose_piece.h"
+#include "core/coach/pawns.h"
 
 #include <algorithm>
-#include <array>
-#include <cstdlib>
 
 namespace core {
 
 namespace {
 
 constexpr int kDevelopingMoves = 20;
-constexpr int kEndgameMaterial = 8;
-constexpr int kClearlyMoreSquares = 3;
 
 bool isAtHome(const PlacedPiece &placed)
 {
@@ -22,13 +20,6 @@ bool isAtHome(const PlacedPiece &placed)
     const int file = placed.square.file();
     return placed.piece.type == PieceType::Knight ? file == 1 || file == 6
                                                   : placed.piece.type == PieceType::Bishop && (file == 2 || file == 5);
-}
-
-// 0 for the four central squares, 3 at the edge
-int distanceToCenter(Square square)
-{
-    const auto toMiddle = [](int value) { return value < 4 ? 3 - value : value - 4; };
-    return std::max(toMiddle(square.file()), toMiddle(square.rank()));
 }
 
 bool hasPawnOnFile(const Position &position, Color color, int file)
@@ -41,34 +32,6 @@ bool hasPawnOnFile(const Position &position, Color color, int file)
 }
 
 } // namespace
-
-int rankFor(Color player, Square square)
-{
-    return player == Color::White ? square.rank() : 7 - square.rank();
-}
-
-int reach(const Position &position, Square square)
-{
-    const Color color = position.pieceAt(square)->color;
-    return static_cast<int>(std::ranges::count_if(attackedSquares(position, square), [&](Square target) {
-        const std::optional<Piece> piece = position.pieceAt(target);
-        return !piece || piece->color != color;
-    }));
-}
-
-bool isEndgame(const Position &position)
-{
-    return std::ranges::all_of(std::array{Color::White, Color::Black}, [&](Color color) {
-        int material = 0;
-        for (const PlacedPiece &placed : piecesOf(position, color)) {
-            if (placed.piece.type == PieceType::Queen)
-                return false;
-            if (placed.piece.type != PieceType::Pawn)
-                material += pieceValue(placed.piece.type);
-        }
-        return material <= kEndgameMaterial;
-    });
-}
 
 int undevelopedPieces(const Position &position, Color player)
 {
@@ -84,18 +47,11 @@ std::optional<Reason> findDevelopment(const PlayedLine &line)
     return Reason{.motif = Motif::Development, .player = line.player(), .pieces = {moved}};
 }
 
-std::optional<Reason> findActiveKing(const PlayedLine &line)
-{
-    if (line.moved().piece.type != PieceType::King || !isEndgame(line.after()) || line.before().inCheck()
-        || distanceToCenter(line.move().to) >= distanceToCenter(line.move().from))
-        return std::nullopt;
-    return Reason{.motif = Motif::ActiveKing, .player = line.player(), .pieces = {line.moved()}};
-}
-
 std::optional<Reason> findRookPlace(const PlayedLine &line)
 {
     const PlacedPiece rook = line.moved();
-    if (rook.piece.type != PieceType::Rook || line.move().promotion)
+    if (rook.piece.type != PieceType::Rook || line.move().promotion || line.captured()
+        || isLoose(line.after(), rook.square))
         return std::nullopt;
     const int rank = line.move().to.rank();
     if (rankFor(line.player(), rook.square) == 6 && rank != line.move().from.rank()) {
@@ -109,16 +65,8 @@ std::optional<Reason> findRookPlace(const PlayedLine &line)
     const int file = line.move().to.file();
     if (file == line.move().from.file() || isEndgame(line.after()))
         return std::nullopt;
-    if (hasPawnOnFile(line.after(), line.player(), file)) {
-        for (const Square square : attackedSquares(line.after(), rook.square)) {
-            const bool inFront = square.file() == file && rankFor(line.player(), square) > rankFor(line.player(), rook.square);
-            if (inFront && line.after().pieceAt(square) == Piece{line.player(), PieceType::Pawn}) {
-                return Reason{.motif = Motif::RookBehindPawn, .player = line.player(),
-                              .pieces = {rook, {{line.player(), PieceType::Pawn}, square}}};
-            }
-        }
+    if (hasPawnOnFile(line.after(), line.player(), file))
         return std::nullopt;
-    }
     const bool half = hasPawnOnFile(line.after(), line.opponent(), file);
     return Reason{.motif = half ? Motif::HalfOpenFile : Motif::OpenFile, .player = line.player(), .pieces = {rook}};
 }
@@ -139,17 +87,79 @@ std::optional<Reason> findConnectedRooks(const PlayedLine &line)
     return Reason{.motif = Motif::ConnectedRooks, .player = line.player(), .pieces = rooks};
 }
 
-std::optional<Reason> findMoreActivity(const PlayedLine &line)
+std::optional<Reason> findDoubledRooks(const PlayedLine &line)
 {
-    const PieceType type = line.moved().piece.type;
-    if (type == PieceType::King || type == PieceType::Pawn || line.move().promotion)
+    const PlacedPiece rook = line.moved();
+    if (rook.piece.type != PieceType::Rook || line.captured() || line.move().promotion)
         return std::nullopt;
-    const int previous = reach(line.before(), line.move().from);
-    const int now = reach(line.after(), line.move().to);
-    if (now - previous < kClearlyMoreSquares)
+    for (const PlacedPiece &other : piecesOf(line.after(), line.player())) {
+        const bool onFile = other.square.file() == rook.square.file() && line.move().from.file() != rook.square.file();
+        if (other.piece == rook.piece && onFile && attacks(line.after(), rook.square, other.square))
+            return Reason{.motif = Motif::DoubledRooks, .player = line.player(), .pieces = {rook, other}};
+    }
+    return std::nullopt;
+}
+
+std::optional<Reason> findRookBehindPassedPawn(const PlayedLine &line)
+{
+    const PlacedPiece rook = line.moved();
+    if (rook.piece.type != PieceType::Rook || line.captured() || line.move().promotion || isLoose(line.after(), rook.square))
         return std::nullopt;
-    return Reason{.motif = Motif::MoreActivity, .player = line.player(), .pieces = {line.moved()}, .number = now,
-                  .previousNumber = previous};
+    for (const Color color : {line.player(), line.opponent()}) {
+        const auto isBehind = [&](Square square, const PlacedPiece &pawn) {
+            return square.file() == pawn.square.file() && rankFor(color, square) < rankFor(color, pawn.square);
+        };
+        for (const PlacedPiece &pawn : piecesOf(line.after(), color)) {
+            if (isPassed(line.after(), pawn) && isBehind(rook.square, pawn) && !isBehind(line.move().from, pawn)
+                && attacks(line.after(), rook.square, pawn.square))
+                return Reason{.motif = Motif::RookBehindPassedPawn, .player = line.player(), .pieces = {rook, pawn}};
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<Reason> findStoppedPassedPawn(const PlayedLine &line)
+{
+    const PlacedPiece moved = line.moved();
+    if (moved.piece.type == PieceType::Pawn || line.captured() || isLoose(line.after(), moved.square))
+        return std::nullopt;
+    const auto isInFront = [&](Square square, const PlacedPiece &pawn) {
+        const int steps = rankFor(line.opponent(), square) - rankFor(line.opponent(), pawn.square);
+        const bool isKing = moved.piece.type == PieceType::King && isEndgame(line.after());
+        return square.file() == pawn.square.file() && (steps == 1 || (isKing && steps == 2));
+    };
+    for (const PlacedPiece &pawn : piecesOf(line.after(), line.opponent())) {
+        if (isPassed(line.after(), pawn) && isInFront(moved.square, pawn) && !isInFront(line.move().from, pawn))
+            return Reason{.motif = Motif::StopsPassedPawn, .player = line.player(), .pieces = {moved, pawn}};
+    }
+    return std::nullopt;
+}
+
+std::optional<Reason> findAimAtKing(const PlayedLine &line)
+{
+    const PlacedPiece moved = line.moved();
+    const PlacedPiece king{{line.opponent(), PieceType::King}, line.after().kingSquare(line.opponent())};
+    if (moved.piece.type == PieceType::Pawn || moved.piece.type == PieceType::King || line.captured() || line.after().inCheck()
+        || isEndgame(line.after()) || isLoose(line.after(), moved.square))
+        return std::nullopt;
+    const std::vector<Square> around = attackedSquares(line.after(), king.square);
+    const auto aimed = [&](const Position &position, Square from) {
+        return std::ranges::count_if(around, [&](Square square) { return attacks(position, from, square); });
+    };
+    if (aimed(line.after(), moved.square) < 2 || aimed(line.before(), line.move().from) > 0)
+        return std::nullopt;
+    return Reason{.motif = Motif::AimsAtKing, .player = line.player(), .pieces = {moved, king}};
+}
+
+std::optional<Reason> findCentralKnight(const PlayedLine &line)
+{
+    const PlacedPiece moved = line.moved();
+    const auto isMiddle = [](int value) { return value == 3 || value == 4; };
+    const bool isCentral = isMiddle(moved.square.file()) && isMiddle(moved.square.rank());
+    if (moved.piece.type != PieceType::Knight || !isCentral || line.captured() || isLoose(line.after(), moved.square)
+        || (!line.continuation().empty() && line.continuation().front().to == moved.square))
+        return std::nullopt;
+    return Reason{.motif = Motif::CentralKnight, .player = line.player(), .pieces = {moved}};
 }
 
 } // namespace core

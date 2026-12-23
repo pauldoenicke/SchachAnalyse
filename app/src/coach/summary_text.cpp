@@ -37,11 +37,14 @@ QString keyMomentText(const core::Game &game, const KeyMoment &moment)
     const QString winner = sideName(moment.winner);
     switch (moment.kind) {
     case KeyMoment::Kind::Mistake:
-        return Text::tr("Der entscheidende Moment war %1 von %2: Danach stand %3 bis zum Ende auf Gewinn.")
+        return Text::tr("Der entscheidende Moment war %1 von %2: Danach stand %3 bis zum Ende auf Gewinn.",
+                        "%1: move with its number, %2: side that made it, %3: other side")
             .arg(move, sideName(opponentOf(moment.winner)), winner);
-    case KeyMoment::Kind::Turn: return Text::tr("Ab %1 stand %2 bis zum Ende auf Gewinn.").arg(move, winner);
+    case KeyMoment::Kind::Turn:
+        return Text::tr("Ab %1 stand %2 bis zum Ende auf Gewinn.", "%1: move with its number, %2: side").arg(move, winner);
     case KeyMoment::Kind::MissedWin:
-        return Text::tr("Der entscheidende Moment war %1: Davor stand %2 auf Gewinn, danach nicht mehr.").arg(move, winner);
+        return Text::tr("Der entscheidende Moment war %1: Davor stand %2 auf Gewinn, danach nicht mehr.",
+                        "%1: move with its number, %2: side").arg(move, winner);
     }
     return {};
 }
@@ -56,15 +59,20 @@ QString sideText(core::Color color, const core::GameSummary::Side &side)
     const int count = side.problemCount;
     switch (*side.problem) {
     case Problem::LostMaterial:
-        return Text::tr("Das häufigste Problem von %1: Mit %n Zügen ging unnötig Material verloren.", "always at least two", count).arg(name);
+        return Text::tr("Das häufigste Problem von %1: Mit %n Zügen ging unnötig Material verloren.", "%1: side, always at least two", count)
+            .arg(name);
     case Problem::MissedMaterial:
-        return Text::tr("Das häufigste Problem von %1: %n Gelegenheiten, Material zu gewinnen, blieben ungenutzt.", "always at least two", count).arg(name);
+        return Text::tr("Das häufigste Problem von %1: %n Gelegenheiten, Material zu gewinnen, blieben ungenutzt.", "%1: side, always at least two", count)
+            .arg(name);
     case Problem::MissedMate:
-        return Text::tr("Das häufigste Problem von %1: Ein erzwungenes Matt blieb %n Mal ungenutzt.", "always at least two", count).arg(name);
+        return Text::tr("Das häufigste Problem von %1: Ein erzwungenes Matt blieb %n Mal ungenutzt.", "%1: side, always at least two", count)
+            .arg(name);
     case Problem::KingInDanger:
-        return Text::tr("Das häufigste Problem von %1: %n Züge brachten den eigenen König in Gefahr.", "always at least two", count).arg(name);
+        return Text::tr("Das häufigste Problem von %1: %n Züge brachten den eigenen König in Gefahr.", "%1: side, always at least two", count)
+            .arg(name);
     case Problem::SlowDevelopment:
-        return Text::tr("Das häufigste Problem von %1: %n Züge gingen für die Entwicklung verloren.", "always at least two", count).arg(name);
+        return Text::tr("Das häufigste Problem von %1: %n Züge gingen für die Entwicklung verloren.", "%1: side, always at least two", count)
+            .arg(name);
     }
     return {};
 }

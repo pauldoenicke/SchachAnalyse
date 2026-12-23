@@ -35,10 +35,14 @@ add_library(SchachCore STATIC
   coach/attacks.h
   coach/castling_rights.cpp
   coach/castling_rights.h
+  coach/consequences.cpp
+  coach/consequences.h
   coach/drawbacks.cpp
   coach/drawbacks.h
   coach/effects.cpp
   coach/effects.h
+  coach/endgame_king.cpp
+  coach/endgame_king.h
   coach/exchanges.cpp
   coach/exchanges.h
   coach/explanation.cpp
@@ -51,8 +55,12 @@ add_library(SchachCore STATIC
   coach/loose_piece.h
   coach/material_gain.cpp
   coach/material_gain.h
+  coach/mistake.cpp
+  coach/mistake.h
   coach/pawns.cpp
   coach/pawns.h
+  coach/plans.cpp
+  coach/plans.h
   coach/played_line.cpp
   coach/played_line.h
   coach/reason.h

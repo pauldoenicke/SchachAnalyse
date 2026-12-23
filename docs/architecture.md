@@ -191,7 +191,9 @@ The coach explains in words why a move was good or bad. It works offline, with r
 ```mermaid
 flowchart LR
   evaluations[Evaluations of the game] --> explain["explainMove()"]
+  explain --> mistake["findMistake()"]
   explain --> explanation[MoveExplanation: motifs, pieces, moves, numbers]
+  mistake --> explanation
   explanation --> text["explanationText()"]
   explanation --> hints[squares and arrows]
   text --> comment[CoachComment]
@@ -201,9 +203,11 @@ flowchart LR
 
 **A claim must be proven** by the position and the engine's line. Otherwise the coach says something simpler. `PlayedLine` holds what is needed for that: the last positions before the move, the move, and at most ten half-moves of the continuation.
 
-- **Material** only counts in positions without an open exchange, and with the smallest gain after the first one. It is compared with the best of the last five positions, so taking back is not a gain.
-- **Threats** are found by letting the same side move twice. The capture must win material on the square itself and must not lose it elsewhere.
+- **Material at once** only counts in positions without an open exchange, and with the smallest gain after the first one. It is compared with the best of the last five positions, so taking back is not a gain.
+- **Material later on** counts if one side still has it at the end of the line, with at least one more reply in between. It must happen within four moves, and the score has to agree: whoever stands 2.5 pawns worse than the pieces are worth has paid for them.
+- **Threats** are found by letting the same side move twice.
 - **Standing** divides the score into lost, worse, equal, better and won. The limits are 0.7 and 3 pawns.
+- **Mates** are only mentioned up to four moves. A longer one means "won", because nobody can follow it, and the visible reason goes first.
 
 | Motif | Mentioned only if |
 |---|---|
@@ -212,24 +216,35 @@ flowchart LR
 | Removed or overloaded defender | The second piece was safe before, falls with the next move, and the material stays won |
 | Loose piece | Nobody can take back, and the line keeps the gain |
 | Pin | King, or a piece worth more than the pinned one and the attacker, on the same line. The attacker is safe, cannot be taken by the pinned piece, and the pinned piece does not simply leave |
-| Sacrifice | Same rule as for brilliant moves, and the player is not worse afterwards |
-| Mate found, missed or allowed | Score of the engine. In a decided game, a missed mate only counts up to five moves |
+| Sacrifice | Same rule as for brilliant moves, and the player is not worse afterwards. Not for a piece that hangs while the player answers a check |
+| Offered pawn | The pawn can be taken for nothing, and the best reply does so |
 | Only good move | Class great, with the score of the second-best move |
 | Weakened king | The reply is a check that was impossible before the pawn move |
 | Lost castling | The right is gone for good, and the opponent still has a queen |
 | Lost time | A developed piece moves again without need, two others wait at home, and the best move would have developed one or castled |
-| Piece in safety | It was attacked before, and the opponent does not take it in the next three moves |
 | Passed pawn | No pawn can stop it, and the opponent does not take it in the next three moves |
+| Escape square | A rook or queen of the opponent could give check on the first rank at once |
+| Prepared move or advance | The move was impossible before, or needs the protection. The engine plays it within its next three moves |
 
 The remaining motifs are facts of the position, for example castling, development, an open file, or a threatened mate in one. The enum `Motif` lists all of them, the most important first.
 
-**Selection:** A move gets at most two reasons. Two motifs about the same topic do not go together. A weak move gets what it does, its drawback or the reply that punishes it, and the better move with its own strongest reason. Damage that the best move would not have avoided either is not blamed on the move.
+**Good moves** get at most two reasons, the only good move three. Two motifs about the same topic do not go together. If a move says little by itself, `findNextStep()` adds how it goes on and what for: the player's next move after the best reply, or the reply itself if the player is lost.
 
-**Texts:** Every sentence is a complete template in `tr()`. Pieces are inserted as complete phrases, for example „den Springer auf %1“, and the template only chooses the role: subject, object or recipient. A translation therefore never deals with German articles or cases. English gives all roles the same text, "the knight on %1", and every template may put its parts in another order. `asSentence()` adds the capital letter at the end. Where a whole sentence follows a colon, both parts are sentences of their own. The number of the move chooses between equivalent sentences, so the same move always gets the same text. Names of openings are English, as in the list they come from.
+**Weak moves** answer three questions: what does the move do, what did the player overlook, what was better? `findMistake()` looks for the cause in this order and stops at the first one:
+
+1. The best reply mates soon or wins material at once.
+2. The opponent wins material later in the line, or hunts the king with several checks.
+3. The reply is strong without winning anything yet, for example a threat, a pin or a sacrifice.
+4. Something arises in the line that does not arise after the best move: a threat of mate, an attack on a piece, a passed pawn, a lost endgame with only kings and pawns, a king that comes in, more developed pieces, pieces that have to run, a lost right to castle. `consequencesOf()` finds these for one line, and only the difference between the two lines counts.
+5. Smaller damage, and at last what the best reply does.
+
+If nothing can be proven, the text says how the standing changed and names the best reply. The reason for the better move is found the same way from the player's point of view. If it only stops the punishment, the text says so. Damage that the best move would not have avoided either is not blamed on the move.
+
+**Texts:** At most three sentences. Every sentence is a complete template in `tr()`, with a hint for translators about every placeholder if there are several. Pieces are inserted as complete phrases, for example „den Springer auf %1“, and the template only chooses the role: subject, object or recipient. A translation therefore never deals with German articles or cases. English gives all roles the same text, "the knight on %1", and every template may put its parts in another order. `asSentence()` adds the capital letter at the end. Where a whole sentence follows a colon, both parts are sentences of their own. The number of the move chooses between equivalent sentences, so the same move always gets the same text, and a series of quiet moves varies. `Coach` writes its texts again when the language changes. Names of openings are English, as in the list they come from.
 
 **Fairness:** `reviewMove()` in `core/` returns nothing for open games and plain positions, and so do `explainMove()` and `summarize()`. `Coach` checks the end of the game and the lock again whenever somebody reads it. Moves that the user tried out are not explained.
 
-**Limit:** The texts are as good as the search. If a deeper search changes the score, statements such as "White is winning" can change as well.
+**Limit:** The texts are as good as the search. Quiet moves in closed positions often have a plan that reaches further than the line. Then the coach names the next move, not the idea behind it. If a deeper search changes the score, statements such as "White is winning" can change as well.
 
 ### Engine
 

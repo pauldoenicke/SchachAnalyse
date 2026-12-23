@@ -3,6 +3,7 @@
 
 #include "core/coach/activity.h"
 #include "core/coach/castling_rights.h"
+#include "core/coach/pawns.h"
 #include "core/coach/threats.h"
 
 #include <algorithm>

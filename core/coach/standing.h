@@ -10,4 +10,7 @@ enum class Standing { Lost, Worse, Equal, Better, Won };
 
 Standing standingOf(const Score &score, Color player);
 
+// Mate in so few moves that a human can follow it. A longer one only means that the game is won.
+bool isShortMate(const Score &score, Color winner);
+
 } // namespace core

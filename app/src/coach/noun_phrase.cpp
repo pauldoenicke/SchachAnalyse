@@ -2,6 +2,9 @@
 #include "coach/noun_phrase.h"
 
 #include <QCoreApplication>
+#include <QStringList>
+
+#include <cstdlib>
 
 namespace {
 
@@ -48,11 +51,33 @@ QString pieceTemplate(core::PieceType type, Role role)
     return {};
 }
 
+QString listed(QStringList pieces)
+{
+    const QString last = pieces.takeLast();
+    return pieces.isEmpty()
+        ? last
+        : Phrase::tr("%1 und %2", "list of pieces, %1: all but the last, %2: the last one").arg(pieces.join(QStringLiteral(", ")), last);
+}
+
 } // namespace
 
 QString pieceOnSquare(const core::PlacedPiece &placed, Role role)
 {
     return pieceTemplate(placed.piece.type, role).arg(squareName(placed.square));
+}
+
+QString attackedPiece(core::PieceType type)
+{
+    using enum core::PieceType;
+    switch (type) {
+    case Pawn: return Phrase::tr("der angegriffene Bauer", "subject");
+    case Knight: return Phrase::tr("der angegriffene Springer", "subject");
+    case Bishop: return Phrase::tr("der angegriffene Läufer", "subject");
+    case Rook: return Phrase::tr("der angegriffene Turm", "subject");
+    case Queen: return Phrase::tr("die angegriffene Dame", "subject");
+    case King: return Phrase::tr("der angegriffene König", "subject");
+    }
+    return {};
 }
 
 QString pieceAlone(core::PieceType type, Role role)
@@ -98,6 +123,20 @@ QString bothPieces(core::PieceType type)
     return {};
 }
 
+QString tradeOf(core::PieceType type)
+{
+    using enum core::PieceType;
+    switch (type) {
+    case Pawn: return Phrase::tr("den Tausch der Bauern", "object");
+    case Knight: return Phrase::tr("den Tausch der Springer", "object");
+    case Bishop: return Phrase::tr("den Tausch der Läufer", "object");
+    case Rook: return Phrase::tr("den Tausch der Türme", "object");
+    case Queen: return Phrase::tr("den Tausch der Damen", "object");
+    case King: break;
+    }
+    return {};
+}
+
 QString newPiece(core::PieceType type)
 {
     using enum core::PieceType;
@@ -125,19 +164,34 @@ QString sideName(core::Color color)
 
 QString materialText(const core::MaterialGain &material)
 {
-    using enum core::MaterialGain::Amount;
-    switch (material.amount) {
-    case Pawn: return Phrase::tr("einen Bauern", "object, won material");
-    case TwoPawns: return Phrase::tr("zwei Bauern", "object, won material");
-    case MinorPiece: return Phrase::tr("eine Leichtfigur", "object, won material");
-    case Exchange: return Phrase::tr("die Qualität", "object, a rook for a minor piece");
-    case Rook: return Phrase::tr("einen Turm", "object, won material");
-    case Queen: return Phrase::tr("die Dame", "object, won material");
-    case Other: break;
-    case None: return {};
-    }
-    return material.pawns < 2 ? Phrase::tr("etwas Material", "object, won material")
-                              : Phrase::tr("Material im Wert von %n Bauern", "object, always at least two", material.pawns);
+    QStringList won;
+    QStringList given;
+    const auto add = [&](int count, const QString &one, const QString &two, const QString &several) {
+        if (count != 0)
+            (count > 0 ? won : given) << (std::abs(count) == 1 ? one : std::abs(count) == 2 ? two : several);
+    };
+    add(material.queens, Phrase::tr("eine Dame", "object, won material"), Phrase::tr("zwei Damen", "object, won material"),
+        Phrase::tr("%n Damen", "object, always at least three", std::abs(material.queens)));
+    add(material.rooks, Phrase::tr("einen Turm", "object, won material"), Phrase::tr("zwei Türme", "object, won material"),
+        Phrase::tr("%n Türme", "object, always at least three", std::abs(material.rooks)));
+    add(material.bishops, Phrase::tr("einen Läufer", "object, won material"), Phrase::tr("zwei Läufer", "object, won material"),
+        Phrase::tr("%n Läufer", "object, always at least three", std::abs(material.bishops)));
+    add(material.knights, Phrase::tr("einen Springer", "object, won material"), Phrase::tr("zwei Springer", "object, won material"),
+        Phrase::tr("%n Springer", "object, always at least three", std::abs(material.knights)));
+    add(material.pawns, Phrase::tr("einen Bauern", "object, won material"), Phrase::tr("zwei Bauern", "object, won material"),
+        Phrase::tr("%n Bauern", "object, always at least three", std::abs(material.pawns)));
+    if (won.isEmpty())
+        return Phrase::tr("Material", "object, won material that cannot be named exactly");
+    if (given.isEmpty())
+        return listed(won);
+    return Phrase::tr("%1 für %2", "%1: list of won pieces, %2: list of pieces given for them, both as object").arg(listed(won), listed(given));
+}
+
+bool isCapturedPiece(const core::MaterialGain &material, const core::MoveInPosition &capture)
+{
+    const std::optional<core::Piece> piece = capture.position.pieceAt(capture.move.to);
+    // Only en passant leaves the target square empty.
+    return material == core::gainOf(piece ? piece->type : core::PieceType::Pawn);
 }
 
 QString squareName(core::Square square)

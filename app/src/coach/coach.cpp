@@ -7,6 +7,9 @@
 #include "coach/summary_text.h"
 #include "core/notation/uci.h"
 
+#include <QCoreApplication>
+#include <QEvent>
+
 #include <algorithm>
 #include <utility>
 
@@ -34,8 +37,19 @@ Coach::Coach(const GameSession *session, const GameAnalysis *analysis, Evaluatio
         connect(analysis_, signal, this, &Coach::updateSummary);
         connect(analysis_, signal, this, &Coach::updateComment);
     }
+    // Only the application is told about a new language, not every object.
+    QCoreApplication::instance()->installEventFilter(this);
     updateSummary();
     updateComment();
+}
+
+bool Coach::eventFilter(QObject *object, QEvent *event)
+{
+    if (object == QCoreApplication::instance() && event->type() == QEvent::LanguageChange) {
+        updateSummary();
+        updateComment();
+    }
+    return QObject::eventFilter(object, event);
 }
 
 bool Coach::isAllowed() const

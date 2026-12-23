@@ -36,7 +36,10 @@ MoveExplanation explainSingle(const char *fen, const char *move, const char *bef
     analyzed.evaluations.push_back(readEvaluation(before, start));
     const std::optional<Evaluation> end = evaluationAtEnd(analyzed.game, *id);
     analyzed.evaluations.push_back(end ? *end : readEvaluation(after, analyzed.game.node(*id).position));
-    return explain(analyzed, 1, start.sideToMove() == Color::White ? Color::White : Color::Black);
+    const std::optional<MoveExplanation> explanation = explainMove(analyzed.game, 1, analyzed.evaluations);
+    if (!explanation)
+        qFatal("No explanation in test");
+    return *explanation;
 }
 
 } // namespace
@@ -51,8 +54,17 @@ private slots:
     void theory();
     void goodMoves();
     void weakMoves();
+    void weakMovesAreExplained();
+    void nextStep();
+    void preventedCapture();
+    void damageAfterBothMoves();
+    void sameCaptureIsNoReason();
+    void compensationIsNoGain();
     void allowedMate();
+    void allowedMateThatComesAnyway();
     void missedMate();
+    void slowerMate();
+    void visibleGainBeforeLongMate();
     void missedWinByStalemate();
     void lossThatWouldHappenAnyway();
     void drawByRepetition();
@@ -75,7 +87,9 @@ void TestExplanation::everyMoveHasFewReasons()
         const std::optional<MoveExplanation> explanation = explainMove(analyzed.game, ply, analyzed.evaluations);
         QVERIFY(explanation);
         const std::size_t reasons = explanation->reasons.size() + (explanation->punishment ? 1 : 0);
-        QVERIFY(reasons >= 1 && reasons <= 2);
+        QVERIFY(reasons <= (explanation->moveClass == MoveClass::Great ? 3 : 2));
+        // Only the opening may stand alone.
+        QVERIFY(reasons >= 1 || explanation->moveClass == MoveClass::Theory);
         QCOMPARE(explanation->moveClass, reviewMove(analyzed.game, ply, analyzed.evaluations)->moveClass);
         if (isWeak(explanation->moveClass))
             QVERIFY(explanation->better);
@@ -94,7 +108,7 @@ void TestExplanation::theory()
     const MoveExplanation named = explain(opera, 2, Color::Black);
     QCOMPARE(named.moveClass, MoveClass::Theory);
     QCOMPARE(named.opening->name, "Philidor Defense");
-    QCOMPARE(named.reasons.size(), 1);
+    QCOMPARE(named.reasons.front().motif, Motif::Protection);
     QVERIFY(!explain(opera, 3, Color::Black).opening); // theory, but the position has no name of its own
     QVERIFY(!explain(opera, 4, Color::Black).opening); // no longer theory
 }
@@ -127,15 +141,52 @@ void TestExplanation::weakMoves()
     QVERIFY(losesRook.punishment);
     QCOMPARE(losesRook.punishment->reason.motif, Motif::CapturedLoosePiece);
     QCOMPARE(writeUci(losesRook.punishment->first.move), "b2a1");
-    QCOMPARE(losesRook.punishment->reason.material.amount, MaterialGain::Amount::Rook);
+    QCOMPARE(losesRook.punishment->reason.material, gainOf(PieceType::Rook));
     QCOMPARE(writeUci(losesRook.better->first.move), "a1e1");
 
-    const MoveExplanation slow = explain(immortal, 7, Color::Black); // 7... Nh5
-    QCOMPARE(slow.reasons.back().motif, Motif::LostTime);
-    QCOMPARE(slow.better->reason.motif, Motif::Development);
+    // 7... Nh5 allows an attack on this knight two moves later.
+    const MoveExplanation attacked = explain(immortal, 7, Color::Black);
+    QCOMPARE(attacked.punishment->reason.motif, Motif::LaterThreat);
+    QCOMPARE(writeUci(attacked.punishment->reason.move->move), "g2g4");
+    QCOMPARE(attacked.better->reason.motif, Motif::PreparesCastling);
 
-    const MoveExplanation opened = explain(readAnalyzedGame("opera"), 10, Color::Black); // 10... cxb5
-    QCOMPARE(opened.reasons.back().motif, Motif::WeakenedKing);
+    // 14... Ng8 undevelops.
+    const MoveExplanation slow = explain(immortal, 14, Color::Black);
+    QCOMPARE(slow.punishment->reason.motif, Motif::MoreDevelopment);
+    QCOMPARE(slow.punishment->reason.number, 4);
+
+    // 10... cxb5 loses the queen for a rook and a bishop, five half-moves later.
+    const MoveExplanation later = explain(readAnalyzedGame("opera"), 10, Color::Black);
+    QCOMPARE(later.punishment->reason.motif, Motif::LaterGain);
+    QCOMPARE(writeUci(later.punishment->first.move), "c4b5");
+    QCOMPARE(writeUci(later.punishment->reason.move->move), "b5d7");
+    QCOMPARE(later.punishment->reason.material, (MaterialGain{.worth = 2, .pawns = 1, .bishops = -1, .rooks = -1, .queens = 1}));
+
+    // 33... Nf5 leads to a passed pawn.
+    const MoveExplanation passed = explain(readAnalyzedGame("capablanca_tartakower"), 33, Color::Black);
+    QCOMPARE(passed.punishment->reason.motif, Motif::LaterPassedPawn);
+    QCOMPARE(writeUci(passed.punishment->reason.move->move), "g6f5");
+}
+
+// The better move is always there, and with it either a reason or an honest word about the standing.
+void TestExplanation::weakMovesAreExplained()
+{
+    int weak = 0;
+    int unexplained = 0;
+    for (const QString &name : kGames) {
+        const AnalyzedGame analyzed = readAnalyzedGame(name);
+        for (std::size_t ply = 1; ply < analyzed.game.mainLine().size(); ++ply) {
+            const MoveExplanation explanation = *explainMove(analyzed.game, ply, analyzed.evaluations);
+            if (!isWeak(explanation.moveClass))
+                continue;
+            ++weak;
+            QVERIFY(explanation.better);
+            const bool vague = std::ranges::count(explanation.reasons, Motif::WorseStanding, &Reason::motif) > 0;
+            unexplained += vague && explanation.better->reason.motif >= Motif::Plan ? 1 : 0;
+        }
+    }
+    QVERIFY(weak >= 20);
+    QVERIFY2(unexplained <= 1, qPrintable(QStringLiteral("%1 of %2").arg(unexplained).arg(weak)));
 }
 
 void TestExplanation::allowedMate()
@@ -154,12 +205,35 @@ void TestExplanation::allowedMate()
     QVERIFY(!explain(readAnalyzedGame("byrne_fischer"), 38, Color::White).punishment);
 }
 
+void TestExplanation::allowedMateThatComesAnyway()
+{
+    // The better move only lasts one move longer.
+    QVERIFY(!explainSingle("8/8/8/8/8/2k5/1r6/3K4 w - - 0 1", "d1e1", "mate -5 alt mate -4 pv d1c1", "mate -4 pv c3d3 e1f1").punishment);
+    // Mate in 20 instead of a lost score: a deeper search would find it after both moves.
+    const MoveExplanation deep = explainSingle("8/8/8/8/8/2k5/1r6/3K4 w - - 0 1", "d1e1", "cp -1500 alt cp -1600 pv d1c1",
+                                               "mate -20 pv c3d3 e1f1");
+    QVERIFY(!deep.punishment && !deep.better);
+    // Much faster, although everything is lost
+    const MoveExplanation faster = explainSingle("8/8/8/8/8/2k5/1r6/3K4 w - - 0 1", "d1e1", "mate -8 alt mate -4 pv d1c1",
+                                                 "mate -4 pv c3d3 e1f1");
+    QVERIFY(faster.punishment);
+    QCOMPARE(faster.punishment->reason.motif, Motif::ForcedMate);
+    // Nobody has averted a mate that comes with the next move.
+    const MoveExplanation mated = explainSingle("8/8/2pK4/2P4P/4p3/1Q2P1Q1/8/5k2 b - - 0 81", "f1e2", "mate 2 pv f1e2 g3g1 e2f3 b3d1",
+                                                "mate 2 pv g3g1 e2f3 b3d1");
+    QVERIFY(std::ranges::count(mated.reasons, Motif::AvertedMate, &Reason::motif) == 0);
+}
+
 void TestExplanation::missedMate()
 {
     constexpr const char *kFen = "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1";
     const MoveExplanation missed = explainSingle(kFen, "g2g3", "mate 1 alt cp 560 pv d1d8", "cp 550 pv g7g6");
     QVERIFY(missed.better);
     QCOMPARE(missed.better->reason.motif, Motif::BackRankMate);
+    // The win is still there, but whoever overlooks mate in one wants to know.
+    const MoveExplanation slower = explainSingle(kFen, "g2g3", "mate 1 alt mate 3 pv d1d8", "mate 2 pv g7g6 d1d8 g8g7");
+    QVERIFY(slower.better);
+    QCOMPARE(slower.better->reason.motif, Motif::BackRankMate);
     // A long mate in a won position is no reason to criticize a good move.
     const MoveExplanation longer = explainSingle(kFen, "g2g3", "mate 9 alt cp 1500 pv d1d7", "cp 1500 pv g7g6");
     QCOMPARE(longer.moveClass, MoveClass::Excellent);
@@ -167,6 +241,113 @@ void TestExplanation::missedMate()
     // The next search no longer finds the mate after the engine's own move. That is nobody's mistake.
     QVERIFY(!explainSingle(kFen, "g2g3", "mate 3 alt cp 1500 pv g2g3", "cp 1500 pv g7g6").better);
     QVERIFY(!explainSingle(kFen, "g2g3", "cp 0 alt cp -100 pv g2g3", "mate -3 pv g7g6").better);
+}
+
+void TestExplanation::slowerMate()
+{
+    constexpr const char *kFen = "7k/8/5K2/8/8/8/8/Q7 w - - 0 1";
+    // One move longer than before, so two moves lost
+    const MoveExplanation slower = explainSingle(kFen, "a1b1", "mate 2 alt mate 3 pv a1g1 h8h7 g1g7", "mate 3 pv h8g8 b1b8 g8h7");
+    QVERIFY(slower.better);
+    QCOMPARE(slower.better->reason.motif, Motif::ForcedMate);
+    // The mate comes as fast as it can.
+    QVERIFY(!explainSingle(kFen, "a1b1", "mate 3 alt mate 3 pv a1g1 h8h7 g1g7", "mate 2 pv h8g8 b1b8").better);
+}
+
+void TestExplanation::visibleGainBeforeLongMate()
+{
+    // The queen falls. That it is also mate in eleven explains nothing.
+    const MoveExplanation gain = explainSingle("6k1/5ppp/8/3q4/8/2N5/5PPP/6K1 w - - 0 1", "c3d5", "mate 12 alt cp 900 pv c3d5",
+                                               "mate 11 pv g7g6 d5f6 g8g7");
+    QCOMPARE(gain.reasons.front().motif, Motif::CapturedLoosePiece);
+    QVERIFY(std::ranges::count(gain.reasons, Motif::ForcedMate, &Reason::motif) == 0);
+    // The same for the player who leaves it hanging.
+    const MoveExplanation loss = explainSingle("6k1/5ppp/8/3q4/8/2N5/5PPP/6K1 b - - 0 1", "g7g6", "cp -900 alt cp -800 pv d5d2 h2h3",
+                                               "mate 12 pv c3d5 g8g7 g2g3");
+    QCOMPARE(loss.punishment->reason.motif, Motif::CapturedLoosePiece);
+}
+
+// Quiet moves say how it goes on, and what for.
+void TestExplanation::nextStep()
+{
+    const AnalyzedGame capablanca = readAnalyzedGame("capablanca_tartakower");
+    int quiet = 0;
+    for (std::size_t ply = 1; ply < capablanca.game.mainLine().size(); ++ply) {
+        const MoveExplanation explanation = *explainMove(capablanca.game, ply, capablanca.evaluations);
+        if (!explanation.next)
+            continue;
+        ++quiet;
+        QVERIFY(!explanation.better && !explanation.punishment && explanation.reasons.size() == 1);
+        const Position after = *explanation.played.position.after(explanation.played.move);
+        const bool isLost = standingOf(capablanca.evaluations[ply]->score, explanation.played.position.sideToMove()) == Standing::Lost;
+        QCOMPARE(!explanation.next->reply, isLost); // Then the opponent makes the next step.
+        const Position before = isLost ? after : *after.after(explanation.next->reply->move);
+        QVERIFY(before.repeats(explanation.next->move.first.position));
+        QVERIFY(before.after(explanation.next->move.first.move));
+        QVERIFY(explanation.next->move.reason.motif < Motif::Plan);
+        QCOMPARE(explanation.next->move.reason.player, before.sideToMove());
+    }
+    QVERIFY(quiet >= 5);
+    // A move with a reason of its own needs none.
+    QVERIFY(!explain(readAnalyzedGame("opera"), 9, Color::White).next);
+}
+
+void TestExplanation::preventedCapture()
+{
+    // White leaves the rook to the bishop. After the better move it is protected.
+    const MoveExplanation explanation =
+        explainSingle("4k3/8/8/8/8/2b5/6PP/R5K1 w - - 0 1", "h2h3", "cp 150 alt cp -300 pv a1f1 e8e7 g2g3 e7e6",
+                      "cp -300 pv c3a1 g1f2 e8e7 f2e3");
+    QCOMPARE(explanation.punishment->reason.motif, Motif::CapturedLoosePiece);
+    // The rook moves away, so there is nothing to protect. The reason has to be another one.
+    QVERIFY(explanation.better->reason.motif != Motif::PreventsCapture);
+    const MoveExplanation covered =
+        explainSingle("4k3/8/8/8/8/2b5/6PP/N2Q2K1 w - - 0 1", "d1d5", "cp 500 alt cp 100 pv d1c1 e8e7 h2h3 e7e6",
+                      "cp 100 pv c3a1 g1f2 e8e7 d5a5");
+    QCOMPARE(covered.better->reason.motif, Motif::PreventsCapture);
+    QCOMPARE(writeUci(covered.better->reason.move->move), "c3a1");
+    // A check only delays the capture. The knight is still not protected.
+    const MoveExplanation checked =
+        explainSingle("4k3/8/8/8/8/2b5/6PP/N2Q2K1 w - - 0 1", "d1d5", "cp 500 alt cp 100 pv d1e2 e8f8 a1b3 f8g8",
+                      "cp 100 pv c3a1 g1f2 e8e7 d5a5");
+    QCOMPARE(checked.punishment->reason.motif, Motif::CapturedLoosePiece);
+    QVERIFY(checked.better->reason.motif != Motif::PreventsCapture);
+    // The knight hangs after both moves, even if the engine goes on differently.
+    const MoveExplanation hanging =
+        explainSingle("4k3/8/8/8/8/2b5/6PP/N5K1 w - - 0 1", "g2g3", "cp 300 alt cp -100 pv h2h3 e8e7 a1b3 e7e8",
+                      "cp -100 pv c3a1 g1f2 e8e7 f2e3");
+    QCOMPARE(hanging.punishment->reason.motif, Motif::CapturedLoosePiece);
+    QVERIFY(hanging.better->reason.motif != Motif::PreventsCapture);
+}
+
+// What happens after the best move as well is not the fault of the played one.
+void TestExplanation::damageAfterBothMoves()
+{
+    constexpr const char *kFen = "4k3/8/8/3q4/8/1P6/2P1P3/4KN2 b - - 0 1";
+    constexpr const char *kAfter = "cp 150 pv f1g3 e7e8 c2c4 d5d8 e1f1";
+    const MoveExplanation blamed = explainSingle(kFen, "e8e7", "cp -200 alt cp 150 pv e8d7 f1g3 d7e8 g3f1", kAfter);
+    QCOMPARE(blamed.punishment->reason.motif, Motif::LaterThreat);
+    const MoveExplanation both = explainSingle(kFen, "e8e7", "cp -200 alt cp 150 pv e8d7 f1g3 d7e8 c2c4 d5d8 e1f1", kAfter);
+    QVERIFY(!both.punishment || both.punishment->reason.motif != Motif::LaterThreat);
+}
+
+void TestExplanation::sameCaptureIsNoReason()
+{
+    // 18... Bxg1 has just won a rook. That the better move would have won one as well explains nothing.
+    const MoveExplanation explanation = explain(readAnalyzedGame("immortal"), 18, Color::Black);
+    QCOMPARE(explanation.reasons.front().motif, Motif::Capture);
+    QCOMPARE(explanation.better->reason.material.worth, 0);
+}
+
+void TestExplanation::compensationIsNoGain()
+{
+    // Black takes a knight, but the score says that White has enough for it.
+    constexpr const char *kFen = "4k3/pp3ppp/8/8/3N3r/8/PP3PPP/4K3 w - - 0 1";
+    constexpr const char *kBest = "cp 100 alt cp 0 pv d4f3 h4h5 e1e2 h5h4";
+    const MoveExplanation lost = explainSingle(kFen, "a2a3", kBest, "cp -500 pv a7a6 b2b3 h4d4 e1e2 d4d8 b3b4 d8d7");
+    QCOMPARE(lost.punishment->reason.motif, Motif::LaterGain);
+    const MoveExplanation paid = explainSingle(kFen, "a2a3", kBest, "cp 0 pv a7a6 b2b3 h4d4 e1e2 d4d8 b3b4 d8d7");
+    QVERIFY(!paid.punishment || paid.punishment->reason.motif != Motif::LaterGain);
 }
 
 void TestExplanation::missedWinByStalemate()

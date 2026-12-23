@@ -63,14 +63,14 @@ MaterialGain PlayedLine::gainByCapture() const
     if (isRecapture())
         return gain();
     const MaterialGain piece = gainOf(captured_->piece.type);
-    const bool keepsPiece = piece.pawns <= gain().pawns + gain_.start - materialBalance(before(), player());
-    return keepsPiece && exchangeGain(before(), move_) == piece.pawns ? piece : gain();
+    const bool keepsPiece = piece.worth <= gain().worth + gain_.start - materialBalance(before(), player());
+    return keepsPiece && exchangeGain(before(), move_) == piece.worth ? piece : gain();
 }
 
 bool PlayedLine::gainsFrom(std::size_t position) const
 {
     const auto quiet = std::ranges::lower_bound(gain_.quiet, position);
-    return gain_.gain.pawns > 0 && quiet != gain_.quiet.end() && gain_.position <= *quiet;
+    return gain_.gain.worth > 0 && quiet != gain_.quiet.end() && gain_.position <= *quiet;
 }
 
 bool PlayedLine::isTakenSoon() const
