@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Saves pictures of the user interface to the folder given as argument. Not a test: people look at them.
-#include "app_window.h"
+#include "album.h"
+#include "fake_chesscom.h"
+#include "search_screenshots.h"
 
-#include <QDir>
 #include <QPainter>
 #include <QPointingDevice>
 
@@ -21,46 +22,10 @@ constexpr char kGame[] = R"([Event "Beispiel"]
 {[%clk 0:09:10]} 5. Nxf7 {[%clk 0:08:30]} Qxg2 {[%clk 0:09:02]} 6. Rf1 {[%clk 0:08:01]} Qxe4+ {[%clk 0:08:59]}
 7. Be2 {[%clk 0:07:44]} Nf3# {[%clk 0:08:50]} 0-1)";
 
-class Album
-{
-public:
-    explicit Album(const QString &folder) : folder_(folder)
-    {
-        folder_.mkpath(QStringLiteral("."));
-        app_.open();
-        QTest::mouseMove(app_.window(), {600, 850});
-    }
-
-    AppWindow &app() { return app_; }
-
-    void setLook(Appearance::ColorMode mode, int textSize = 100)
-    {
-        app_.appearance()->setColorMode(mode);
-        app_.appearance()->setTextSize(textSize);
-    }
-
-    QImage save(const QString &name, const QSize &size, const QString &view = QStringLiteral("analysis"))
-    {
-        app_.window()->setProperty("view", view);
-        app_.resize(size);
-        // Longer than any animation
-        QTest::qWait(250);
-        const QImage picture = app_.window()->grabWindow();
-        picture.save(folder_.filePath(name + QStringLiteral(".png")));
-        return picture;
-    }
-
-    QString path(const QString &file) const { return folder_.filePath(file); }
-
-private:
-    QDir folder_;
-    AppWindow app_;
-};
-
 void highlights(Album &album, const QString &name)
 {
     AppWindow &app = album.app();
-    app.loader()->loadText(QStringLiteral("rnbqk2r/pppp1ppp/5n2/4p3/1b2P3/3P1N2/PPP2PPP/RNBQKB1R w KQkq - 1 4"));
+    app.load(QStringLiteral("rnbqk2r/pppp1ppp/5n2/4p3/1b2P3/3P1N2/PPP2PPP/RNBQKB1R w KQkq - 1 4"));
     app.drag("b1", "c3");
     app.click("f6");
     BoardDrawing *drawing = app.session()->drawing();
@@ -74,7 +39,7 @@ void highlights(Album &album, const QString &name)
 
     app.startOver();
     // Check next to a red mark, and a capture as the only move of the selected pawn
-    app.loader()->loadText(QStringLiteral("rnbqkbnr/1pp2ppp/p2p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3"));
+    app.load(QStringLiteral("rnbqkbnr/1pp2ppp/p2p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3"));
     app.drag("f1", "b5");
     app.click("a6");
     drawing->toggle(59, 59, 0);
@@ -131,14 +96,22 @@ int main(int argc, char **argv)
     isolateFromDesktop(home);
     QGuiApplication application(argc, argv);
     setApplicationInfo();
-    Album album(application.arguments().value(1, QStringLiteral("screenshots")));
+    FakeChessCom site;
+    Album album(application.arguments().value(1, QStringLiteral("screenshots")), site.settings());
     AppWindow &app = album.app();
 
     const QList<QSize> sizes{{1360, 860}, {1024, 768}, {768, 1024}, {375, 812}, {360, 800}, {393, 852}, {412, 915},
                              {812, 375}, {800, 360}, {480, 640}, {360, 640}};
+    saveSearch(album, site);
+    // With "search" as second argument, only the pictures of the search
+    if (application.arguments().value(2) == QStringLiteral("search")) {
+        if (!app.errors().isEmpty())
+            qWarning().noquote() << app.errors().join(u'\n');
+        return app.errors().isEmpty() ? 0 : 1;
+    }
     for (const auto &[mode, look] : {std::pair(Appearance::Light, "light"), std::pair(Appearance::Dark, "dark")}) {
         album.setLook(mode);
-        app.loader()->loadText(QString::fromUtf8(kGame));
+        app.load(QString::fromUtf8(kGame));
         app.session()->goToEnd();
         app.session()->goBack();
         for (const QSize &size : sizes)
@@ -155,7 +128,7 @@ int main(int argc, char **argv)
         album.setLook(mode);
     }
 
-    app.loader()->loadText(QString::fromUtf8(kGame));
+    app.load(QString::fromUtf8(kGame));
     app.session()->goToEnd();
     themes(album);
     app.session()->goToStart();
@@ -176,15 +149,15 @@ int main(int argc, char **argv)
     app.appearance()->reset();
     album.setLook(Appearance::Light);
 
-    app.loader()->loadText(QStringLiteral("4k3/P7/8/8/8/8/8/4K3 w - - 0 1"));
+    app.load(QStringLiteral("4k3/P7/8/8/8/8/8/4K3 w - - 0 1"));
     app.click("a7");
     app.click("a8");
     album.save(QStringLiteral("promotion-375x812"), {375, 812});
     app.startOver();
 
-    app.loader()->loadText(QStringLiteral("e4 e5 Ke3"));
+    app.load(QStringLiteral("e4 e5 Ke3"));
     album.save(QStringLiteral("error-375x812"), {375, 812}, QStringLiteral("load"));
-    app.loader()->loadText(QString::fromUtf8(kGame) + QStringLiteral("\n\n") + QString::fromUtf8(kGame));
+    app.load(QString::fromUtf8(kGame) + QStringLiteral("\n\n") + QString::fromUtf8(kGame));
     album.save(QStringLiteral("choice-375x812"), {375, 812}, QStringLiteral("load"));
     app.startOver();
     album.save(QStringLiteral("empty-1360x860"), {1360, 860});

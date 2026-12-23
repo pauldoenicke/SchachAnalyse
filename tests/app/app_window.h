@@ -4,8 +4,10 @@
 #include "application.h"
 #include "game/game_session.h"
 #include "load/game_loader.h"
+#include "search/player_search.h"
 #include "settings/appearance.h"
 
+#include <QDeadlineTimer>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
@@ -20,15 +22,24 @@
 class AppWindow
 {
 public:
-    AppWindow()
+    explicit AppWindow(const GameSourceSettings &sources = withoutInternet())
     {
         QObject::connect(&engine_, &QQmlEngine::warnings, &engine_, [this](const QList<QQmlError> &warnings) {
             for (const QQmlError &warning : warnings)
                 errors_ << warning.toString();
         });
-        loadWindow(engine_);
+        loadWindow(engine_, sources);
         if (!engine_.rootObjects().isEmpty())
             window_ = qobject_cast<QQuickWindow *>(engine_.rootObjects().constFirst());
+    }
+
+    // Every request fails at once, because nothing listens at this address.
+    static GameSourceSettings withoutInternet()
+    {
+        GameSourceSettings settings;
+        settings.servers = {QUrl(QStringLiteral("http://127.0.0.1:1")), QUrl(QStringLiteral("http://127.0.0.1:1"))};
+        settings.http.retryDelay = std::chrono::milliseconds(1);
+        return settings;
     }
 
     // Shows the window in the given size and gives it the keyboard focus.
@@ -48,6 +59,32 @@ public:
     T *singleton(const char *name) { return engine_.singletonInstance<T *>("SchachAnalyse", name); }
     GameSession *session() { return singleton<GameSession>("GameSession"); }
     GameLoader *loader() { return singleton<GameLoader>("GameLoader"); }
+    PlayerSearch *search() { return singleton<PlayerSearch>("PlayerSearch"); }
+
+    // Like QTest::qWaitFor(), but looks every millisecond. With many short waits, that saves most of the time.
+    template<typename Condition>
+    static bool waitUntil(const Condition &condition)
+    {
+        const QDeadlineTimer deadline(10'000);
+        while (!condition()) {
+            if (deadline.hasExpired())
+                return false;
+            QCoreApplication::processEvents();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            QTest::qSleep(1);
+        }
+        return true;
+    }
+
+    // Games arrive after the call has returned. These wait for the result.
+    void load(const QString &text) { loader()->loadText(text); waitForLoader(); }
+    void loadFile(const QUrl &url) { loader()->loadFile(url); waitForLoader(); }
+    void loadExample() { loader()->loadExample(); waitForLoader(); }
+    void waitForLoader()
+    {
+        if (!waitUntil([this] { return loader()->source()->state() != GameSource::State::Loading; }))
+            qFatal("The game does not arrive.");
+    }
     Appearance *appearance() { return singleton<Appearance>("Appearance"); }
 
     void resize(const QSize &size)
@@ -65,9 +102,11 @@ public:
         const QString name = QString::fromLatin1(item->metaObject()->className());
         return name == type || name.startsWith(type + QStringLiteral("_QML"));
     }); }
-    // First visible item with this text, for example a button
+    // First visible item with this text, for example a button. Special spaces and hyphens count as usual ones.
     QQuickItem *itemWithText(const QString &text) { return find(window_->contentItem(), [&](QQuickItem *item) {
-        return item->property("text").toString() == text && item->isEnabled();
+        QString shown = item->property("text").toString();
+        shown.replace(QChar::Nbsp, u' ').remove(QChar::SoftHyphen);
+        return shown == text && item->isEnabled();
     }); }
 
     // Button of the shown move

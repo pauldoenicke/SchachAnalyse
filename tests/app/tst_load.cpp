@@ -95,6 +95,7 @@ void TestLoad::typedText()
         QTest::keyClick(app_.window(), key);
     QVERIFY(app_.itemWithText("Erkannt: PGN-Partie"));
     app_.click(app_.itemWithText("Laden"));
+    app_.waitForLoader();
     QCOMPARE(view(), "analysis");
     QCOMPARE(app_.session()->game().mainLine().size(), 3);
 }
@@ -116,7 +117,7 @@ void TestLoad::damagedInput()
 {
     QFETCH(QString, text);
     QFETCH(QString, message);
-    app_.loader()->loadText(text);
+    app_.load(text);
     QCOMPARE(view(), "load");
     QVERIFY2(app_.loader()->error().contains(message), qPrintable(app_.loader()->error()));
     app_.window()->grabWindow();
@@ -126,13 +127,13 @@ void TestLoad::damagedInput()
 void TestLoad::damagedInputKeepsTheGame()
 {
     app_.drag("e2", "e4");
-    app_.loader()->loadText("1. e5");
+    app_.load("1. e5");
     QCOMPARE(app_.session()->currentNode(), 1);
 }
 
 void TestLoad::partlyReadable()
 {
-    app_.loader()->loadText("1. e4 e5 (1... Ke6) 2. Nf3 *");
+    app_.load("1. e4 e5 (1... Ke6) 2. Nf3 *");
     QCOMPARE(view(), "analysis");
     QVERIFY(app_.loader()->error().isEmpty());
     QVERIFY(app_.loader()->notice().contains("Ke6"));
@@ -143,7 +144,7 @@ void TestLoad::partlyReadable()
 
 void TestLoad::severalGames()
 {
-    app_.loader()->loadText("[White \"Anna\"]\n[Black \"Bernd\"]\n\n1. e4 *\n\n[White \"Clara\"]\n[Black \"Dora\"]\n\n1. d4 d5 1/2-1/2");
+    app_.load("[White \"Anna\"]\n[Black \"Bernd\"]\n\n1. e4 *\n\n[White \"Clara\"]\n[Black \"Dora\"]\n\n1. d4 d5 1/2-1/2");
     QCOMPARE(view(), "load");
     QCOMPARE(app_.loader()->choices()->count(), 2);
     app_.window()->grabWindow();
@@ -157,13 +158,13 @@ void TestLoad::severalGames()
 
 void TestLoad::files()
 {
-    app_.loader()->loadFile(file("a.pgn", "[White \"M\xfcller\"]\n\n1. e4 *")); // Latin-1
+    app_.loadFile(file("a.pgn", "[White \"M\xfcller\"]\n\n1. e4 *")); // Latin-1
     QCOMPARE(app_.session()->white().name, "Müller");
-    app_.loader()->loadFile(file("b.pgn", "[White \"M\xc3\xbcnch\"]\n\n1. e4 *"));
+    app_.loadFile(file("b.pgn", "[White \"M\xc3\xbcnch\"]\n\n1. e4 *"));
     QCOMPARE(app_.session()->white().name, "Münch");
-    app_.loader()->loadFile(file("empty.pgn", ""));
+    app_.loadFile(file("empty.pgn", ""));
     QVERIFY(app_.loader()->error().contains("leer"));
-    app_.loader()->loadFile(QUrl::fromLocalFile(folder_.filePath("missing.pgn")));
+    app_.loadFile(QUrl::fromLocalFile(folder_.filePath("missing.pgn")));
     QVERIFY(app_.loader()->error().contains("nicht öffnen"));
 }
 
@@ -171,9 +172,11 @@ void TestLoad::clipboard()
 {
     QGuiApplication::clipboard()->setText("4k3/8/8/8/8/8/8/4K2R w K - 0 1");
     QTest::keyClick(app_.window(), Qt::Key_V, Qt::ControlModifier);
+    app_.waitForLoader();
     QCOMPARE(app_.board(), "4k3/8/8/8/8/8/8/4K2R");
     QGuiApplication::clipboard()->clear();
     app_.loader()->loadClipboard();
+    app_.waitForLoader();
     QVERIFY(app_.loader()->error().contains("Zwischenablage"));
 }
 
@@ -185,15 +188,16 @@ void TestLoad::droppedFile()
     QCoreApplication::sendEvent(app_.window(), &enter);
     QVERIFY(enter.isAccepted());
     app_.window()->grabWindow();
-    QVERIFY(app_.itemWithText("PGN-Datei hier ablegen"));
+    QVERIFY(app_.itemWithText("Partie hier ablegen"));
     QDropEvent drop(QPointF(500, 400), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
     QCoreApplication::sendEvent(app_.window(), &drop);
+    app_.waitForLoader();
     QCOMPARE(app_.session()->game().mainLine().size(), 2);
 }
 
 void TestLoad::savedGameIsTheSame()
 {
-    app_.loader()->loadText("[White \"A/B: *\"]\n[Black \"Zoë\"]\n\n1. e4 {gut} e5 2. Nf3 1-0");
+    app_.load("[White \"A/B: *\"]\n[Black \"Zoë\"]\n\n1. e4 {gut} e5 2. Nf3 1-0");
     app_.session()->goTo(1);
     app_.drag("c7", "c5");
     auto *saver = app_.singleton<GameSaver>("GameSaver");
@@ -202,7 +206,7 @@ void TestLoad::savedGameIsTheSame()
     QCOMPARE(saver->save(url), "");
 
     app_.session()->newGame();
-    app_.loader()->loadFile(url);
+    app_.loadFile(url);
     QCOMPARE(app_.session()->black().name, "Zoë");
     QCOMPARE(app_.session()->game().mainLine().size(), 4);
     QCOMPARE(app_.session()->game().result(), core::Result::WhiteWins);
@@ -220,7 +224,7 @@ void TestLoad::savingOverLongerFileOnAndroid()
 #ifdef Q_OS_UNIX
     const AndroidLikeFiles files;
     const QUrl url = file("android.pgn", QByteArray(5000, 'x'));
-    app_.loader()->loadText("1. e4 *");
+    app_.load("1. e4 *");
     QCOMPARE(app_.singleton<GameSaver>("GameSaver")->save(QUrl("content://" + url.toLocalFile())), "");
     QFile saved(url.toLocalFile());
     QVERIFY(saved.open(QIODevice::ReadOnly));
@@ -236,7 +240,7 @@ void TestLoad::failedSavingKeepsTheOldFile()
 {
 #ifdef Q_OS_UNIX
     const QUrl url = file("full.pgn", "1. d4 *");
-    app_.loader()->loadExample();
+    app_.loadExample();
     // As if the disk was full after ten bytes
     rlimit old{};
     getrlimit(RLIMIT_FSIZE, &old);
@@ -272,15 +276,15 @@ void TestLoad::olderEncodings_data()
 void TestLoad::olderEncodings()
 {
     QFETCH(QByteArray, content);
-    app_.loader()->loadFile(file("encoded.pgn", content));
+    app_.loadFile(file("encoded.pgn", content));
     QCOMPARE(app_.loader()->error(), "");
     QCOMPARE(app_.session()->white().name, "Zoë „Müller“ Šik");
 }
 
 void TestLoad::errorIsVisibleWhileChoosing()
 {
-    app_.loader()->loadText("1. d4 *\n\n1. c4 *");
-    app_.loader()->loadText("Hallo Welt");
+    app_.load("1. d4 *\n\n1. c4 *");
+    app_.load("Hallo Welt");
     app_.window()->grabWindow();
     QVERIFY(!app_.loader()->error().isEmpty());
     QVERIFY(app_.itemWithText(app_.loader()->error()));
@@ -289,9 +293,9 @@ void TestLoad::errorIsVisibleWhileChoosing()
 
 void TestLoad::newGameRemovesMessagesAndChoice()
 {
-    app_.loader()->loadText("1. e4 e5 (1... Ke6) 2. Nf3 *");
+    app_.load("1. e4 e5 (1... Ke6) 2. Nf3 *");
     QVERIFY(!app_.loader()->notice().isEmpty());
-    app_.loader()->loadText("1. d4 *\n\n1. c4 *");
+    app_.load("1. d4 *\n\n1. c4 *");
     QMetaObject::invokeMethod(app_.item("FileDialogs"), "saved", QString("Fehler"));
     app_.window()->grabWindow();
     QVERIFY(app_.itemWithText("Fehler"));
@@ -315,8 +319,8 @@ void TestLoad::markupIsShownAsText()
             const QVariant format = item->property("textFormat");
             if (!format.isValid())
                 continue;
-            // Qt draws the example in the empty text field itself.
-            if (item->property("text").toString().startsWith("1. e4 e5 2. Nf3"))
+            // Qt draws the hints in empty text fields itself. They are always our own texts.
+            if (item->inherits("QQuickPlaceholderText"))
                 continue;
             ++texts;
             QVERIFY2(format.toInt() == Qt::PlainText, qPrintable(item->property("text").toString()));
@@ -325,10 +329,10 @@ void TestLoad::markupIsShownAsText()
     };
     const QString game = "[White \"" + markup + "\"]\n[WhiteElo \"" + markup + "\"]\n[Event \"" + markup + "\"]\n\n1. e4 {" + markup
         + "} e5 (1... c5 {" + markup + "}) *\n\n";
-    app_.loader()->loadText(game);
+    app_.load(game);
     checkAll();
     QVERIFY(app_.itemWithText(markup));
-    app_.loader()->loadText(game + game);
+    app_.load(game + game);
     checkAll();
 }
 

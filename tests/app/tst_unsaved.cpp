@@ -36,7 +36,7 @@ private:
 
 void TestUnsaved::nothingToLoseMeansNoQuestion()
 {
-    app_->loader()->loadExample();
+    app_->loadExample();
     app_->session()->goToEnd();
     app_->session()->goTo(0);
     app_->drag("e2", "e4"); // exists already
@@ -76,7 +76,7 @@ void TestUnsaved::newGameAsks()
 void TestUnsaved::loadingAsks()
 {
     app_->drag("e2", "e4");
-    app_->loader()->loadText("1. d4 (1. e5) d5 *");
+    app_->load("1. d4 (1. e5) d5 *");
     QTRY_VERIFY(asks());
     press("Verwerfen");
     QTRY_VERIFY(!asks());
@@ -88,7 +88,7 @@ void TestUnsaved::loadingAsks()
 void TestUnsaved::damagedTextDoesNotAsk()
 {
     app_->drag("e2", "e4");
-    app_->loader()->loadText("1. e5");
+    app_->load("1. e5");
     QVERIFY(!asks());
     QVERIFY(!app_->loader()->error().isEmpty());
 }
@@ -96,7 +96,7 @@ void TestUnsaved::damagedTextDoesNotAsk()
 void TestUnsaved::cancelledChoiceStaysOpen()
 {
     app_->drag("e2", "e4");
-    app_->loader()->loadText("1. d4 *\n\n1. c4 *");
+    app_->load("1. d4 *\n\n1. c4 *");
     QVERIFY(!asks()); // only the choice replaces the game
     app_->loader()->choose(1);
     QTRY_VERIFY(asks());
@@ -166,7 +166,7 @@ void TestUnsaved::quittingWithoutMovesCloses()
 {
     AppWindow app;
     QVERIFY(app.open());
-    app.loader()->loadExample();
+    app.loadExample();
     app.window()->close();
     QVERIFY(!app.window()->isVisible());
 }

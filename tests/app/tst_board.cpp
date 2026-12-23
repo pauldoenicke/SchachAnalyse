@@ -149,7 +149,7 @@ void TestBoard::castling()
 {
     QFETCH(QByteArray, target);
     QFETCH(QString, expected);
-    app_.loader()->loadText(kCastling);
+    app_.load(kCastling);
     app_.click("e1");
     app_.click(target);
     QCOMPARE(app_.board(), expected);
@@ -157,7 +157,7 @@ void TestBoard::castling()
 
 void TestBoard::promotionByClick()
 {
-    app_.loader()->loadText(kPromotion);
+    app_.load(kPromotion);
     app_.drag("a7", "a8");
     QCOMPARE(app_.session()->promotionSquare(), 56);
     QTRY_VERIFY(app_.itemWithText("Springer"));
@@ -168,7 +168,7 @@ void TestBoard::promotionByClick()
 
 void TestBoard::promotionByKeyboard()
 {
-    app_.loader()->loadText(kPromotion);
+    app_.load(kPromotion);
     app_.drag("a7", "a8");
     QTRY_VERIFY(app_.itemWithText("Dame") && app_.itemWithText("Dame")->hasActiveFocus());
     QTest::keyClick(app_.window(), Qt::Key_Down);
@@ -178,7 +178,7 @@ void TestBoard::promotionByKeyboard()
 
 void TestBoard::promotionCanBeCancelled()
 {
-    app_.loader()->loadText(kPromotion);
+    app_.load(kPromotion);
     app_.drag("a7", "a8");
     QTRY_VERIFY(app_.itemWithText("Dame") && app_.itemWithText("Dame")->hasActiveFocus());
     QTest::keyClick(app_.window(), Qt::Key_Escape);
@@ -273,7 +273,7 @@ void TestBoard::checkIsHighlighted()
         const int size = app_.item("Board")->property("squareSize").toInt();
         return app_.window()->grabWindow().pixelColor(app_.square(square) + QPoint(size / 2 - 8, size / 2 - 8));
     };
-    app_.loader()->loadText("4k3/8/8/8/8/8/3R4/4K3 w - - 0 1");
+    app_.load("4k3/8/8/8/8/8/3R4/4K3 w - - 0 1");
     const QColor normal = corner("e8");
     app_.drag("d2", "e2");
     const QColor check = corner("e8");
@@ -301,7 +301,7 @@ void TestBoard::arrowsTurnWithTheBoard()
 void TestBoard::slideEndsInPlace()
 {
     // Far more steps than an animation has time for
-    app_.loader()->loadExample();
+    app_.loadExample();
     for (int i = 0; i < 33; ++i)
         QTest::keyClick(app_.window(), Qt::Key_Right);
     QTest::qWait(250);

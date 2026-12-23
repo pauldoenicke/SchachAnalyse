@@ -182,7 +182,7 @@ One subagent and one feature branch per work package.
 | 2 | `core/`: moves, PGN, FEN | 1 | Perft tests, real games | implemented |
 | 3 | `engine/` desktop, Android, iOS and browser | 1 | Known mates, abort, crash, on iOS also memory and runtime on the device | implemented, open on devices |
 | 4 | `app/`: board with highlights, move list, themes, responsive layout, touch operation | 2 | UI rules including H1 to H5, game can be clicked through | implemented, open on devices |
-| 5 | `sources/`: PubAPI, links, PGN/FEN | 2 | Tests with saved responses | implemented, view of the search open |
+| 5 | `sources/`: PubAPI, links, PGN/FEN | 2 | Tests with saved responses | implemented |
 | 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | open |
 | 7 | Coach | 6 | One test position per motif | open |
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | open |
@@ -191,10 +191,19 @@ One subagent and one feature branch per work package.
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | open |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
 | 13 | Phone integration: share and open, back gesture, background, restore, instructions for installing the `.ipa` | 4, 5, 6, 9 | UI rules H1 to H7 on an Android phone and an iPhone | open |
+| 16 | App languages: switch between German and English in the settings, further languages by adding a translation file | 4–11, 13 | Every view in every language without cut off text, switch without restart, no missing translations | open |
 | 14 | Finish the documentation: README with images, `docs/building.md`, `docs/architecture.md` and `docs/code.md` complete, all in English | 1–13 | An agent without prior knowledge sets up, builds and tests the project alone from the docs | open |
 | 15 | Performance review, then improvements in agreement with the user | 1–14 | Measurements before and after, report with proposals, implementation only after OK | open |
+| 17 | Code reduction: look for unnecessary code, remove it only after confirmation by the user | 1–16 | List with proposals, implementation only after OK, all tests stay green, behavior unchanged | open |
 
-After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work package 14 follows and work package 15 last.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 16, 14, 15 and 17 follow in this order.
+
+**App languages (work package 16)**
+
+- Choice in the settings: like the system, German or English. It applies immediately, without a restart.
+- Everything visible is translated: views, menus, messages, coach texts, piece letters in the move list (S or N for the knight), date and number formats.
+- One translation file per language (Qt Linguist), so another language needs no change to the code. CI reports missing translations.
+- Until then, every new text uses `qsTr()` and the layout leaves room for longer words.
 
 **Tests**
 
@@ -226,6 +235,13 @@ Every work package already records its part in bullet points, so that nothing is
 2. **Report to the user:** per finding the measured value, cause, proposal, effort and expected gain.
 3. **Agreement:** The user selects what is implemented.
 4. **Implement and measure again:** behavior stays the same, all tests stay green, comparison before and after.
+
+**Course of the code reduction (work package 17)**
+
+1. **Look, change nothing:** unused code, files, assets and dependencies, duplicates, needless abstractions and options, superfluous comments, tests that check the same thing twice, unnecessary steps in scripts and CI. An agent without prior knowledge checks every proposal.
+2. **List for the user:** per finding the place, why it is unnecessary, what is removed (lines, files), risk and recommendation.
+3. **Confirmation:** Only what the user confirms is removed. Without confirmation nothing changes.
+4. **Remove in small steps:** behavior stays the same, all tests stay green, docs and license texts are updated. Report of the lines before and after.
 
 ## Open
 

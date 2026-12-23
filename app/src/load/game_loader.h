@@ -2,14 +2,19 @@
 #pragma once
 
 #include "load/game_choice_model.h"
+#include "sources/game_source.h"
 
 #include <QObject>
 #include <QQmlEngine>
+#include <QTimer>
 #include <QUrl>
+
+#include <memory>
 
 class GameSession;
 
-// Reads PGN or FEN from text, files and the clipboard and hands the game to the GameSession.
+// The one place where games get into the app: passes text, files, the clipboard and results of the
+// search to the GameSource and hands the loaded game to the GameSession.
 class GameLoader : public QObject
 {
     Q_OBJECT
@@ -21,40 +26,92 @@ class GameLoader : public QObject
     Q_PROPERTY(QString notice READ notice NOTIFY messagesChanged FINAL)
     // Filled if the text contains several games. choose() picks one.
     Q_PROPERTY(GameChoiceModel *choices READ choices CONSTANT FINAL)
+    // Fetches a game from Chess.com. cancel() stops that.
+    Q_PROPERTY(bool busy READ isBusy NOTIFY stateChanged FINAL)
+    // Chess.com does not tell who played the linked game. submitUsername() continues, cancel() gives up.
+    Q_PROPERTY(bool usernameNeeded READ isUsernameNeeded NOTIFY stateChanged FINAL)
+    // Set while Chess.com asks the app to wait, also during a search
+    Q_PROPERTY(QString waitText READ waitText NOTIFY waitTextChanged FINAL)
+    // The game on the board was picked from the results of the search.
+    Q_PROPERTY(bool fromSearch READ isFromSearch NOTIFY gameShown FINAL)
 
 public:
+    // Who sits at the lower side of the board. Unknown if the game does not tell whose side the user is on.
+    enum BottomSide { UnknownSide, WhiteSide, BlackSide };
+    Q_ENUM(BottomSide)
+
     explicit GameLoader(GameSession *session, QObject *parent = nullptr);
+    ~GameLoader() override;
     static GameLoader *create(QQmlEngine *engine, QJSEngine *);
+
+    // Call it once before anything else.
+    void start(const GameSourceSettings &settings);
+    GameSource *source() { return source_.get(); }
 
     QString error() const { return error_; }
     QString notice() const { return notice_; }
     GameChoiceModel *choices() { return &choices_; }
+    bool isBusy() const;
+    bool isUsernameNeeded() const;
+    QString waitText() const;
+    bool isFromSearch() const { return fromSearch_; }
 
     // Describes what the text seems to be, for display while typing.
     Q_INVOKABLE QString describe(const QString &text) const;
+    // PGN has several lines, everything else is complete at the first line break.
+    Q_INVOKABLE bool isSingleLine(const QString &text) const;
     Q_INVOKABLE void loadText(const QString &text);
     Q_INVOKABLE void loadFile(const QUrl &url);
     Q_INVOKABLE void loadClipboard();
     Q_INVOKABLE void loadExample();
+    Q_INVOKABLE void loadSearchResult(int row);
+    Q_INVOKABLE void submitUsername(const QString &username);
+    Q_INVOKABLE void cancel();
     Q_INVOKABLE void choose(int row);
     Q_INVOKABLE void dismissChoices();
     Q_INVOKABLE void dismissMessages();
 
 signals:
     void messagesChanged();
-    // error or choices need the attention of the user.
+    void stateChanged();
+    void waitTextChanged();
+    // error, choices or usernameNeeded need the attention of the user.
     void inputNeeded();
+    // The text was a username. PlayerSearch has the results.
+    void searchStarted();
+    void gameShown(GameLoader::BottomSide bottomSide);
 
 private:
-    void loadFen(const QString &text);
-    void loadPgn(const QString &text);
-    void show(core::Game game, const QString &notice);
+    // Belongs to a game that the session may still ask about before it shows it.
+    struct NextGame {
+        QString notice;
+        BottomSide bottomSide = UnknownSide;
+        bool fromSearch = false;
+    };
+
+    void open(const QString &text);
+    void useResult(const LoadResult &result);
+    void useError(const SourceError &error);
+    void useState();
+    void show(core::Game game, NextGame next);
     void fail(const QString &error);
     void setMessages(const QString &error, const QString &notice);
 
     GameSession *session_;
+    std::unique_ptr<GameSource> source_;
     GameChoiceModel choices_;
+    QTimer waitTimer_; // counts down the seconds in waitText
     QString error_;
     QString notice_;
-    QString noticeForNextGame_; // The session may still ask the user before it shows the game.
+    NextGame next_;
+    bool fromSearch_ = false;
+    bool handsOver_ = false; // The session is just getting a game from here.
+
+    // About the current call of the source
+    bool fromNetwork_ = false;
+    bool rowOpened_ = false;
+    bool usernameGiven_ = false;
+    QString link_; // text with the last link, to try again with another name
+    QString nextUsername_; // for the moment when the source asks for it
+    bool usernameWasWrong_ = false;
 };

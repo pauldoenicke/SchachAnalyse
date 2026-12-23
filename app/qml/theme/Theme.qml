@@ -24,6 +24,10 @@ QtObject {
     // For thin lines, which need more contrast than areas
     readonly property color accentLine: Appearance.withContrast(Appearance.withContrast(accent, panel, 3), raised, 3)
 
+    // Outcomes in lists. An icon and a text say the same.
+    readonly property color win: Appearance.withContrast(Appearance.withContrast("#5f8f2f", panel, 3), raised, 3)
+    readonly property color loss: Appearance.withContrast(Appearance.withContrast("#c4504a", panel, 3), raised, 3)
+
     readonly property color lightSquare: Appearance.lightSquares
     readonly property color darkSquare: Appearance.darkSquares
     readonly property color lastMove: "#7af5eb46"

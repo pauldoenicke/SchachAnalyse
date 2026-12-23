@@ -114,6 +114,10 @@ void TestThemes::contrastOfTexts()
         check("warning", name, area, 4.5);
         check("focus", name, area, 3);
     }
+    for (const char *outcome : {"win", "loss"}) {
+        check(outcome, "panel", surfaces.panel, 3);
+        check(outcome, "raised", surfaces.raised, 3);
+    }
     check("accentInk", "accent", color("accent"), 4.5);
     check("accentLine", "panel", surfaces.panel, 3);
     check("accentLine", "raised", surfaces.raised, 3);

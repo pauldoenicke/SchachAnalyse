@@ -40,7 +40,7 @@ If CMake does not find Qt, add `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<kit>`.
 
 The first configuration downloads the official Stockfish for the target, about 80 MB, and for the browser variants the npm package, about 160 MB. `cmake/StockfishVersion.cmake` defines version and SHA-256 checksums. The build stops if a checksum is wrong.
 
-Pictures of the user interface in all important window sizes, in light and dark, without opening a window:
+Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search` as a second argument, only the search for games is included:
 
 ```bash
 cmake --build build --target screenshots
@@ -111,7 +111,7 @@ A Qt from the Linux distribution (prefix `/usr`) is not bundled. Use the Qt from
 
 | Workflow | Runs | Does |
 |---|---|---|
-| `ci.yml` | on pull requests that are not drafts | Checks branch name and title, searches for credentials, runs `scripts/check.sh` unless only documentation changed. Tests Stockfish as a library and in the browser variant only if the change concerns the engine |
+| `ci.yml` | on pull requests that are not drafts | Checks branch name and title, searches for credentials, runs `scripts/check.sh` unless only documentation changed. Tests Stockfish as a library and in the browser variant only if the change concerns the engine. Reuses compiled files with ccache, see below |
 | `build.yml` | manually, only from `main` | Builds test packages for the selected platform, kept for three days |
 | `release.yml` | manually, only from `main` | Builds the packages for all platforms and publishes them as a new version |
 
@@ -120,6 +120,8 @@ Run the same checks locally before pushing. Arguments are passed on to CMake:
 ```bash
 scripts/check.sh
 ```
+
+The CI installs only the system libraries needed for compiling and for tests without a screen, see `.github/actions/qt/action.yml`. A pull request can use its own caches and those of `main`. Because nothing runs on `main` by itself, start **Actions → CI → Run workflow** there after larger changes, so that the first run of new pull requests is fast as well.
 
 Pull requests never build packages. To start a build, open **Actions → Build packages → Run workflow** and select a platform, or use the command line:
 

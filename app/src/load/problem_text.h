@@ -5,8 +5,10 @@
 
 #include <QString>
 
+#include <vector>
+
 // Explains a rejected position and what can be done about it.
 QString fenProblemText(core::FenError error);
 
-// Explains one problem of a PGN file, with game and line.
-QString pgnProblemText(const core::PgnIssue &issue);
+// Explains the first few problems of a PGN file with game and line, and tells how many more there are.
+QString pgnProblemsText(const std::vector<core::PgnIssue> &issues);

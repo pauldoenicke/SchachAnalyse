@@ -7,7 +7,10 @@ DropArea {
 
     onEntered: drag => drag.accepted = drag.hasUrls || drag.hasText
     onDropped: drop => {
-        if (drop.hasUrls)
+        // A link from the browser is an address as well.
+        if (drop.hasUrls && /^https?:/i.test(drop.urls[0].toString()))
+            GameLoader.loadText(drop.urls[0].toString());
+        else if (drop.hasUrls)
             GameLoader.loadFile(drop.urls[0]);
         else
             GameLoader.loadText(drop.text);
@@ -26,7 +29,7 @@ DropArea {
             anchors.centerIn: parent
             width: parent.width - 32
             horizontalAlignment: Text.AlignHCenter
-            text: qsTr("PGN-Datei hier ablegen")
+            text: qsTr("Partie hier ablegen")
             color: Theme.veilInk
             font.pixelSize: Theme.px(26)
             font.weight: Font.ExtraBold
