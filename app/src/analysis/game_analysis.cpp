@@ -4,6 +4,7 @@
 #include "analysis/engine_error_text.h"
 #include "analysis/engine_result.h"
 
+#include <QElapsedTimer>
 #include <QSettings>
 #include <QStandardPaths>
 
@@ -13,6 +14,8 @@ namespace {
 
 const auto kLevelKey = QStringLiteral("analysis/level");
 const auto kFollowsBoardKey = QStringLiteral("analysis/followsBoard");
+constexpr auto kProgressPause = std::chrono::milliseconds(50); // smooth for the eye, and cheap
+constexpr int kBatchMs = 8; // half a frame
 constexpr qint64 kCacheBytes = 8 * 1024 * 1024; // some hundred games
 
 QString cacheFile()
@@ -42,6 +45,11 @@ GameAnalysis::GameAnalysis(GameSession *session, AnalysisSettings *settings, Pos
     level_ = static_cast<Level>(std::clamp<int>(QSettings().value(kLevelKey, Normal).toInt(), Fast, Thorough));
     followsBoard_ = QSettings().value(kFollowsBoardKey, false).toBool();
 
+    usedEngine_ = settings_->engine();
+    progressPause_.setSingleShot(true);
+    progressPause_.setInterval(kProgressPause);
+    connect(&progressPause_, &QTimer::timeout, this, &GameAnalysis::finishProgress);
+
     connect(session_, &GameSession::gameChanged, this, [this] {
         reset();
         emit gameChanged();
@@ -53,10 +61,7 @@ GameAnalysis::GameAnalysis(GameSession *session, AnalysisSettings *settings, Pos
         showPosition();
         searchNext();
     });
-    connect(settings_, &AnalysisSettings::engineChanged, this, [this] {
-        analyzer_->discardEngine();
-        startAgain();
-    });
+    connect(settings_, &AnalysisSettings::engineChanged, this, &GameAnalysis::adoptChoice);
     connect(analyzer_, &PositionAnalyzer::loading, this, [this](qint64 received, qint64 total) {
         setDownload(total > 0 ? static_cast<double>(received) / static_cast<double>(total) : 0);
     });
@@ -73,16 +78,20 @@ void GameAnalysis::setLevel(Level level)
     level_ = level;
     QSettings().setValue(kLevelKey, static_cast<int>(level));
     emit levelChanged();
-    startAgain();
+    adoptChoice();
 }
 
-// Results of different levels or engines must not be mixed.
-void GameAnalysis::startAgain()
+// Results of different levels or engines must not be mixed. What the user has already waited for stays until
+// the next start.
+void GameAnalysis::adoptChoice()
 {
-    const bool wasRunning = state_ == Running;
-    reset();
-    if (wasRunning)
-        start();
+    if (state_ == Idle || state_ == Running) {
+        const bool wasRunning = state_ == Running;
+        reset();
+        if (wasRunning)
+            start();
+    }
+    emit outdatedChanged();
 }
 
 void GameAnalysis::setFollowsBoard(bool follows)
@@ -98,8 +107,10 @@ void GameAnalysis::setFollowsBoard(bool follows)
 
 void GameAnalysis::start()
 {
-    if (isLocked() || state_ == Running || state_ == Finished)
+    if (isLocked() || state_ == Running || (state_ == Finished && !isOutdated()))
         return;
+    if (isOutdated())
+        reset();
     failed_.reset();
     setState(Running);
     searchNext();
@@ -115,8 +126,12 @@ void GameAnalysis::pause()
 
 void GameAnalysis::retry()
 {
+    if (state_ == Failed) {
+        start();
+        return;
+    }
     failed_.reset();
-    setState(state_ == Failed ? Running : state_);
+    setState(state_);
     searchNext();
 }
 
@@ -138,6 +153,13 @@ void GameAnalysis::setLocked(bool locked)
 void GameAnalysis::reset()
 {
     analyzer_->cancel();
+    if (isOutdated()) {
+        if (usedEngine_ != settings_->engine())
+            analyzer_->discardEngine();
+        usedLevel_ = level_;
+        usedEngine_ = settings_->engine();
+        emit outdatedChanged();
+    }
     searched_.reset();
     failed_.reset();
     results_.clear();
@@ -145,8 +167,9 @@ void GameAnalysis::reset()
     setDownload(-1);
     accuracy_ = {};
     moves_.show(session_->game());
+    progressPending_ = true;
     setState(Idle);
-    emit progressChanged();
+    finishProgress();
     showPosition();
     searchNext();
 }
@@ -166,9 +189,32 @@ void GameAnalysis::searchNext()
         analyzer_->cancel();
         return;
     }
-    SearchSettings search = searchSettings(static_cast<AnalysisLevel>(level_));
-    search.options = {.threads = settings_->threads(), .hashMb = settings_->memory(), .multiPv = next->variations};
-    analyzer_->analyze(enginePosition(session_->game(), next->node), search);
+    analyzer_->analyze(enginePosition(session_->game(), next->node), settingsFor(*next));
+}
+
+SearchSettings GameAnalysis::settingsFor(const Search &search) const
+{
+    SearchSettings settings = searchSettings(static_cast<AnalysisLevel>(usedLevel_));
+    settings.options = {.threads = settings_->threads(), .hashMb = settings_->memory(), .multiPv = search.variations};
+    return settings;
+}
+
+// A game that is opened again has hundreds of known positions. One turn of the event loop for each of them would
+// take seconds.
+void GameAnalysis::useRemembered()
+{
+    QElapsedTimer time;
+    time.start();
+    while (state_ == Running && time.elapsed() < kBatchMs) {
+        const std::optional<Search> next = nextSearch();
+        if (!next)
+            return;
+        const std::optional<Analysis> analysis =
+            analyzer_->remembered(enginePosition(session_->game(), next->node), settingsFor(*next));
+        if (!analysis)
+            return;
+        storeResult(*next, *analysis);
+    }
 }
 
 std::optional<GameAnalysis::Search> GameAnalysis::nextSearch()
@@ -221,10 +267,37 @@ void GameAnalysis::store(NodeId id, const Analysis &analysis)
     if (const auto found = std::ranges::find(line, id); found != line.end()) {
         moves_.setAnalysis(static_cast<int>(found - line.begin()), analysis);
         accuracy_ = moves_.accuracy();
-        emit progressChanged();
+        announceProgress();
     }
     if (id == static_cast<NodeId>(session_->currentNode()))
         showPosition();
+}
+
+void GameAnalysis::storeResult(const Search &search, const Analysis &analysis)
+{
+    if (!results_.contains(search.node)) {
+        store(search.node, analysis);
+        return;
+    }
+    details_.insert(search.node, {search.variations, analysis});
+    if (search.node == static_cast<NodeId>(session_->currentNode()))
+        showPosition();
+}
+
+void GameAnalysis::announceProgress()
+{
+    progressPending_ = true;
+    if (!progressPause_.isActive())
+        finishProgress();
+}
+
+void GameAnalysis::finishProgress()
+{
+    if (!progressPending_)
+        return;
+    progressPending_ = false;
+    progressPause_.start();
+    emit progressChanged();
 }
 
 void GameAnalysis::showPosition()
@@ -264,6 +337,7 @@ void GameAnalysis::setState(State state, const QString &errorText)
         return;
     state_ = state;
     errorText_ = errorText;
+    finishProgress();
     emit stateChanged();
 }
 
@@ -292,15 +366,10 @@ void GameAnalysis::handleUpdate(const Analysis &analysis)
 void GameAnalysis::handleResult(const Analysis &analysis)
 {
     setDownload(-1);
-    const auto [id, variations] = *searched_;
+    const Search search = *searched_;
     searched_.reset();
-    if (results_.contains(id)) {
-        details_.insert(id, {variations, analysis});
-        if (id == static_cast<NodeId>(session_->currentNode()))
-            showPosition();
-    } else {
-        store(id, analysis);
-    }
+    storeResult(search, analysis);
+    useRemembered();
     searchNext();
 }
 

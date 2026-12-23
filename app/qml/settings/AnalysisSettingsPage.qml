@@ -51,7 +51,14 @@ ScrollPage {
 
     Heading { text: qsTr("Stufe") }
     LevelChoice { Layout.fillWidth: true }
-    Hint { text: qsTr("Die Zeit gilt für die geladene Partie. Bei einer neuen Stufe beginnt die Analyse von vorn.") }
+    Hint {
+        text: GameAnalysis.outdated ? qsTr("Die bisherigen Ergebnisse bleiben, bis du die Partie neu analysierst.")
+                                    : qsTr("Die Zeit gilt für die geladene Partie. Eine laufende Analyse beginnt bei einer neuen Stufe von vorn.")
+    }
+    StartAgainButton {
+        Layout.fillWidth: true
+        commands: root.commands
+    }
 
     Heading { text: qsTr("Anzeige") }
     SwitchRow {

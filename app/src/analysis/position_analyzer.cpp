@@ -84,13 +84,22 @@ void PositionAnalyzer::discardEngine()
     }
 }
 
-// The engine has to be ready, because the cache depends on its version.
+std::optional<Analysis> PositionAnalyzer::remembered(const Position &position, const SearchSettings &settings)
+{
+    if (locked_ || !engine_ || (engine_->state() != Engine::State::Ready && engine_->state() != Engine::State::Searching))
+        return std::nullopt;
+    return cache_.find(cacheKey(position, settings));
+}
+
+QByteArray PositionAnalyzer::cacheKey(const Position &position, const SearchSettings &settings) const
+{
+    return AnalysisCache::key(engine_->identity(), settings.limit, clampOptions(settings.options, engine_->limits()).multiPv,
+                              position);
+}
+
 void PositionAnalyzer::begin()
 {
-    const EngineOptions options = clampOptions(request_->settings.options, engine_->limits());
-    const QByteArray key =
-        AnalysisCache::key(engine_->identity(), request_->settings.limit, options.multiPv, request_->position);
-    if (const std::optional<Analysis> known = cache_.find(key)) {
+    if (const std::optional<Analysis> known = remembered(request_->position, request_->settings)) {
         engine_->stop();
         QMetaObject::invokeMethod(this, [this, known, number = request_->number] {
             if (request_ && request_->number == number)
@@ -98,7 +107,7 @@ void PositionAnalyzer::begin()
         }, Qt::QueuedConnection);
         return;
     }
-    engine_->setOptions(options);
+    engine_->setOptions(clampOptions(request_->settings.options, engine_->limits()));
     search_ = engine_->analyze(request_->position, request_->settings.limit);
 }
 
@@ -130,9 +139,7 @@ void PositionAnalyzer::finish(const Analysis &analysis)
         return;
     }
     const Request request = *std::exchange(request_, std::nullopt);
-    cache_.store(AnalysisCache::key(engine_->identity(), request.settings.limit,
-                                    clampOptions(request.settings.options, engine_->limits()).multiPv, request.position),
-                 analysis);
+    cache_.store(cacheKey(request.position, request.settings), analysis);
     emit finished(analysis);
 }
 

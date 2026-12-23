@@ -30,6 +30,7 @@ ApplicationWindow {
     property bool returnsToResults: false
     // Overview and variations are shown instead of the board, because there is no space below it.
     property bool wantsOverview: false
+    property bool choseMove: false
     readonly property bool coversBoard: wantsOverview && content.tight && view === "analysis" && !GameAnalysis.locked
     onViewChanged: {
         if (view === "load")
@@ -135,6 +136,9 @@ ApplicationWindow {
     Commands {
         id: actions
 
+        // The arrow is on the board.
+        onShowsBestMoveChanged: root.wantsOverview = false
+
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave
         blocked: question.visible || loadPage.filterOpen
@@ -186,9 +190,12 @@ ApplicationWindow {
             actions.showsBestMove = false;
             saveProblem.text = "";
         }
-        // The move that was chosen has to be visible.
+        // The move that was chosen has to be visible. While dragging through the graph, it has to stay, though.
         function onPositionChanged() {
-            root.wantsOverview = false;
+            if (analysisPage.choosing)
+                root.choseMove = true;
+            else
+                root.wantsOverview = false;
         }
         function onReplacementPendingChanged() {
             if (GameSession.replacementPending)
@@ -360,6 +367,12 @@ ApplicationWindow {
                 tight: content.tight
                 coversBoard: root.coversBoard
                 onCoverRequested: root.wantsOverview = true
+                onChoosingChanged: {
+                    if (choosing || !root.choseMove)
+                        return;
+                    root.choseMove = false;
+                    root.wantsOverview = false;
+                }
                 onBack: root.goBack()
             }
             LoadPage {

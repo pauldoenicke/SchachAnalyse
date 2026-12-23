@@ -8,16 +8,17 @@ ColumnLayout {
 
     required property Commands commands
     readonly property bool idle: GameAnalysis.state === GameAnalysis.Idle
-    readonly property bool failed: GameAnalysis.state === GameAnalysis.Failed
+    readonly property bool failed: GameAnalysis.errorText
     // There is something to start or to wait for. A single position needs no progress.
-    readonly property bool needed: idle ? GameAnalysis.positionCount > 1 || !GameAnalysis.followsBoard
-        : GameAnalysis.state !== GameAnalysis.Finished
+    readonly property bool needed: failed || (idle ? GameAnalysis.positionCount > 1 || !GameAnalysis.followsBoard
+                                                   : GameAnalysis.state !== GameAnalysis.Finished)
 
     spacing: 8
 
     AppButton {
         Layout.fillWidth: true
-        visible: root.idle
+        // For a single position, trying again is the same.
+        visible: root.idle && enabled
         primary: true
         action: root.commands.analyze
     }
@@ -33,10 +34,11 @@ ColumnLayout {
     AppButton {
         Layout.fillWidth: true
         visible: root.failed
-        action: root.commands.analyze
+        text: qsTr("Erneut versuchen")
+        onClicked: GameAnalysis.retry()
     }
     RowLayout {
-        visible: !root.idle && !root.failed
+        visible: [GameAnalysis.Running, GameAnalysis.Paused].includes(GameAnalysis.state)
         spacing: 10
 
         ColumnLayout {

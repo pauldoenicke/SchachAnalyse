@@ -33,6 +33,15 @@ MoveEvaluation MoveEvaluationModel::ofNode(int node) const
     return found == rows_.end() ? MoveEvaluation{} : *found;
 }
 
+QList<double> MoveEvaluationModel::whitePoints() const
+{
+    QList<double> points;
+    points.reserve(rows_.size());
+    for (const MoveEvaluation &row : rows_)
+        points << (row.evaluated ? row.whitePoints : -1);
+    return points;
+}
+
 int MoveEvaluationModel::rowOf(int node) const
 {
     auto id = static_cast<core::Game::NodeId>(node);
@@ -93,7 +102,7 @@ void MoveEvaluationModel::setAnalysis(int row, const Analysis &analysis)
     const Variation &best = analysis.variations.constFirst();
     shown.evaluated = true;
     shown.scoreText = scoreText(best.score);
-    shown.whitePoints = whitePoints(best.score);
+    shown.whitePoints = ::whitePoints(best.score);
     if (row + 1 < rows_.size()) {
         const PositionEvaluation before = positionEvaluation(
             position, {.variations = {{best.score, best.moves.first(qMin<qsizetype>(best.moves.size(), 1))}}}, true);

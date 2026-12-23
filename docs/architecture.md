@@ -66,7 +66,7 @@ flowchart LR
 ```
 
 - **Loading a game:** Everything ends in `GameSession::setGame(core::Game)`. Text, files, the clipboard, links and results of the search all go through `GameLoader`, which owns the only `GameSource`. A file is never sent anywhere, only PGN and FEN in it are read.
-- **Search:** `PlayerSearch` turns the state of `GameSearch` into texts, and `SearchResults` makes the texts of a row only when it is shown. The page of the results stays alive in the background, so the list keeps its position while a game is analyzed. A changed filter only takes effect when it is applied, because it can start requests.
+- **Search:** `PlayerSearch` turns the state of `GameSearch` into texts, and `SearchResults` makes the texts of a row only when it is shown. The page of the results stays alive in the background, so the list keeps its position while a game is analyzed. The most common filters are always in view and take effect at once, the name of the opponent after a short pause in typing. The sheet with all filters shows the same state, but only applies it with its button. With little space, the filters scroll away with the list.
 - **Waiting for a game:** While a linked game or a result of the search is fetched, `LoadingNotice` in the panel offers to stop, in every view. A new game, or the question before it, ends the request.
 - **Side of the board:** A game from the search, or a link with a given username, turns the board to the side of that player. Every other game keeps the side the user has chosen.
 - **Going back** from a game that was opened from the search leads to the list once, then to the input and to the board. Otherwise the back gesture of Android could never leave the app.
@@ -143,7 +143,9 @@ A move **offers a piece** if the opponent can win material by captures alone, an
 - **More variations:** The classes always depend on two variations. If the user wants to see more, the position on the board is searched a second time, and that result is only used there.
 - **Finished games only:** Classes and accuracy exist only if `core::Game::isFinished()` is true. The functions in `core/` check that themselves.
 - **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends the engine and removes all results. `PositionAnalyzer` is the only place that creates an engine, and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
-- **Failures:** After a crash the engine restarts, at most twice in a row. Then the state is `Failed`, and `start()` tries again.
+- **Failures:** After a crash the engine restarts, at most twice in a row. Then the state is `Failed`, and `start()` tries again. If only a move that was tried out fails, the state stays, `errorText` explains it, and `retry()` tries again.
+- **Another level or engine:** A running analysis begins again. Results that are complete or paused stay, `outdated` is true, and only `start()` replaces them.
+- **Signals:** `progressChanged()` is sent at most every 50 ms, and always before the state changes. Results from the cache are taken over in batches of a few milliseconds, otherwise a long game that is opened again would take seconds.
 - **Cache:** Results are stored in one file of at most 8 MB in the cache folder of the system, separately for each engine version, limit and number of variations. Damaged parts are dropped. In the browser, results only stay in memory.
 
 | Level | Depth | Time per position | On phones and in the browser |
@@ -206,6 +208,7 @@ The official Android program is aligned to 4 KB memory pages. It is not expected
 
 - One step loads months until 50 more games match, but at most 12 months. Then the state is `Paused`, and only `loadMore()` continues.
 - Dates in the filter decide which months are loaded at all. Chess.com sorts games into months by Pacific time, so one day is added on both sides.
+- A changed filter shows what is already loaded at once. If a month is on its way, the search waits for it instead of asking again, so trying out filters causes no additional requests.
 - Rows are only added at the end. Months that are already loaded are reused after the filter changes.
 - Variants such as Chess960 are listed but cannot be opened.
 - The list only keeps what it shows. To open a game, `GameSource` reads its month again, usually from the cache.

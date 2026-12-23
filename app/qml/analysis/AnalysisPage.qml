@@ -31,6 +31,9 @@ GridLayout {
         { name: "overview", text: qsTr("Übersicht"), shown: true }
     ].filter(entry => entry.shown)
 
+    // A finger or the mouse is choosing a move in the graph.
+    property bool choosing: false
+
     signal coverRequested
     signal back
 
@@ -73,6 +76,11 @@ GridLayout {
             Accessible.name: text
         }
         IconButton {
+            visible: enabled
+            action: root.commands.bestMove
+            primary: root.commands.showsBestMove
+        }
+        IconButton {
             action: root.commands.analysisSettings
         }
     }
@@ -112,10 +120,15 @@ GridLayout {
             action: root.commands.analysisSettings
         }
     }
-    EvaluationGraph {
+    Loader {
+        id: graph
+
         Layout.row: 4
         Layout.fillWidth: true
-        visible: root.roomy && !root.locked && GameAnalysis.positionCount > 1 && GameAnalysis.evaluatedCount > 1
+        // Only the graph that is shown calculates anything.
+        active: root.visible && root.roomy && !root.locked && GameAnalysis.positionCount > 1 && GameAnalysis.evaluatedCount > 1
+        visible: active
+        sourceComponent: EvaluationGraph { onPressedChanged: root.choosing = pressed }
     }
     MoveControls {
         Layout.row: root.controlsAtBottom ? 10 : 5
@@ -169,7 +182,9 @@ GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: root.tab === "overview"
+            commands: root.commands
             showsGraph: !root.roomy
+            onChoosingChanged: root.choosing = choosing
         }
     }
     AppText {

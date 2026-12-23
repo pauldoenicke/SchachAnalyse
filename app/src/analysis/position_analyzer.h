@@ -29,6 +29,9 @@ public:
     // or locked. All signals arrive after returning.
     void analyze(const Position &position, const SearchSettings &settings);
     void cancel();
+    // The result of an earlier search with the same settings. Only while the engine runs, because its version
+    // decides whether the result still counts.
+    std::optional<Analysis> remembered(const Position &position, const SearchSettings &settings);
 
     bool isLocked() const { return locked_; }
     // Ends the engine immediately. Afterwards analyze() does nothing until the lock is removed.
@@ -51,6 +54,7 @@ private:
         quint64 number;
     };
 
+    QByteArray cacheKey(const Position &position, const SearchSettings &settings) const;
     void begin();
     void handleState(Engine::State state);
     void finish(const Analysis &analysis);

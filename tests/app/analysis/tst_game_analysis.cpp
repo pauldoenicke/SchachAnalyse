@@ -12,6 +12,8 @@
 #include <QTemporaryDir>
 #include <QThread>
 
+#include <random>
+
 namespace {
 
 const QByteArray kFinished("1. e4 e5 2. Nf3 Nc6 1-0");
@@ -54,6 +56,9 @@ private slots:
     void retriesThePosition();
     void showsDownloadAndChangesTheEngine();
     void settingsAreStoredWithinLimits();
+    void settingsReachTheEngine();
+    void newLevelWaitsForTheNextStart();
+    void rememberedResultsArriveTogether();
     void reusesResults();
     void worksInQml();
 };
@@ -73,7 +78,7 @@ void TestGameAnalysis::analyzesFinishedGame()
 
     // Results have to arrive one by one while the analysis is running.
     QList<int> evaluated;
-    connect(&setup.analysis, &GameAnalysis::progressChanged, &setup.analysis, [&] {
+    connect(setup.analysis.moves(), &QAbstractItemModel::dataChanged, &setup.analysis, [&] {
         evaluated << setup.analysis.moves()->evaluatedCount();
     });
     setup.analysis.start();
@@ -142,7 +147,7 @@ void TestGameAnalysis::pausesAndContinues()
     QString mode;
     AnalysisSetup setup(TEST_ENGINE, [&] { return QStringList(mode); });
     setup.session.setGame(gameFromPgn(kFinished));
-    connect(&setup.analysis, &GameAnalysis::progressChanged, &setup.analysis, [&] {
+    connect(setup.analysis.moves(), &QAbstractItemModel::dataChanged, &setup.analysis, [&] {
         if (setup.analysis.moves()->evaluatedCount() == 2)
             setup.analysis.pause();
     });
@@ -193,7 +198,7 @@ void TestGameAnalysis::newGameDropsEverything()
     AnalysisSetup setup(TEST_ENGINE);
     setup.session.setGame(gameFromPgn(kFinished));
     bool changed = false;
-    connect(&setup.analysis, &GameAnalysis::progressChanged, &setup.analysis, [&] {
+    connect(setup.analysis.moves(), &QAbstractItemModel::dataChanged, &setup.analysis, [&] {
         if (setup.analysis.moves()->evaluatedCount() == 3 && !changed) {
             changed = true;
             // Shorter, and its end is known without an engine
@@ -465,10 +470,106 @@ void TestGameAnalysis::settingsAreStoredWithinLimits()
     QSettings().setValue("analysis/lines", "rubbish");
     QSettings().setValue("analysis/engine", "unknown");
     const AnalysisSettings damaged;
-    QCOMPARE(damaged.threads(), QThread::idealThreadCount());
+    QCOMPARE(damaged.threads(), damaged.threadChoices().constLast());
     QCOMPARE(damaged.memory(), 16);
     QCOMPARE(damaged.lineCount(), 1);
     QCOMPARE(damaged.engine(), "bundled");
+
+    // From a version with other choices. One of the present ones always applies.
+    QSettings().setValue("analysis/memory", 100);
+    QCOMPARE(AnalysisSettings().memory(), 64);
+}
+
+void TestGameAnalysis::settingsReachTheEngine()
+{
+    // Answers every search at once
+    class Recording : public Engine
+    {
+    public:
+        explicit Recording(QList<EngineOptions> *searches) : searches_(searches) {}
+        void start() override
+        {
+            setIdentity({"Recording", "1"}, {.threads = {1, 64}, .hashMb = {1, 4096}, .multiPv = {1, 5}});
+            setStarting();
+            setReady();
+        }
+        void beginSearch(SearchId, const Position &, const SearchLimit &) override { *searches_ << options(); }
+        void endSearch() override {}
+
+    private:
+        QList<EngineOptions> *searches_;
+    };
+    if (QThread::idealThreadCount() < 2)
+        QSKIP("Needs a choice of threads");
+    QList<EngineOptions> searches;
+    AnalysisSettings settings;
+    settings.setThreads(2);
+    settings.setMemory(256);
+    GameSession session;
+    PositionAnalyzer analyzer([&] { return std::make_unique<Recording>(&searches); }, AnalysisCache({}, 1000));
+    GameAnalysis analysis(&session, &settings, &analyzer);
+    analysis.setFollowsBoard(true);
+    QVERIFY(QTest::qWaitFor([&] { return !searches.isEmpty(); }));
+    QCOMPARE(searches.constFirst(), (EngineOptions{.threads = 2, .hashMb = 256, .multiPv = 2}));
+}
+
+void TestGameAnalysis::newLevelWaitsForTheNextStart()
+{
+    AnalysisSetup setup(TEST_ENGINE);
+    setup.session.setGame(gameFromPgn(kFinished));
+    setup.analysis.start();
+    QVERIFY(setup.waitFor(GameAnalysis::Finished));
+    setup.analysis.setLevel(GameAnalysis::Fast);
+    QVERIFY(setup.analysis.isOutdated());
+    QCOMPARE(setup.analysis.state(), GameAnalysis::Finished);
+    QCOMPARE(setup.analysis.evaluatedCount(), 5);
+    QVERIFY(setup.analysis.whiteAccuracy() > 0);
+    setup.analysis.setLevel(GameAnalysis::Normal);
+    QVERIFY(!setup.analysis.isOutdated());
+
+    setup.analysis.setLevel(GameAnalysis::Fast);
+    setup.analysis.start();
+    QVERIFY(!setup.analysis.isOutdated());
+    QCOMPARE(setup.analysis.state(), GameAnalysis::Running);
+    QCOMPARE(setup.analysis.evaluatedCount(), 0);
+    connect(setup.analysis.moves(), &QAbstractItemModel::dataChanged, &setup.analysis, [&] {
+        if (setup.analysis.evaluatedCount() == 2)
+            setup.analysis.pause();
+    });
+    QVERIFY(setup.waitFor(GameAnalysis::Paused));
+    setup.analysis.setLevel(GameAnalysis::Thorough);
+    QCOMPARE(setup.analysis.state(), GameAnalysis::Paused);
+    QCOMPARE(setup.analysis.evaluatedCount(), 2);
+    setup.analysis.start(); // from the beginning, because levels must not be mixed
+    QCOMPARE(setup.analysis.evaluatedCount(), 0);
+}
+
+void TestGameAnalysis::rememberedResultsArriveTogether()
+{
+    // Random moves with a fixed seed that leads to a long game
+    std::mt19937 random(5);
+    core::Game game;
+    for (int move = 0; move < 250; ++move) {
+        const std::vector<core::Move> moves = game.node(game.mainLine().back()).position.legalMoves();
+        if (moves.empty() || !game.play(moves[random() % moves.size()]))
+            break;
+    }
+    game.setResult(core::Result::Draw);
+    AnalysisSetup setup(TEST_ENGINE);
+    setup.session.setGame(game);
+    setup.analysis.start();
+    QVERIFY(setup.waitFor(GameAnalysis::Finished));
+    QVERIFY(setup.analysis.positionCount() > 150);
+
+    setup.session.setGame(game);
+    QSignalSpy results(&setup.analyzer, &PositionAnalyzer::finished);
+    QSignalSpy progress(&setup.analysis, &GameAnalysis::progressChanged);
+    setup.analysis.start();
+    QVERIFY(setup.waitFor(GameAnalysis::Finished));
+    QCOMPARE(setup.analysis.evaluatedCount(), setup.analysis.positionCount());
+    // Not one turn of the event loop and one signal for each position
+    QVERIFY2(results.size() < 50, qPrintable(QString::number(results.size())));
+    QVERIFY2(progress.size() < 50, qPrintable(QString::number(progress.size())));
 }
 
 void TestGameAnalysis::reusesResults()

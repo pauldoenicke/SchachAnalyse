@@ -12,9 +12,11 @@ namespace {
 
 const auto kEngineKey = QStringLiteral("analysis/engine");
 
-int clamped(int value, const OptionRange &range)
+// The next smaller choice, so that the user interface can always show which one applies.
+int nearest(const QList<int> &choices, int value)
 {
-    return std::clamp(value, range.minimum, range.maximum);
+    const auto above = std::ranges::upper_bound(choices, value);
+    return above == choices.begin() ? *above : *std::prev(above);
 }
 
 } // namespace
@@ -103,10 +105,9 @@ void AnalysisSettings::reset()
 
 void AnalysisSettings::apply(Values values)
 {
-    const EngineLimits limits = offeredLimits();
-    values.lineCount = clamped(values.lineCount, limits.multiPv);
-    values.threads = clamped(values.threads, limits.threads);
-    values.memory = clamped(values.memory, limits.hashMb);
+    values.lineCount = nearest(lineCounts(), values.lineCount);
+    values.threads = nearest(threadChoices(), values.threads);
+    values.memory = nearest(memoryChoices(), values.memory);
     if (values == values_)
         return;
     values_ = values;

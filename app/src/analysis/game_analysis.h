@@ -10,6 +10,7 @@
 #include <QHash>
 #include <QObject>
 #include <QQmlEngine>
+#include <QTimer>
 
 // Analysis of the game in GameSession: all positions of the main line, and the position on the board, which
 // may also be part of a variation or come from a FEN. The board always goes first.
@@ -29,6 +30,8 @@ class GameAnalysis : public QObject
     // Share of the engine that has been downloaded, from 0 to 1. -1 if nothing is being downloaded
     Q_PROPERTY(double download READ download NOTIFY downloadChanged FINAL)
     Q_PROPERTY(Level level READ level WRITE setLevel NOTIFY levelChanged FINAL)
+    // Level or engine have been changed, but the results are still those from before. start() replaces them.
+    Q_PROPERTY(bool outdated READ isOutdated NOTIFY outdatedChanged FINAL)
     // Whether the position on the board is always evaluated, with as many variations as the settings say.
     // Otherwise that only happens during and after an analysis of the game.
     Q_PROPERTY(bool followsBoard READ followsBoard WRITE setFollowsBoard NOTIFY followsBoardChanged FINAL)
@@ -61,6 +64,7 @@ public:
     double download() const { return download_; }
     Level level() const { return level_; }
     void setLevel(Level level);
+    bool isOutdated() const { return level_ != usedLevel_ || settings_->engine() != usedEngine_; }
     bool followsBoard() const { return followsBoard_; }
     void setFollowsBoard(bool follows);
     bool isRated() const { return session_->game().isFinished(); }
@@ -71,7 +75,7 @@ public:
     double whiteAccuracy() const { return accuracy_.white.value_or(-1); }
     double blackAccuracy() const { return accuracy_.black.value_or(-1); }
 
-    // Analyzes the game, or continues after pause() or a failure.
+    // Analyzes the game, or continues after pause() or a failure. Begins again if the results are outdated.
     Q_INVOKABLE void start();
     // What has been evaluated so far stays.
     Q_INVOKABLE void pause();
@@ -87,9 +91,11 @@ public:
 
 signals:
     void stateChanged();
+    // Several results in quick succession are announced together, but always before the state changes.
     void progressChanged();
     void downloadChanged();
     void levelChanged();
+    void outdatedChanged();
     void followsBoardChanged();
     void lockedChanged();
     void gameChanged();
@@ -107,13 +113,18 @@ private:
     };
 
     void reset();
-    void startAgain();
+    void adoptChoice();
+    void useRemembered();
+    void announceProgress();
+    void finishProgress();
+    SearchSettings settingsFor(const Search &search) const;
     void searchNext();
     std::optional<Search> nextSearch();
     bool isKnown(NodeId id);
     bool hasEnoughLines(NodeId id) const;
     const Analysis *known(NodeId id) const;
     void store(NodeId id, const Analysis &analysis);
+    void storeResult(const Search &search, const Analysis &analysis);
     void showPosition();
     void setPosition(const Analysis &analysis, bool complete);
     void setDownload(double share);
@@ -129,8 +140,13 @@ private:
     State state_ = Idle;
     QString errorText_;
     Level level_ = Normal;
+    // What the results come from
+    Level usedLevel_ = Normal;
+    QString usedEngine_;
     bool followsBoard_ = false;
     double download_ = -1;
+    QTimer progressPause_;
+    bool progressPending_ = false;
 
     // Always with the same number of variations, so that the classes do not depend on what was on the board.
     QHash<NodeId, Analysis> results_;

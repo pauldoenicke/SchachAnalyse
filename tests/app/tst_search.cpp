@@ -44,6 +44,12 @@ private slots:
     void loadsMoreWithTheButton();
     void searchCanBeStopped();
     void filterSheet();
+    void quickFilters();
+    void quickFiltersByKeyboard();
+    void opponentWaitsForAPause();
+    void quickFiltersOnThePhone();
+    void quickFiltersWithLittleSpace_data();
+    void quickFiltersWithLittleSpace();
     void filterProblems();
     void lastDays();
     void nothingMatches();
@@ -93,6 +99,21 @@ private:
         QQuickItem *button = text(label);
         QVERIFY2(button, qPrintable(label));
         app_->click(button);
+    }
+    // Button for a filter. The sheet is above everything else and has some of them a second time.
+    QQuickItem *option(const QString &name)
+    {
+        QQuickItem *last = nullptr;
+        QList<QQuickItem *> open{app_->window()->contentItem()};
+        while (!open.isEmpty()) {
+            QQuickItem *item = open.takeFirst();
+            if (!item->isVisible())
+                continue;
+            if (item->property("text").toString() == name && item->property("chosen").isValid())
+                last = item;
+            open = item->childItems() + open;
+        }
+        return last;
     }
     QQuickItem *list() { return app_->item("SearchPage")->property("list").value<QQuickItem *>(); }
     int rows() { return app_->search()->results()->rowCount(); }
@@ -226,19 +247,25 @@ void TestSearch::filterSheet()
     QCOMPARE(rows(), 3);
     QTest::keyClick(app_->window(), Qt::Key_F, Qt::ControlModifier);
     WAIT_FOR(text("Anwenden"));
-    press("Niederlage");
-    press("Schnellschach");
+    app_->click(option("Niederlage"));
+    app_->click(option("Schnellschach"));
     QCOMPARE(rows(), 3); // only with the button
     press("Anwenden");
     WAIT_FOR(!text("Anwenden"));
     QCOMPARE(rows(), 1);
-    QVERIFY(text("Niederlage · Schnellschach"));
-    // The sheet shows the filter in use, and leaving it changes nothing.
-    press("Partien filtern");
-    WAIT_FOR(text("Anwenden"));
+    // The buttons above the list show the same.
     QVERIFY(text("Niederlage")->property("chosen").toBool());
+    QVERIFY(text("Schnellschach")->property("chosen").toBool());
+    QVERIFY(!text("Sieg")->property("chosen").toBool());
+    QVERIFY(text("Filter (2)"));
+    // Without color, there is a check mark.
+    QVERIFY(text("Niederlage")->implicitWidth() > text("Sieg")->implicitWidth());
+    // The sheet shows the filter in use, and leaving it changes nothing.
+    app_->click(app_->item("FilterButton"));
+    WAIT_FOR(text("Anwenden"));
+    QVERIFY(option("Niederlage")->property("chosen").toBool());
     press("Leeren");
-    QVERIFY(!text("Niederlage")->property("chosen").toBool());
+    QVERIFY(!option("Niederlage")->property("chosen").toBool());
     QTest::keyClick(app_->window(), Qt::Key_Escape);
     WAIT_FOR(!text("Anwenden"));
     QCOMPARE(view(), "load");
@@ -251,6 +278,170 @@ void TestSearch::filterSheet()
     QVERIFY(app_->search()->applyFilter());
     QCOMPARE(rows(), 2);
     QCOMPARE(app_->search()->filters(), QStringList{"Gegner „ann“"});
+}
+
+void TestSearch::quickFilters()
+{
+    site_->archive.add({.id = 1, .black = "Anna"});
+    site_->archive.add({.id = 2, .black = "Hannah", .whiteResult = "resigned", .blackResult = "win", .timeClass = "rapid"});
+    site_->archive.add({.id = 3, .white = "Bernd", .black = "TestPlayer", .whiteResult = "agreed", .blackResult = "agreed", .timeClass = "bullet"});
+    search();
+    QCOMPARE(app_->search()->quickFilters().size(), 9);
+    QVERIFY(text("Filter"));
+    site_->server.requests.clear();
+    const auto expect = [&](const char *name, int count) {
+        app_->click(option(name));
+        QCOMPARE(rows(), count); // at once
+        app_->click(option(name));
+        QCOMPARE(rows(), 3);
+    };
+    expect("Sieg", 1);
+    expect("Remis", 1);
+    expect("Niederlage", 1);
+    expect("Weiß", 2);
+    expect("Schwarz", 1);
+    expect("Bullet", 1);
+    expect("Blitz", 1);
+    expect("Schnellschach", 1);
+    expect("Täglich", 0);
+    QVERIFY(site_->server.requests.isEmpty()); // Everything was there already.
+    app_->click(option("Sieg"));
+    app_->click(option("Remis"));
+    QCOMPARE(rows(), 2);
+    QVERIFY(text("Filter (2)"));
+
+    // Restrictions without a button of their own are named.
+    app_->search()->editFilter();
+    app_->search()->draft()->toggle(3, GameSummary::Rated);
+    QVERIFY(app_->search()->applyFilter());
+    app_->window()->grabWindow();
+    QVERIFY(text("Gewertet"));
+    QVERIFY(text("Filter (3)"));
+    press("Alle Filter entfernen");
+    QCOMPARE(rows(), 3);
+    QVERIFY(!text("Gewertet"));
+}
+
+void TestSearch::quickFiltersByKeyboard()
+{
+    site_->archive.add({.id = 1, .black = "Anna"});
+    site_->archive.add({.id = 2, .black = "Hannah", .whiteResult = "resigned", .blackResult = "win"});
+    site_->archive.add({.id = 3, .black = "Bernd"});
+    for (const QSize size : {QSize(1360, 860), QSize(375, 812), QSize(812, 375)}) {
+        app_->resize(size);
+        search();
+        QQuickItem *field = app_->item("QuickFilters")->findChild<QQuickItem *>("opponent");
+        field->forceActiveFocus(Qt::TabFocusReason);
+        for (const char key : QByteArray("ann"))
+            QTest::keyClick(app_->window(), key);
+        QTest::keyClick(app_->window(), Qt::Key_Return);
+        QCOMPARE(rows(), 2); // without waiting
+        QCOMPARE(view(), "load"); // and without opening a game
+        QTest::keyClick(app_->window(), Qt::Key_Tab);
+        QTest::keyClick(app_->window(), Qt::Key_Space);
+        QVERIFY(option("Sieg")->property("chosen").toBool());
+        QCOMPARE(rows(), 1);
+        // The focus stays, also far to the right.
+        for (int step = 0; step < 8; ++step)
+            QTest::keyClick(app_->window(), Qt::Key_Tab);
+        QTest::keyClick(app_->window(), Qt::Key_Space);
+        QVERIFY(option("Täglich")->property("chosen").toBool());
+        QVERIFY(option("Täglich")->hasActiveFocus());
+        app_->window()->grabWindow();
+        const QRectF area = AppWindow::area(option("Täglich"));
+        QVERIFY2(area.left() >= 0 && area.right() <= size.width(), QByteArray::number(area.right()));
+        app_->search()->clearFilter();
+        QCOMPARE(field->property("text").toString(), "");
+        QCOMPARE(rows(), 3);
+    }
+}
+
+void TestSearch::opponentWaitsForAPause()
+{
+    site_->archive.add({.id = 1, .black = "Anna"});
+    site_->archive.add({.id = 2, .black = "Bernd"});
+    search();
+    int changes = 0;
+    connect(static_cast<QAbstractItemModel *>(app_->search()->results()), &QAbstractItemModel::modelReset, this, [&changes] { ++changes; });
+    app_->item("QuickFilters")->findChild<QQuickItem *>("opponent")->forceActiveFocus();
+    for (const char key : QByteArray("bern"))
+        QTest::keyClick(app_->window(), key);
+    QCOMPARE(changes, 0);
+    WAIT_FOR_VALUE(rows(), 1);
+    QCOMPARE(changes, 1);
+    QCOMPARE(app_->search()->opponent(), "bern");
+    // The sheet shows it, too, even if it is opened during the pause.
+    QTest::keyClick(app_->window(), 'd');
+    app_->click(app_->item("FilterButton"));
+    WAIT_FOR(text("Anwenden"));
+    QCOMPARE(app_->search()->draft()->opponent(), "bernd");
+}
+
+void TestSearch::quickFiltersOnThePhone()
+{
+    site_->addMonths(1, 20);
+    app_->resize({375, 812});
+    search();
+    // One line, so that the list keeps the space
+    QQuickItem *filters = app_->item("QuickFilters");
+    QVERIFY(filters->height() <= 50);
+    QVERIFY(list()->height() > 500);
+    QCOMPARE(AppWindow::area(option("Sieg")).top(), AppWindow::area(option("Täglich")).top());
+    QVERIFY(AppWindow::area(option("Täglich")).left() > 375);
+
+    static QPointingDevice *finger = QTest::createTouchDevice();
+    const QPoint start = AppWindow::center(option("Remis"));
+    QTest::touchEvent(app_->window(), finger).press(0, start);
+    for (int step = 1; step <= 10; ++step) {
+        QTest::qWait(10);
+        QTest::touchEvent(app_->window(), finger).move(0, start - QPoint(20 * step, 0));
+    }
+    QTest::touchEvent(app_->window(), finger).release(0, start - QPoint(200, 0));
+    QCOMPARE(app_->search()->filterCount(), 0); // Swiping does not choose anything.
+    WAIT_FOR(AppWindow::area(option("Blitz")).left() < 375 - 50);
+    // It goes on moving for a while. A tap would only stop it.
+    double before = 0;
+    WAIT_FOR(std::exchange(before, AppWindow::area(option("Blitz")).left()) == before && (QTest::qWait(30), before == AppWindow::area(option("Blitz")).left()));
+    for (const QString name : {"Bullet", "Blitz", "Schnellschach"}) {
+        const QPoint place = AppWindow::center(option(name));
+        if (place.x() < 30 || place.x() > 340)
+            continue;
+        QTest::touchEvent(app_->window(), finger).press(0, place);
+        QTest::touchEvent(app_->window(), finger).release(0, place);
+        break;
+    }
+    QCOMPARE(app_->search()->filterCount(), 1);
+}
+
+void TestSearch::quickFiltersWithLittleSpace_data()
+{
+    QTest::addColumn<QSize>("size");
+    QTest::addColumn<int>("textSize");
+    QTest::newRow("lying phone") << QSize(812, 375) << 100;
+    QTest::newRow("large text") << QSize(375, 812) << 200;
+}
+
+void TestSearch::quickFiltersWithLittleSpace()
+{
+    QFETCH(QSize, size);
+    QFETCH(int, textSize);
+    site_->addMonths(3, 20);
+    site_->archive.special["/pub/player/testplayer/games/2020/04"] = {.hangs = true};
+    app_->appearance()->setTextSize(textSize);
+    app_->resize(size);
+    app_->loader()->loadText("testplayer");
+    WAIT_FOR_VALUE(rows(), 20);
+    app_->window()->grabWindow();
+    QVERIFY(app_->item("QuickFilters")->height() < size.height() * 0.2);
+    // The progress stays in view although the text about it is at the end of the list.
+    QVERIFY(app_->item("ProgressLine"));
+    QMetaObject::invokeMethod(list(), "positionViewAtEnd");
+    app_->window()->grabWindow();
+    // The filters leave the space to the games.
+    QQuickItem *filters = app_->item("QuickFilters");
+    QVERIFY(!filters || AppWindow::area(filters).bottom() <= AppWindow::area(list()).top());
+    QVERIFY(app_->item("ProgressLine"));
+    app_->appearance()->setTextSize(100);
 }
 
 void TestSearch::filterProblems()
@@ -279,7 +470,7 @@ void TestSearch::lastDays()
     site_->archive.add({.id = 2, .end = now.addDays(-3)});
     site_->archive.add({.id = 1, .end = now.addDays(-200)});
     search();
-    press("Partien filtern");
+    app_->click(app_->item("FilterButton"));
     WAIT_FOR(text("30 Tage"));
     press("30 Tage");
     press("Anwenden");
@@ -690,7 +881,7 @@ void TestSearch::sheetAvoidsTheSystemAreas()
     QQmlProperty margins(app_->window(), "SafeArea.additionalMargins", qmlContext(app_->window()));
     margins.write(QVariant::fromValue(QMarginsF(0, 47, 0, 34)));
     search();
-    press("Partien filtern");
+    app_->click(app_->item("FilterButton"));
     WAIT_FOR(text("Anwenden"));
     QVERIFY(AppWindow::area(text("Anwenden")).bottom() <= 812 - 34);
     app_->window()->setProperty("keyboardHeight", 300);
@@ -915,8 +1106,11 @@ void TestSearch::fitsEveryWindow()
             QQuickItem *item = open.takeLast();
             if (!item->isVisible())
                 continue;
-            open += item->childItems();
-            const QString text = item->property("text").toString();
+            // This line is swiped sideways. Its frame has to fit.
+            const bool swiped = item->property("oneLine").toBool();
+            if (!swiped)
+                open += item->childItems();
+            const QString text = swiped ? "quick filters" : item->property("text").toString();
             if (text.isEmpty())
                 continue;
             const QByteArray where = QByteArray(state) + ": " + text.toUtf8();

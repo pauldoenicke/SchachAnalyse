@@ -70,6 +70,13 @@ void saveSearch(Album &album, FakeChessCom &site)
     site.archive.special[folder.arg("testplayer", "2026/09")] = {200, "{"};
     search(QStringLiteral("TestPlayer"));
     saveAll(QStringLiteral("skipped"), few);
+    // A filter that needs older months
+    site.archive.special[folder.arg("testplayer", "2025/12")] = {.hangs = true};
+    app.search()->toggleFilter(2, GameSummary::Daily);
+    QTest::qWait(300);
+    saveAll(QStringLiteral("filtering"), few);
+    app.search()->clearFilter();
+    app.search()->cancel();
     site.archive.special[folder.arg("testplayer", "2026/09")] = {.hangs = true};
     app.loader()->loadText(QStringLiteral("TestPlayer"));
     QTest::qWait(200);

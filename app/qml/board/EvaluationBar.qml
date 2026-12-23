@@ -11,20 +11,24 @@ Rectangle {
 
     readonly property positionEvaluation position: GameAnalysis.position
     // The engine will answer soon. Until then, the bar stays where it is.
-    readonly property bool waiting: !position.valid && !GameAnalysis.errorText
-        && (GameAnalysis.followsBoard || [GameAnalysis.Running, GameAnalysis.Finished].includes(GameAnalysis.state))
+    readonly property bool waiting: willAnswer()
     property bool known: false
     property real white: 0.5
     readonly property bool whiteIsBetter: white >= 0.5
     // The number is at the end of the better side.
     readonly property bool numberAtStart: horizontal ? whiteIsBetter !== flipped : whiteIsBetter === flipped
 
+    function willAnswer(): bool {
+        return !GameAnalysis.position.valid && !GameAnalysis.errorText
+            && (GameAnalysis.followsBoard || [GameAnalysis.Running, GameAnalysis.Finished].includes(GameAnalysis.state));
+    }
     function update() {
         if (position.valid) {
             // A small rest stays visible, only a mate fills the bar.
             white = position.scoreText.includes("M") ? Math.round(position.whitePoints) : Math.max(0.04, Math.min(0.96, position.whitePoints));
             known = true;
-        } else if (!waiting) {
+        } else if (!willAnswer()) {
+            // Not the property, which may not have followed the position yet.
             white = 0.5;
             known = false;
         }

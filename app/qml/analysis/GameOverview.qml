@@ -7,8 +7,10 @@ import QtQuick.Layouts
 ScrollColumn {
     id: root
 
+    required property Commands commands
     property bool showsGraph: false
     readonly property bool idle: GameAnalysis.state === GameAnalysis.Idle
+    property bool choosing: false
     readonly property bool single: GameAnalysis.positionCount === 1
 
     component Hint: AppText {
@@ -54,10 +56,16 @@ ScrollColumn {
 
     spacing: 6
 
-    EvaluationGraph {
+    Loader {
+        id: graph
+
         Layout.fillWidth: true
-        visible: root.showsGraph && !root.single && GameAnalysis.evaluatedCount > 1
-        implicitHeight: Theme.px(64)
+        active: root.visible && root.showsGraph && !root.single && GameAnalysis.evaluatedCount > 1
+        visible: active
+        sourceComponent: EvaluationGraph {
+            implicitHeight: Theme.px(64)
+            onPressedChanged: root.choosing = pressed
+        }
     }
 
     AppText {
@@ -73,7 +81,11 @@ ScrollColumn {
     }
     LevelChoice {
         Layout.fillWidth: true
-        visible: root.idle
+        visible: root.idle || GameAnalysis.outdated
+    }
+    StartAgainButton {
+        Layout.fillWidth: true
+        commands: root.commands
     }
     Hint {
         visible: GameAnalysis.rated && root.idle

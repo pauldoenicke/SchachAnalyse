@@ -49,7 +49,7 @@
 | `qml/board/` | Evaluation bar and board with input by mouse, touch and keyboard, pieces, arrows, promotion, rows of the players |
 | `qml/analysis/` | Move list, controls, tools for drawing, and everything the analysis shows apart from the bar. `MoveClasses.qml` has names and symbols of the classes, `ClassIcon.qml` is the only component that draws them |
 | `qml/load/` | Loading and saving, choice of a game, questions about unsaved moves and the player of a linked game, file dialogs, drag and drop |
-| `qml/search/` | Games of a player on Chess.com, progress, messages and filter |
+| `qml/search/` | Games of a player on Chess.com, progress and messages. `QuickFilters.qml` lies above the list, `FilterSheet.qml` has all filters |
 | `qml/settings/` | Pages for the appearance and for the analysis |
 | `qml/menu/`, `qml/navigation/` | Commands, menu bar, switching between the views |
 | `qml/controls/` | Shared buttons, texts and pages |
@@ -87,7 +87,7 @@ Repeater {
 }
 ```
 
-`GameAnalysis.moves.count(0, MoveEvaluation.Brilliant)` counts the moves of White, `count(1, …)` those of Black. Both values have to be read again after `progressChanged()`. Unknown numbers are -1. A binding only does that if it really uses a property with this signal: `GameAnalysis.evaluatedCount > 0 ? GameAnalysis.moves.count(0, …) : 0`.
+`GameAnalysis.moves.count(0, MoveEvaluation.Brilliant)` counts the moves of White, `count(1, …)` those of Black. Both values have to be read again after `progressChanged()`, which bundles several results. `moves` reports every single one with `dataChanged()`. Unknown numbers are -1. A binding only does that if it really uses a property with this signal: `GameAnalysis.evaluatedCount > 0 ? GameAnalysis.moves.count(0, …) : 0`.
 
 `APP_VERSION` and `APP_ID` come from the top-level `CMakeLists.txt` as compile definitions.
 

@@ -59,5 +59,14 @@ private:
     QString problem_;
 };
 
+// The choices that are always visible above the list: list of {text, group, flag, chosen}
+QVariantList quickFilters(const GameFilter &filter);
+// group and flag as in quickFilters() and FilterDraft::groups()
+void toggleFilter(GameFilter &filter, int group, int flag);
+// What is left without the name of the opponent and quickFilters()
+GameFilter withoutQuickFilters(GameFilter filter);
+// Every chosen option, the opponent and the dates count as one.
+int filterCount(const GameFilter &filter);
+
 // All restrictions of the filter in words, for example "Sieg, Remis" and "ab 01.05.2020"
 QStringList filterTexts(const GameFilter &filter);

@@ -40,7 +40,7 @@ ColumnLayout {
     }
     Repeater {
         // Keeps its height while the engine starts to search, so that the moves below do not jump.
-        model: !GameAnalysis.followsBoard || problem.visible ? 0
+        model: !GameAnalysis.followsBoard || GameAnalysis.errorText ? 0
             : root.position.complete ? root.position.lines.length : AnalysisSettings.lineCount
 
         AbstractButton {
@@ -98,26 +98,6 @@ ColumnLayout {
 
                 FocusRing { target: line }
             }
-        }
-    }
-    RowLayout {
-        id: problem
-
-        // The analysis of the whole game shows its error itself.
-        visible: GameAnalysis.followsBoard && GameAnalysis.errorText && GameAnalysis.state !== GameAnalysis.Failed
-
-        AppText {
-            Layout.fillWidth: true
-            text: GameAnalysis.errorText
-            color: Theme.warning
-            font.pixelSize: Theme.px(14)
-            Accessible.role: Accessible.AlertMessage
-            Accessible.name: text
-        }
-        IconButton {
-            text: qsTr("Erneut versuchen")
-            icon.source: "qrc:/icons/analysis/retry.svg"
-            onClicked: GameAnalysis.retry()
         }
     }
 }

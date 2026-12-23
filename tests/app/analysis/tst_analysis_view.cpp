@@ -9,6 +9,9 @@
 #include <QQmlContext>
 #include <QQmlExpression>
 #include <QScopeGuard>
+#include <QSignalSpy>
+
+#include <algorithm>
 
 namespace {
 
@@ -29,15 +32,22 @@ private slots:
 
     void barShowsTheBetterSide();
     void barTurnsWithTheBoard();
+    void barStaysWhileTheEngineThinks();
     void barCanBeHidden();
     void classesAppearEverywhere();
+    void overviewShowsAccuracy();
     void overviewJumpsToMoves();
     void graphJumpsByMouseTouchAndKeyboard();
+    void graphLeadsBackFromVariations();
+    void graphShowsWhoIsBetter();
     void graphLeavesGaps();
+    void onlyTheVisibleGraphExists();
     void playsVariations();
     void showsTheBestMove();
     void pausesAndContinues();
     void explainsErrors();
+    void explainsErrorsOfTriedMoves();
+    void newLevelKeepsResults();
     void explainsOpenGames();
     void evaluatesSinglePositions();
     void lockHidesEverything();
@@ -47,6 +57,8 @@ private slots:
     void everythingFits_data();
     void everythingFits();
     void smallWindowsShowTheOverviewInsteadOfTheBoard();
+    void smallWindowsShowTheBestMove();
+    void draggingInTheGraphKeepsTheOverview();
     void staysUsable();
 
 private:
@@ -167,6 +179,18 @@ void TestAnalysisView::barTurnsWithTheBoard()
     QVERIFY(AppWindow::area(bar).bottom() <= AppWindow::area(app_->item("Board")).top());
 }
 
+void TestAnalysisView::barStaysWhileTheEngineThinks()
+{
+    analyze(kFinished);
+    QQuickItem *bar = app_->item("EvaluationBar");
+    QVERIFY(bar->property("known").toBool());
+    QSignalSpy changes(bar, SIGNAL(knownChanged()));
+    app_->session()->exploreLine({"h2h3"});
+    QVERIFY(AppWindow::waitUntil([&] { return !analysis()->position().valid; }));
+    QVERIFY(AppWindow::waitUntil([&] { return analysis()->position().valid; }));
+    QCOMPARE(changes.size(), 0);
+}
+
 void TestAnalysisView::barCanBeHidden()
 {
     const double before = app_->item("Board")->width();
@@ -202,6 +226,13 @@ void TestAnalysisView::classesAppearEverywhere()
     showTab("overview");
     QCOMPARE(icons("GameOverview"), 1);
 
+    // The squares have the color of the class, too.
+    const auto colors = app_->singleton<QObject>("Theme")->property("moveClassSquares").value<QList<QColor>>();
+    int colored = 0;
+    for (QQuickItem *square : all("BoardSquare"))
+        colored += square->childItems().constFirst()->property("color").value<QColor>() == colors.at(MoveEvaluation::Miss);
+    QCOMPARE(colored, 2);
+
     // On the corner of the target square, also on a turned board
     for (int turn = 0; turn < 2; ++turn) {
         QQuickItem *board = app_->item("Board");
@@ -216,6 +247,24 @@ void TestAnalysisView::classesAppearEverywhere()
         press(Qt::Key_F);
         app_->window()->grabWindow();
     }
+}
+
+void TestAnalysisView::overviewShowsAccuracy()
+{
+    analyze("1. f3 e5 2. g4 Qh4# 0-1");
+    showTab("overview");
+    QVERIFY(analysis()->blackAccuracy() - analysis()->whiteAccuracy() > 1);
+    QList<QQuickItem *> boxes;
+    for (QQuickItem *item : app_->item("GameOverview")->findChildren<QQuickItem *>()) {
+        if (item->property("shown").isValid() && item->property("ink").isValid())
+            boxes << item;
+    }
+    QCOMPARE(boxes.size(), 2);
+    std::ranges::sort(boxes, {}, [](QQuickItem *box) { return AppWindow::area(box).left(); });
+    const auto shown = [](double accuracy) { return QLocale(QLocale::German).toString(accuracy, 'f', 1); };
+    QCOMPARE(boxes[0]->property("shown").toString(), shown(analysis()->whiteAccuracy()));
+    QCOMPARE(boxes[1]->property("shown").toString(), shown(analysis()->blackAccuracy()));
+    QCOMPARE(boxes[0]->property("color").value<QColor>(), QColor(Qt::white));
 }
 
 void TestAnalysisView::overviewJumpsToMoves()
@@ -291,11 +340,58 @@ void TestAnalysisView::graphJumpsByMouseTouchAndKeyboard()
     QCOMPARE(graph->property("value").toInt(), 1);
 }
 
+void TestAnalysisView::graphLeadsBackFromVariations()
+{
+    analyze(kFinished);
+    const int node = analysis()->moves()->at(3).node;
+    app_->session()->goTo(node);
+    app_->session()->exploreLine({"g8f6"});
+    QVERIFY(app_->session()->currentNode() != node);
+    app_->window()->grabWindow();
+    app_->click(app_->item("EvaluationGraph")); // the middle, where the variation begins
+    QCOMPARE(app_->session()->currentNode(), node);
+}
+
+void TestAnalysisView::graphShowsWhoIsBetter()
+{
+    analyze(kFinished, "mates");
+    app_->window()->grabWindow();
+    QQuickItem *graph = app_->item("EvaluationGraph");
+    // White wins at the start, Black after the first move. The first point is a corner.
+    const auto y = [&](const char *areas, int point) {
+        return graph->property(areas).value<QJSValue>().toVariant().toList().constFirst().toList().at(point).toPointF().y();
+    };
+    QCOMPARE(y("whiteAreas", 0), graph->height());
+    QCOMPARE(y("blackAreas", 0), 0.0);
+    for (const char *areas : {"whiteAreas", "blackAreas"}) {
+        QCOMPARE(y(areas, 1), 0.0);
+        QCOMPARE(y(areas, 2), graph->height());
+    }
+}
+
+void TestAnalysisView::onlyTheVisibleGraphExists()
+{
+    analyze(kFinished);
+    const auto graphs = [&] {
+        app_->window()->grabWindow();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        int count = 0;
+        for (const QQuickItem *item : app_->window()->findChildren<QQuickItem *>())
+            count += QString::fromLatin1(item->metaObject()->className()).startsWith("EvaluationGraph_QML");
+        return count;
+    };
+    QCOMPARE(graphs(), 1);
+    app_->resize({375, 812});
+    QCOMPARE(graphs(), 0);
+    showTab("overview");
+    QCOMPARE(graphs(), 1);
+}
+
 void TestAnalysisView::graphLeavesGaps()
 {
     app_->load(kFinished);
     // The shown position goes first, then the game from its end.
-    const auto stop = connect(analysis(), &GameAnalysis::progressChanged, analysis(), [this] {
+    const auto stop = connect(analysis()->moves(), &QAbstractItemModel::dataChanged, analysis(), [this] {
         if (analysis()->evaluatedCount() == 3)
             analysis()->pause();
     });
@@ -345,6 +441,9 @@ void TestAnalysisView::showsTheBestMove()
     analyze(kFinished);
     press(Qt::Key_B);
     QCOMPARE(all("BoardArrow").size(), 1);
+    // From e2 to e4, as in the first variation
+    QCOMPARE(all("BoardArrow").constFirst()->property("outline").value<QList<QPointF>>(),
+             app_->session()->drawing()->shape(12, 28, 0).outline());
     press(Qt::Key_B);
     QCOMPARE(all("BoardArrow").size(), 0);
     app_->click(app_->itemWithText("Besten Zug zeigen"));
@@ -396,6 +495,50 @@ void TestAnalysisView::explainsErrors()
     mode_.clear();
     app_->click(app_->itemWithText("Erneut versuchen"));
     QVERIFY(AppWindow::waitUntil([&] { return analysis()->position().complete; }));
+}
+
+void TestAnalysisView::explainsErrorsOfTriedMoves()
+{
+    analyze(kFinished);
+    analysis()->setLocked(true);
+    analysis()->setLocked(false);
+    // The game itself comes from the cache, so the engine only crashes at the first real search.
+    analyze(kFinished, "crashes");
+    QVERIFY(!analysis()->followsBoard());
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Analysis failed"));
+    app_->session()->exploreLine({"g2g3"});
+    QVERIFY(AppWindow::waitUntil([&] { return !analysis()->errorText().isEmpty(); }));
+    for (const QSize size : {QSize(1360, 860), QSize(375, 812)}) {
+        app_->resize(size);
+        QVERIFY(app_->itemWithText(analysis()->errorText()));
+        QVERIFY(app_->itemWithText("Erneut versuchen"));
+    }
+    mode_.clear();
+    app_->click(app_->itemWithText("Erneut versuchen"));
+    QVERIFY(AppWindow::waitUntil([&] { return analysis()->position().complete; }));
+    app_->window()->grabWindow();
+    QVERIFY(!app_->itemWithText("Erneut versuchen"));
+}
+
+void TestAnalysisView::newLevelKeepsResults()
+{
+    analyze(kFinished, "mates");
+    QVERIFY(!app_->itemWithText("Neu analysieren"));
+    app_->window()->setProperty("view", "analysisSettings");
+    app_->window()->grabWindow();
+    app_->click(app_->itemWithText("Schnell, bis 3 s"));
+    app_->window()->grabWindow();
+    QCOMPARE(analysis()->evaluatedCount(), 7);
+    QVERIFY(app_->itemWithText("Die bisherigen Ergebnisse bleiben, bis du die Partie neu analysierst."));
+    QVERIFY(app_->itemWithText("Neu analysieren"));
+    app_->window()->setProperty("view", "analysis");
+    showTab("overview");
+    QVERIFY(!all("ClassRow").isEmpty());
+    app_->click(app_->itemWithText("Neu analysieren"));
+    waitFor(GameAnalysis::Finished);
+    app_->window()->grabWindow();
+    QVERIFY(!app_->itemWithText("Neu analysieren"));
+    QVERIFY(!analysis()->isOutdated());
 }
 
 void TestAnalysisView::explainsOpenGames()
@@ -573,18 +716,20 @@ void TestAnalysisView::everythingFits()
     analyze(kFinished, "mates");
     press(Qt::Key_V);
     app_->session()->goTo(analysis()->moves()->at(4).node);
+    QQuickItem *page = app_->item("AnalysisPage");
     const QRectF window(QPointF(0, 0), QSizeF(size));
 
-    for (const int textSize : {100, 200}) {
+    // Large text leads to one of these four arrangements.
+    const bool large = QList({QSize(1360, 860), QSize(375, 812), QSize(360, 640), QSize(812, 375)}).contains(size);
+    for (const int textSize : large ? QList({100, 200}) : QList({100})) {
         app_->appearance()->setTextSize(textSize);
         for (const char *tab : {"moves", "lines", "overview", "settings"}) {
             const QByteArray where = QByteArray(tab) + ' ' + QByteArray::number(textSize);
             const bool settingsShown = qstrcmp(tab, "settings") == 0;
             app_->window()->setProperty("view", settingsShown ? "analysisSettings" : "analysis");
             app_->window()->setProperty("wantsOverview", qstrcmp(tab, "moves") != 0);
+            page->setProperty("chosenTab", tab);
             app_->resize(size);
-            if (!settingsShown)
-                showTab(tab);
 
             if (QQuickItem *board = app_->item("Board")) {
                 QVERIFY2(board->width() >= 200, where);
@@ -642,6 +787,48 @@ void TestAnalysisView::smallWindowsShowTheOverviewInsteadOfTheBoard()
     app_->click(app_->item("EvaluationGraph"));
     QVERIFY(app_->item("Board"));
     QCOMPARE(analysis()->moves()->rowOf(app_->session()->currentNode()), 3);
+}
+
+void TestAnalysisView::smallWindowsShowTheBestMove()
+{
+    analyze(kFinished);
+    for (const QSize size : {QSize(360, 640), QSize(480, 640)}) {
+        app_->resize(size);
+        app_->window()->setProperty("wantsOverview", true);
+        app_->window()->grabWindow();
+        QVERIFY(!app_->item("Board"));
+        QQuickItem *button = app_->itemWithText("Besten Zug zeigen");
+        QVERIFY(button);
+        app_->click(button);
+        app_->window()->grabWindow();
+        QVERIFY(app_->item("Board"));
+        QCOMPARE(all("BoardArrow").size(), 1);
+        press(Qt::Key_B);
+    }
+}
+
+void TestAnalysisView::draggingInTheGraphKeepsTheOverview()
+{
+    analyze(kFinished);
+    app_->resize({360, 640});
+    app_->window()->setProperty("wantsOverview", true);
+    showTab("overview");
+    QQuickItem *graph = app_->item("EvaluationGraph");
+    QVERIFY(graph);
+    const auto at = [&](double ply) { return graph->mapToScene({graph->width() * ply / 6, graph->height() / 2}).toPoint(); };
+    const QList<QPoint> way{at(1), at(3), at(5)};
+    QTest::mousePress(app_->window(), Qt::LeftButton, {}, way[0]);
+    for (const QPoint &point : way) {
+        QTest::mouseMove(app_->window(), point);
+        app_->window()->grabWindow();
+        QVERIFY(app_->item("EvaluationGraph"));
+        QVERIFY(!app_->item("Board"));
+    }
+    QCOMPARE(analysis()->moves()->rowOf(app_->session()->currentNode()), 5);
+    QTest::mouseRelease(app_->window(), Qt::LeftButton, {}, way[2]);
+    app_->window()->grabWindow();
+    QVERIFY(app_->item("Board"));
+    QCOMPARE(analysis()->moves()->rowOf(app_->session()->currentNode()), 5);
 }
 
 void TestAnalysisView::staysUsable()

@@ -120,13 +120,14 @@ QtObject {
         readonly property bool single: GameAnalysis.positionCount === 1
 
         text: GameAnalysis.state === GameAnalysis.Running ? qsTr("Analyse anhalten")
+            : GameAnalysis.outdated ? qsTr("Neu analysieren")
             : GameAnalysis.state === GameAnalysis.Paused ? qsTr("Analyse fortsetzen")
             : GameAnalysis.state === GameAnalysis.Failed ? qsTr("Erneut versuchen")
             : single ? qsTr("Stellung bewerten") : qsTr("Partie analysieren")
         icon.source: "qrc:/icons/analysis/" + (GameAnalysis.state === GameAnalysis.Running ? "pause" : "start") + ".svg"
         keys: "A"
         listening: root.listening
-        enabled: root.canAnalyze && GameAnalysis.state !== GameAnalysis.Finished && !(single && GameAnalysis.followsBoard)
+        enabled: root.canAnalyze && (GameAnalysis.state !== GameAnalysis.Finished || GameAnalysis.outdated) && !(single && GameAnalysis.followsBoard)
         onTriggered: {
             if (GameAnalysis.state === GameAnalysis.Running) {
                 GameAnalysis.pause();

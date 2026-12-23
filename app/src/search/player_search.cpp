@@ -120,6 +120,40 @@ QStringList PlayerSearch::filters() const
     return filterTexts(search_->filter());
 }
 
+int PlayerSearch::filterCount() const
+{
+    return ::filterCount(search_->filter());
+}
+
+QString PlayerSearch::opponent() const
+{
+    return search_->filter().opponent;
+}
+
+void PlayerSearch::setOpponent(const QString &opponent)
+{
+    GameFilter filter = search_->filter();
+    filter.opponent = opponent.trimmed();
+    search_->setFilter(filter);
+}
+
+QVariantList PlayerSearch::quickFilters() const
+{
+    return ::quickFilters(search_->filter());
+}
+
+QStringList PlayerSearch::hiddenFilters() const
+{
+    return filterTexts(withoutQuickFilters(search_->filter()));
+}
+
+void PlayerSearch::toggleFilter(int group, int flag)
+{
+    GameFilter filter = search_->filter();
+    ::toggleFilter(filter, group, flag);
+    search_->setFilter(filter);
+}
+
 bool PlayerSearch::isLoadable(int row) const
 {
     return row >= 0 && row < search_->rowCount() && search_->summary(row).isStandardChess();

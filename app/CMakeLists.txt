@@ -18,6 +18,7 @@ set(qml_files
   qml/analysis/MoveRow.qml
   qml/analysis/MoveVerdict.qml
   qml/analysis/PanelTabs.qml
+  qml/analysis/StartAgainButton.qml
   qml/analysis/VariationRow.qml
   qml/board/Board.qml
   qml/board/BoardArrow.qml
@@ -54,9 +55,11 @@ set(qml_files
   qml/navigation/NavigationBar.qml
   qml/navigation/NavigationButton.qml
   qml/search/EmptyResults.qml
+  qml/search/FilterButton.qml
   qml/search/FilterOption.qml
   qml/search/FilterSheet.qml
   qml/search/FilterSummary.qml
+  qml/search/QuickFilters.qml
   qml/search/SearchPage.qml
   qml/search/SearchResult.qml
   qml/search/SearchStatus.qml

@@ -74,6 +74,8 @@ public:
     // Row with this position. For a variation, the row where it leaves the game.
     Q_INVOKABLE int rowOf(int node) const;
     Q_INVOKABLE MoveEvaluation at(int row) const { return rows_.value(row); }
+    // Points for White in every row, -1 without an evaluation. Much faster than asking for each row.
+    Q_INVOKABLE QList<double> whitePoints() const;
     // The next move of this class after the node, starting again at the beginning. -1 if there is none.
     // side: 0 for White, 1 for Black, -1 for both
     Q_INVOKABLE int next(int node, int side, MoveEvaluation::Class moveClass) const;

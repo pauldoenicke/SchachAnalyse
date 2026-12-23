@@ -9,31 +9,36 @@ T.Slider {
     id: control
 
     // Areas between the curve and the lower or upper edge. Positions that are not evaluated yet leave a gap.
+    readonly property list<double> points: GameAnalysis.evaluatedCount > 0 ? GameAnalysis.moves.whitePoints() : []
     readonly property var whiteAreas: areasTo(height)
     readonly property var blackAreas: areasTo(0)
 
     function areasTo(edge: real): var {
         const result = [];
-        if (GameAnalysis.evaluatedCount === 0)
-            return result;
+        const values = points;
         let area = [];
         const finish = x => {
             if (area.length > 2)
                 result.push([...area, Qt.point(x, edge)]);
             area = [];
         };
-        for (let row = 0; row <= to; ++row) {
-            const evaluation = GameAnalysis.moves.at(row);
-            if (!evaluation.evaluated) {
+        for (let row = 0; row < values.length; ++row) {
+            if (values[row] < 0) {
                 finish(xOf(row - 1));
                 continue;
             }
             if (area.length === 0)
                 area.push(Qt.point(xOf(row), edge));
-            area.push(Qt.point(xOf(row), yOf(evaluation.whitePoints)));
+            area.push(Qt.point(xOf(row), yOf(values[row])));
         }
         finish(width);
         return result;
+    }
+    // Leads from a variation back to the game, even if that is where it left the game.
+    function show() {
+        const node = GameAnalysis.moves.at(Math.round(value)).node;
+        if (node !== GameSession.currentNode)
+            GameSession.goTo(node);
     }
 
     function xOf(row: int): real {
@@ -52,7 +57,11 @@ T.Slider {
     value: GameAnalysis.moves.rowOf(GameSession.currentNode)
     // Without this, a drag that starts on the graph would scroll the page.
     touchDragThreshold: 0
-    onMoved: GameSession.goTo(GameAnalysis.moves.at(Math.round(value)).node)
+    onMoved: show()
+    onPressedChanged: {
+        if (!pressed)
+            show();
+    }
 
     Accessible.name: qsTr("Bewertungsverlauf")
     Accessible.description: [GameSession.lastMove, GameAnalysis.position.scoreName].filter(text => text).join(", ")

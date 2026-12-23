@@ -40,6 +40,12 @@ class PlayerSearch : public QObject
     Q_PROPERTY(FilterDraft *draft READ draft CONSTANT FINAL)
     // Restrictions of the filter in words, empty without a filter
     Q_PROPERTY(QStringList filters READ filters NOTIFY changed FINAL)
+    Q_PROPERTY(int filterCount READ filterCount NOTIFY changed FINAL)
+    // The filters above the list. They take effect at once.
+    Q_PROPERTY(QString opponent READ opponent WRITE setOpponent NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList quickFilters READ quickFilters NOTIFY changed FINAL)
+    // Restrictions in words that are only visible in the sheet with all filters
+    Q_PROPERTY(QStringList hiddenFilters READ hiddenFilters NOTIFY changed FINAL)
     Q_PROPERTY(QStringList recentPlayers READ recentPlayers NOTIFY recentPlayersChanged FINAL)
 
 public:
@@ -60,12 +66,19 @@ public:
     QString emptyText() const;
     FilterDraft *draft() { return &draft_; }
     QStringList filters() const;
+    int filterCount() const;
+    QString opponent() const;
+    void setOpponent(const QString &opponent);
+    QVariantList quickFilters() const;
+    QStringList hiddenFilters() const;
     QStringList recentPlayers() const { return recent_.names(); }
 
     // Only standard chess
     Q_INVOKABLE bool isLoadable(int row) const;
     Q_INVOKABLE void loadMore();
     Q_INVOKABLE void cancel();
+    // group and flag come from quickFilters.
+    Q_INVOKABLE void toggleFilter(int group, int flag);
     // Fills the draft with the filter in use.
     Q_INVOKABLE void editFilter();
     // Returns false if the draft is not usable.
