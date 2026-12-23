@@ -139,25 +139,37 @@ A pawn that the opponent may promote is not an offered piece.
 
 ### Analysis of a game
 
-`GameAnalysis` follows `GameSession` and lets the engine evaluate every position of the main line with two variations. `PositionAnalyzer` below it searches one position at a time and handles start, crash and cache.
+`GameAnalysis` follows `GameSession` and lets Stockfish evaluate every position of the main line with two variations. `AnalyzerPool` below it searches several positions at the same time and has the cache. For each engine it uses a `PositionAnalyzer`, which handles start and crash.
 
-- **Order:** The position on the board always goes first. Moves that were only tried out are evaluated during and after the analysis, or always if the variations are switched on. The same applies to a plain FEN. Then the game follows backwards, because the engine still remembers the later positions. Lichess does the same. An interrupted position is searched again.
+- **Same game, same result:** Classes, scores and accuracy only depend on the game, the level and the version of Stockfish. They come from their own searches: always the same number of nodes, one thread, a hash of 16 MB, and Stockfish forgets everything before each of them (`ucinewgame`). Neither the device nor its load, the number of engines, the order or an interruption changes anything. See [below](#why-the-results-are-reproducible).
+- **Two kinds of searches:** All other positions on the board, such as moves that were tried out, more than two variations or a plain FEN, get all threads for a short time instead. Their results vary a little and are only used for the board, never for the game.
+- **Several engines:** The threads of the settings are the number of positions of the game that are searched at the same time, as long as the memory has 16 MB for each. On iOS and in the browser there is only one engine. The others start once the first one has shown that it works, and end with the analysis. While they are busy, a search for the board only gets the threads and the memory that they leave over.
+- **Order:** The position on the board always goes first, then the game follows backwards. Moves that were only tried out are evaluated during and after the analysis, or always if the variations are switched on. An interrupted position is searched again.
 - **Class of a move:** Needs the positions before and after it and the one before the opponent's move. As soon as these three are evaluated, the class appears, and it does not change any more.
-- **More variations:** The classes always depend on two variations. If the user wants to see more, the position on the board is searched a second time, and that result is only used there.
 - **Finished games only:** Classes and accuracy exist only if `core::Game::isFinished()` is true. The functions in `core/` check that themselves.
-- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends the engine and removes all results. `PositionAnalyzer` is the only place that creates an engine, and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
-- **Failures:** After a crash the engine restarts, at most twice in a row. Then the state is `Failed`, and `start()` tries again. If only a move that was tried out fails, the state stays, `errorText` explains it, and `retry()` tries again.
+- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends all engines and removes all results. `AnalyzerPool` is the only place that creates engines, and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
+- **Failures:** After a crash the engine restarts and repeats its position, at most twice in a row. If another engine than the first one then still fails, the analysis goes on with fewer, for example because the memory is not enough for all. If the first one fails, the state is `Failed`, and `start()` tries again. A search that does not reach its number of nodes in a very generous time counts as a crash, and its result is dropped. If only a move that was tried out fails, the state stays, `errorText` explains it, and `retry()` tries again.
 - **Another level or engine:** A running analysis begins again. Results that are complete or paused stay, `outdated` is true, and only `start()` replaces them.
 - **Signals:** Whoever receives one may read and call everything, so all values are final before the first signal. Results from the cache are taken over in batches of a few milliseconds with one `progressChanged()` each, otherwise a long game that is opened again would take seconds.
 - **Cache:** Results are stored in one file of at most 8 MB in the cache folder of the system, separately for each engine version, limit and number of variations. Damaged parts are dropped. In the browser, results only stay in memory.
 
-| Level | Depth | Time per position | On phones and in the browser |
+| Level | Position of the game | Other position on the board | On phones and in the browser |
 |---|---|---|---|
-| Fast | 12 | 0.3 s | 0.2 s |
-| Normal | 16 | 1 s | 0.6 s |
-| Thorough | 20 | 4 s | 2 s |
+| Fast | 250,000 nodes | depth 12 or 0.3 s | depth 12 or 0.2 s |
+| Normal | 2,000,000 nodes | depth 16 or 1 s | depth 16 or 0.6 s |
+| Thorough | 6,000,000 nodes | depth 20 or 4 s | depth 20 or 2 s |
 
-A search ends at whatever is reached first. The engine gets half of the processor cores, at most four, on phones two and in the browser one.
+By default, the analysis uses half of the processor cores, at most four, on phones two and in the browser one. `expectedSeconds()` says how long a game takes, judging by the speed of the last analysis on this device.
+
+#### Why the results are reproducible
+
+With one thread, Stockfish 19 counts its nodes itself and checks the limit after a fixed number of them. The clock has no influence without a time limit. `ucinewgame` empties the hash, all statistics of the search and this counter. The network only calculates with integers. The logarithm in its table of reductions and the conversion to centipawns use floating point, but are never close enough to the next integer for the processor to matter. Large memory pages, the number of cores and other processes do not change anything either.
+
+`tst_stockfish` compares the program (AVX2 or whatever the processor offers), the library (SSE2) and WebAssembly with the same expected numbers, `tst_opera_game` all classes of a game. Different results remain possible only with another version of Stockfish. That includes the variant `lite` in the browser, which has another, smaller network. `full` has the same results as all other platforms.
+
+More nodes make the classes better, but never exact: many moves lie close to a threshold, and moves of the same value change places. In eight historical games, 66, 73 and 77 % of the classes in the three levels agree with searches of 20 million nodes. Two such deep searches with different settings only agree in 78 % themselves. That is why the number of nodes must not depend on the device.
+
+A further engine needs about 50 MB on desktop systems, where all processes share the network, and about 160 MB on Android, where they do not.
 
 **Display:** `AnalysisPage.qml` decides what fits beside or below the board.
 
@@ -184,6 +196,7 @@ The app only knows the interface `Engine`. Positions are passed as FEN plus move
 
 - **Scores** are always from White's point of view.
 - **Searches** have a number. A new search replaces the running one, nothing more arrives for the old one.
+- **Limits** are depth, time or nodes. Before a search with a number of nodes, the engine forgets everything from earlier ones.
 - **Positions** are checked for their form before the engine gets them. Stockfish exits on an impossible position. The process then restarts, and the search fails with `InvalidPosition`.
 - **Variants:** `engineVariants()` lists what the user can choose, `createEngine(id)` creates it. The browser has `lite` (default) and `full`, which is stronger and only downloaded when it is chosen. All other platforms have exactly one.
 

@@ -24,17 +24,26 @@ public:
 
     explicit AnalysisSetup(const QString &program, Arguments arguments = [] { return QStringList(); },
                            const QString &cacheFile = {})
-        : analyzer([this, program, arguments] {
+        : analyzers([this, program, arguments] {
               ++engines;
               return std::make_unique<UciEngine>([this, program, arguments](QObject *parent) {
                   ++starts;
                   return new ProcessChannel(program, arguments(), parent);
               });
           }, AnalysisCache(cacheFile, 1'000'000)),
-          analysis(&session, &settings, &analyzer)
+          analysis(&session, &settings, &analyzers)
     {
+        // Independent of the processor that runs the test
+        settings.setProvider({.limits = {.threads = {1, 64}, .hashMb = {16, 2048}, .multiPv = {1, 5}}});
+        settings.setThreads(1); // One engine, so that everything happens in a known order.
     }
 
+    void useEngines(int count)
+    {
+        settings.setThreads(count);
+        settings.setMemory(128);
+        QCOMPARE(settings.gameEngines(), count);
+    }
     bool waitFor(GameAnalysis::State state, int timeoutMs = 20'000)
     {
         return QTest::qWaitFor([&] { return analysis.state() == state; }, timeoutMs);
@@ -45,6 +54,6 @@ public:
     int starts = 0;
     GameSession session;
     AnalysisSettings settings;
-    PositionAnalyzer analyzer;
+    AnalyzerPool analyzers;
     GameAnalysis analysis;
 };

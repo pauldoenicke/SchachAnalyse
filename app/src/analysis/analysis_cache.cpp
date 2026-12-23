@@ -10,7 +10,7 @@
 
 namespace {
 
-constexpr quint32 kFormat = 0x53430001; // increase after changes to the format
+constexpr quint32 kFormat = 0x53430002; // increase after changes to the format
 constexpr auto kStreamVersion = QDataStream::Qt_6_5;
 constexpr qsizetype kKeySize = 16;
 
@@ -82,6 +82,7 @@ QByteArray AnalysisCache::key(const EngineIdentity &engine, const SearchLimit &l
         engine.version,
         limit.depth ? QString::number(*limit.depth) : QString(),
         limit.time ? QString::number(limit.time->count()) : QString(),
+        limit.nodes ? QString::number(*limit.nodes) : QString(),
         QString::number(multiPv),
         position.fen,
         position.moves.join(u' '),

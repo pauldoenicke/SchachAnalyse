@@ -13,11 +13,12 @@
 | `src/analysis/game_analysis.*` | `GameAnalysis`: order of the searches, progress, lock, results for QML |
 | `src/analysis/move_evaluation_model.*` | `MoveEvaluationModel`: score, class, loss and best move for each position of the game |
 | `src/analysis/position_evaluation.*` | `PositionEvaluation`: score and variations of the position on the board as texts |
-| `src/analysis/position_analyzer.*` | `PositionAnalyzer`: one search at a time, start and restart of the engine |
+| `src/analysis/analyzer_pool.*` | `AnalyzerPool`: several positions at the same time, cache, lock. The only place that creates engines |
+| `src/analysis/position_analyzer.*` | `PositionAnalyzer`: one engine with one search at a time, its start and restart |
 | `src/analysis/analysis_cache.*` | `AnalysisCache`: results in memory and on disk |
-| `src/analysis/analysis_level.*` | Depth, time, threads and memory for each level |
+| `src/analysis/analysis_level.*` | What each level searches: a number of nodes for the game, a time for the board, and how many engines fit |
 | `src/analysis/analysis_settings.*` | `AnalysisSettings`: bar, number of variations, threads, memory and choice of Stockfish |
-| `src/analysis/engine_provider.h` | Where the engine comes from, replaced by the tests |
+| `src/analysis/engine_provider.h` | Where the engines come from and what they may use, replaced by the tests |
 | `src/analysis/engine_result.*` | Converts between the types of `core/` and `engine/` |
 | `src/analysis/engine_error_text.*` | Explains errors of the engine in German |
 | `src/board/board_model.*` | `BoardModel`: the 64 squares with piece, highlights and name for screen readers |
@@ -136,7 +137,7 @@ If a move in the main line cannot be read, `readPgn()` leaves out the game. In a
 | `engine_variant.h`, `engine_variant.cpp` | `EngineVariant` and the fallback to the default |
 | `position_check.h`, `position_check.cpp` | Checks the form of FEN and moves |
 | `analysis_collector.h`, `analysis_collector.cpp`, `search_line.h` | Combines the lines of a search into snapshots from White's point of view |
-| `uci/uci_engine.*` | `Engine` through UCI, with time limits and restart |
+| `uci/uci_engine.*` | `Engine` through UCI, with limits and restart |
 | `uci/uci_channel.h` | Connection used by `UciEngine`: `uci/process_channel.*` or `web/worker_channel.*` |
 | `uci/uci_parser.*`, `uci/line_splitter.*` | Read the output of the engine |
 | `uci/stockfish_path.*` | Location of the bundled program |
@@ -151,6 +152,8 @@ engine->start();
 engine->setOptions({.threads = 4, .hashMb = 256, .multiPv = 3});
 engine->analyze({.fen = fen, .moves = {"e2e4"}}, {.depth = 20});
 ```
+
+For a result that is the same on every device, use one thread and `{.nodes = 1'000'000}` as the limit. Before such a search the engine forgets all earlier ones.
 
 To switch the variant, delete the engine and create a new one.
 
@@ -219,7 +222,9 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `app/analysis/tst_game_analysis.cpp` | Course of the analysis with `engine/test_engine.cpp`: pause, crash, new game, lock, cache, use in QML |
 | `app/analysis/tst_analysis_view.cpp` | Bar, symbols, overview, graph, variations, errors, lock and settings in the real window, every window size |
 | `app/analysis/tst_analysis_cache.cpp` | Stored results, damaged and foreign files, size limit |
-| `app/analysis/tst_opera_game.cpp` | The Opera Game from PGN to accuracy with the real Stockfish |
+| `app/analysis/tst_several_engines.cpp` | Several engines at the same time: failures of single ones, pause, change of their number, lock, no process is left |
+| `app/analysis/tst_opera_game.cpp` | The Opera Game from PGN to accuracy with the real Stockfish, the same classes on every device |
+| `app/analysis/tst_stable_results.cpp` | The same results with one and four engines, under load, in another order and after interruptions, with the real Stockfish |
 | `core/rules/` | Move generation against published perft results, special moves, ends of the game |
 | `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples from historical games (`known_moves.h`), openings, accuracy against the tests of Lichess |
 | `core/game/` | Tree of moves, repetitions, draw claims and when a game is finished |
@@ -229,7 +234,7 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 C++ tests use Qt Test and run through CTest. The window test needs no screen, because it uses the `offscreen` platform and the software renderer. The script test runs separately:
 | `engine/tst_position_check.cpp`, `engine/tst_uci_parser.cpp` | Form of positions, parsing of single lines |
 | `engine/tst_uci_engine.cpp` | Protocol and failures against `engine/test_engine.cpp`, a small engine that can crash, hang or send rubbish |
-| `engine/tst_stockfish.cpp` | Real Stockfish: mates, scores, variations, stopping. Runs as process, embedded library and browser variant with Node.js |
+| `engine/tst_stockfish.cpp` | Real Stockfish: mates, scores, variations, stopping, the same result for the same number of nodes everywhere. Runs as process, embedded library and browser variant with Node.js |
 | `engine/tst_embedded_engine.cpp` | Damaged network, limits and destruction during a search |
 | `engine/tst_create_engine.cpp` | Choice of the variant, location of the bundled program |
 | `sources/input/` | All forms of input, PGN and FEN, running games |

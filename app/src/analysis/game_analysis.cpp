@@ -9,12 +9,15 @@
 #include <QStandardPaths>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace {
 
 const auto kLevelKey = QStringLiteral("analysis/level");
 const auto kFollowsBoardKey = QStringLiteral("analysis/followsBoard");
+const auto kSpeedKey = QStringLiteral("analysis/nodesPerSecond");
+constexpr double kTypicalSpeed = 500'000; // until the first analysis
 constexpr int kBatchMs = 8; // half a frame
 constexpr qint64 kCacheBytes = 8 * 1024 * 1024; // some hundred games
 
@@ -33,17 +36,18 @@ GameAnalysis *GameAnalysis::create(QQmlEngine *engine, QJSEngine *)
 {
     auto *session = engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession");
     auto *settings = engine->singletonInstance<AnalysisSettings *>("SchachAnalyse", "AnalysisSettings");
-    auto *analyzer = new PositionAnalyzer([settings] { return settings->createEngine(); }, AnalysisCache(cacheFile(), kCacheBytes));
-    auto *analysis = new GameAnalysis(session, settings, analyzer);
-    analyzer->setParent(analysis);
+    auto *analyzers = new AnalyzerPool([settings] { return settings->createEngine(); }, AnalysisCache(cacheFile(), kCacheBytes));
+    auto *analysis = new GameAnalysis(session, settings, analyzers);
+    analyzers->setParent(analysis);
     return analysis;
 }
 
-GameAnalysis::GameAnalysis(GameSession *session, AnalysisSettings *settings, PositionAnalyzer *analyzer, QObject *parent)
-    : QObject(parent), session_(session), settings_(settings), analyzer_(analyzer)
+GameAnalysis::GameAnalysis(GameSession *session, AnalysisSettings *settings, AnalyzerPool *analyzers, QObject *parent)
+    : QObject(parent), session_(session), settings_(settings), analyzers_(analyzers)
 {
-    level_ = static_cast<Level>(std::clamp<int>(QSettings().value(kLevelKey, Normal).toInt(), Fast, Thorough));
+    level_ = static_cast<Level>(std::clamp<int>(QSettings().value(kLevelKey, static_cast<int>(defaultLevel())).toInt(), Fast, Thorough));
     followsBoard_ = QSettings().value(kFollowsBoardKey, false).toBool();
+    nodesPerSecond_ = qMax(1.0, QSettings().value(kSpeedKey, kTypicalSpeed).toDouble());
 
     usedEngine_ = settings_->engine();
 
@@ -61,12 +65,20 @@ GameAnalysis::GameAnalysis(GameSession *session, AnalysisSettings *settings, Pos
         searchNext();
     });
     connect(settings_, &AnalysisSettings::engineChanged, this, &GameAnalysis::adoptChoice);
-    connect(analyzer_, &PositionAnalyzer::loading, this, [this](qint64 received, qint64 total) {
+    connect(analyzers_, &AnalyzerPool::proven, this, [this] {
+        if (state_ != Running)
+            return;
+        // Known results come first and in the usual order, then all engines begin.
+        cancelSearches();
+        useRemembered();
+        searchNext();
+    });
+    connect(analyzers_, &AnalyzerPool::loading, this, [this](qint64 received, qint64 total) {
         setDownload(total > 0 ? static_cast<double>(received) / static_cast<double>(total) : 0);
     });
-    connect(analyzer_, &PositionAnalyzer::updated, this, &GameAnalysis::handleUpdate);
-    connect(analyzer_, &PositionAnalyzer::finished, this, &GameAnalysis::handleResult);
-    connect(analyzer_, &PositionAnalyzer::failed, this, &GameAnalysis::handleFailure);
+    connect(analyzers_, &AnalyzerPool::updated, this, &GameAnalysis::handleUpdate);
+    connect(analyzers_, &AnalyzerPool::finished, this, &GameAnalysis::handleResult);
+    connect(analyzers_, &AnalyzerPool::failed, this, &GameAnalysis::handleFailure);
     reset();
 }
 
@@ -120,6 +132,7 @@ void GameAnalysis::start()
             return;
     }
     failed_.reset();
+    lostEngines_ = 0;
     setState(Running);
     searchNext();
 }
@@ -145,17 +158,18 @@ void GameAnalysis::retry()
     searchNext();
 }
 
-int GameAnalysis::longestSeconds(Level level) const
+int GameAnalysis::expectedSeconds(Level level) const
 {
-    const auto perPosition = *searchSettings(static_cast<AnalysisLevel>(level)).limit.time;
-    return static_cast<int>(std::chrono::ceil<std::chrono::seconds>(perPosition * positionCount()).count());
+    const SearchSettings settings = gameSearch(static_cast<AnalysisLevel>(level));
+    const double rounds = std::ceil(static_cast<double>(positionCount()) / settings_->gameEngines());
+    return static_cast<int>(std::ceil(rounds * static_cast<double>(*settings.limit.nodes) / nodesPerSecond_));
 }
 
 void GameAnalysis::setLocked(bool locked)
 {
     if (locked == isLocked())
         return;
-    analyzer_->setLocked(locked);
+    analyzers_->setLocked(locked);
     reset();
     emit lockedChanged();
 }
@@ -164,14 +178,13 @@ void GameAnalysis::setLocked(bool locked)
 // the first signal, and why nothing relies on earlier values after a signal.
 void GameAnalysis::reset()
 {
-    analyzer_->cancel();
+    cancelSearches();
     const bool wasOutdated = isOutdated();
     if (usedEngine_ != settings_->engine())
-        analyzer_->discardEngine();
+        analyzers_->discardEngines();
     usedLevel_ = level_;
     usedEngine_ = settings_->engine();
     shownStart_ = &session_->game().node(core::Game::kStart);
-    searched_.reset();
     failed_.reset();
     results_.clear();
     details_.clear();
@@ -203,43 +216,77 @@ void GameAnalysis::resetIfReplaced()
         reset();
 }
 
+// How many engines the analysis of the game uses. The first one shows whether there is any at all.
+int GameAnalysis::engineCount() const
+{
+    return qMax(1, settings_->gameEngines() - lostEngines_);
+}
+
 // Interrupts a running search only if something more important has to be done.
 void GameAnalysis::searchNext()
 {
     while (!isLocked()) {
-        const std::optional<Search> next = nextSearch();
-        if (next) {
-            if (const std::optional<core::Evaluation> end = core::evaluationAtEnd(session_->game(), next->node)) {
-                storeResult(*next, toAnalysis(*end));
-                continue;
-            }
-        } else if (state_ == Running) {
+        const int engines = state_ == Running && analyzers_->isProven() ? engineCount() : 1;
+        const std::vector<Search> next = nextSearches(engines);
+        if (next.empty() && state_ == Running) {
+            measureSpeed();
             setState(Finished);
             continue;
         }
-        if (next == searched_)
-            return;
-        searched_ = next;
-        if (next)
-            analyzer_->analyze(enginePosition(session_->game(), next->node), settingsFor(*next));
-        else
-            analyzer_->cancel();
+        const auto ended = std::ranges::find_if(next, [this](const Search &search) {
+            return core::evaluationAtEnd(session_->game(), search.node).has_value();
+        });
+        if (ended != next.end()) {
+            storeResult(*ended, toAnalysis(*core::evaluationAtEnd(session_->game(), ended->node)));
+            continue;
+        }
+
+        searched_.resize(qMax<std::size_t>(searched_.size(), engines));
+        for (std::size_t engine = 0; engine < searched_.size(); ++engine) {
+            std::optional<Search> &search = searched_[engine];
+            if (search && (static_cast<int>(engine) >= engines || std::ranges::find(next, *search) == next.end())) {
+                search.reset();
+                analyzers_->cancel(static_cast<int>(engine));
+            }
+        }
+        for (const Search &search : next) {
+            if (std::ranges::find(searched_, std::optional(search)) != searched_.end())
+                continue;
+            const auto free = std::ranges::find_if(searched_, [](const std::optional<Search> &running) { return !running; });
+            *free = search;
+            analyzers_->analyze(enginePosition(session_->game(), search.node), settingsFor(search),
+                                static_cast<int>(free - searched_.begin()));
+        }
+        analyzers_->keepOnly(engines);
         return;
     }
 }
 
+void GameAnalysis::cancelSearches()
+{
+    for (std::size_t engine = 0; engine < searched_.size(); ++engine)
+        analyzers_->cancel(static_cast<int>(engine));
+    searched_.clear();
+}
+
 SearchSettings GameAnalysis::settingsFor(const Search &search) const
 {
-    SearchSettings settings = searchSettings(static_cast<AnalysisLevel>(usedLevel_));
-    settings.options = {.threads = settings_->threads(), .hashMb = settings_->memory(), .multiPv = search.variations};
-    return settings;
+    const auto level = static_cast<AnalysisLevel>(usedLevel_);
+    const SearchSettings game = gameSearch(level);
+    if (search.forGame)
+        return game;
+    // What the other engines leave over
+    const int others = state_ == Running ? engineCount() - 1 : 0;
+    return {boardLimit(level), {.threads = settings_->threads() - others * game.options.threads,
+                                .hashMb = settings_->memory() - others * game.options.hashMb,
+                                .multiPv = search.variations}};
 }
 
 std::optional<Analysis> GameAnalysis::knownWithoutEngine(const Search &search)
 {
     if (const std::optional<core::Evaluation> end = core::evaluationAtEnd(session_->game(), search.node))
         return toAnalysis(*end);
-    return analyzer_->remembered(enginePosition(session_->game(), search.node), settingsFor(search));
+    return analyzers_->remembered(enginePosition(session_->game(), search.node), settingsFor(search));
 }
 
 // A game that is opened again has hundreds of known positions. One turn of the event loop and one signal for
@@ -250,39 +297,54 @@ void GameAnalysis::useRemembered()
     time.start();
     bundling_ = true;
     while (state_ == Running && time.elapsed() < kBatchMs) {
-        const std::optional<Search> next = nextSearch();
-        const std::optional<Analysis> analysis = next ? knownWithoutEngine(*next) : std::nullopt;
+        // All others are already being searched.
+        const std::vector<Search> next = nextSearches(static_cast<int>(searched_.size()) + 1);
+        const auto open = std::ranges::find_if(next, [this](const Search &search) {
+            return std::ranges::find(searched_, std::optional(search)) == searched_.end();
+        });
+        const std::optional<Analysis> analysis = open == next.end() ? std::nullopt : knownWithoutEngine(*open);
         if (!analysis)
             break;
-        storeResult(*next, *analysis);
+        storeResult(*open, *analysis);
     }
     bundling_ = false;
     finishProgress();
 }
 
-std::optional<GameAnalysis::Search> GameAnalysis::nextSearch() const
+// The most important ones, at most this many
+std::vector<GameAnalysis::Search> GameAnalysis::nextSearches(int count) const
 {
-    const NodeId shown = session_->currentNode();
+    std::vector<Search> searches;
+    if (const std::optional<Search> board = nextBoardSearch())
+        searches.push_back(*board);
     const std::vector<NodeId> &line = session_->game().mainLine();
-    if ((followsBoard_ || state_ == Running || state_ == Finished) && shown != failed_) {
-        if (!results_.contains(shown))
-            return Search{shown, kGameVariations};
-        if (followsBoard_ && !hasEnoughLines(shown))
-            return Search{shown, settings_->lineCount()};
+    // Backwards, so that the end of the game, where most is decided, comes first.
+    for (auto id = line.rbegin(); state_ == Running && id != line.rend() && std::ssize(searches) < count; ++id) {
+        const Search search{*id, kGameVariations, true};
+        if (!results_.contains(*id) && std::ranges::find(searches, search) == searches.end())
+            searches.push_back(search);
     }
-    if (state_ != Running)
-        return std::nullopt;
-    // Backwards, because the engine still remembers the later positions when it evaluates the earlier ones.
-    // Lichess does the same.
-    const auto open = std::find_if(line.rbegin(), line.rend(), [this](NodeId id) { return !results_.contains(id); });
-    return open == line.rend() ? std::nullopt : std::optional(Search{*open, kGameVariations});
+    return searches;
 }
 
-bool GameAnalysis::hasEnoughLines(NodeId id) const
+std::optional<GameAnalysis::Search> GameAnalysis::nextBoardSearch() const
 {
-    const auto details = details_.constFind(id);
-    return settings_->lineCount() <= (details == details_.cend() ? kGameVariations : details->first)
-        || results_.value(id).variations.size() < kGameVariations; // There are no more legal moves.
+    const NodeId shown = session_->currentNode();
+    if ((!followsBoard_ && state_ != Running && state_ != Finished) || shown == failed_)
+        return std::nullopt;
+    const std::vector<NodeId> &line = session_->game().mainLine();
+    // A position without a game has no classes that have to be the same everywhere.
+    const bool inGame = std::ranges::find(line, shown) != line.end() && (line.size() > 1 || state_ == Running);
+    if (inGame && !results_.contains(shown))
+        return Search{shown, kGameVariations, true};
+
+    const int wanted = followsBoard_ ? qMax(settings_->lineCount(), kGameVariations) : kGameVariations;
+    const auto details = details_.constFind(shown);
+    const int asked = details != details_.cend() ? details->first : inGame ? kGameVariations : 0;
+    // With fewer than asked for, there are no more legal moves.
+    if (wanted <= asked || (asked > 0 && known(shown)->variations.size() < asked))
+        return std::nullopt;
+    return Search{shown, wanted, false};
 }
 
 const Analysis *GameAnalysis::known(NodeId id) const
@@ -293,15 +355,18 @@ const Analysis *GameAnalysis::known(NodeId id) const
     return result == results_.cend() ? nullptr : &*result;
 }
 
-void GameAnalysis::store(NodeId id, const Analysis &analysis)
+void GameAnalysis::storeResult(const Search &search, const Analysis &analysis)
 {
-    const bool shown = id == static_cast<NodeId>(session_->currentNode());
-    results_.insert(id, analysis);
+    const bool shown = search.node == static_cast<NodeId>(session_->currentNode());
+    if (search.forGame)
+        results_.insert(search.node, analysis);
+    else
+        details_.insert(search.node, {search.variations, analysis});
     if (shown)
         updatePosition();
-    const std::vector<NodeId> &line = session_->game().mainLine();
-    if (const auto found = std::ranges::find(line, id); found != line.end()) {
-        moves_.setAnalysis(static_cast<int>(found - line.begin()), analysis);
+    if (search.forGame) {
+        const std::vector<NodeId> &line = session_->game().mainLine();
+        moves_.setAnalysis(static_cast<int>(std::ranges::find(line, search.node) - line.begin()), analysis);
         accuracy_ = moves_.accuracy();
         progressPending_ = true;
         if (!bundling_)
@@ -309,19 +374,6 @@ void GameAnalysis::store(NodeId id, const Analysis &analysis)
     }
     if (shown)
         emit positionChanged();
-}
-
-void GameAnalysis::storeResult(const Search &search, const Analysis &analysis)
-{
-    if (!results_.contains(search.node)) {
-        store(search.node, analysis);
-        return;
-    }
-    details_.insert(search.node, {search.variations, analysis});
-    if (search.node == static_cast<NodeId>(session_->currentNode())) {
-        updatePosition();
-        emit positionChanged();
-    }
 }
 
 void GameAnalysis::finishProgress()
@@ -380,13 +432,13 @@ void GameAnalysis::handlePosition()
     searchNext();
 }
 
-void GameAnalysis::handleUpdate(const Analysis &analysis)
+void GameAnalysis::handleUpdate(const Analysis &analysis, int engine)
 {
     const bool downloaded = std::exchange(download_, -1) >= 0;
     const NodeId shown = session_->currentNode();
     // A search for more variations starts at the beginning, but does not replace what is already better.
     const Analysis *better = known(shown);
-    const bool useful = searched_->node == shown && (!better || better->depth <= analysis.depth);
+    const bool useful = searched_[engine]->node == shown && (!better || better->depth <= analysis.depth);
     if (useful)
         setPosition(analysis, false);
     if (downloaded)
@@ -395,11 +447,10 @@ void GameAnalysis::handleUpdate(const Analysis &analysis)
         emit positionChanged();
 }
 
-void GameAnalysis::handleResult(const Analysis &analysis)
+void GameAnalysis::handleResult(const Analysis &analysis, int engine)
 {
     const bool downloaded = std::exchange(download_, -1) >= 0;
-    const Search search = *searched_;
-    searched_.reset();
+    const Search search = *std::exchange(searched_[engine], std::nullopt);
     storeResult(search, analysis);
     if (downloaded)
         emit downloadChanged();
@@ -407,13 +458,37 @@ void GameAnalysis::handleResult(const Analysis &analysis)
     searchNext();
 }
 
-void GameAnalysis::handleFailure(const EngineError &error)
+void GameAnalysis::handleFailure(const EngineError &error, int engine)
 {
     qWarning("Analysis failed: %s", qPrintable(error.details));
+    const std::optional<Search> search = std::exchange(searched_[engine], std::nullopt);
+    if (engine > 0) {
+        // The system may not have enough memory for all of them. The others take over the position.
+        ++lostEngines_;
+        searchNext();
+        return;
+    }
     const bool downloaded = std::exchange(download_, -1) >= 0;
-    failed_ = searched_ ? std::optional(searched_->node) : std::nullopt;
-    searched_.reset();
+    failed_ = search ? std::optional(search->node) : std::nullopt;
+    cancelSearches();
     setState(state_ == Running ? Failed : state_, engineErrorText(error.code));
     if (downloaded)
         emit downloadChanged();
+}
+
+// Also counts results from the cache, because they come from this device as well.
+void GameAnalysis::measureSpeed()
+{
+    double nodes = 0;
+    double seconds = 0;
+    for (const Analysis &result : std::as_const(results_)) {
+        if (result.nodes > 0 && result.nodesPerSecond > 0) {
+            nodes += static_cast<double>(result.nodes);
+            seconds += static_cast<double>(result.nodes) / static_cast<double>(result.nodesPerSecond);
+        }
+    }
+    if (seconds == 0)
+        return;
+    nodesPerSecond_ = nodes / seconds;
+    QSettings().setValue(kSpeedKey, nodesPerSecond_);
 }

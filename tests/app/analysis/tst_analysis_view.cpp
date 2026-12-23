@@ -389,6 +389,7 @@ void TestAnalysisView::onlyTheVisibleGraphExists()
 
 void TestAnalysisView::graphLeavesGaps()
 {
+    settings()->setThreads(1); // Several engines would not keep the order.
     app_->load(kFinished);
     // The shown position goes first, then the game from its end.
     const auto stop = connect(analysis()->moves(), &QAbstractItemModel::dataChanged, analysis(), [this] {
@@ -526,7 +527,7 @@ void TestAnalysisView::newLevelKeepsResults()
     QVERIFY(!app_->itemWithText("Neu analysieren"));
     app_->window()->setProperty("view", "analysisSettings");
     app_->window()->grabWindow();
-    app_->click(app_->itemWithText("Schnell, bis 3 s"));
+    app_->click(app_->itemWithText(QStringLiteral("Schnell, etwa %1 s").arg(analysis()->expectedSeconds(GameAnalysis::Fast))));
     app_->window()->grabWindow();
     QCOMPARE(analysis()->evaluatedCount(), 7);
     QVERIFY(app_->itemWithText("Die bisherigen Ergebnisse bleiben, bis du die Partie neu analysierst."));
@@ -642,7 +643,7 @@ void TestAnalysisView::settingsPage()
     QCOMPARE(settings()->lineCount(), 5);
     app_->click(app_->itemWithText("Bewertungsbalken"));
     QVERIFY(!settings()->showsBar());
-    app_->click(app_->itemWithText("Schnell, bis 1 s"));
+    app_->click(app_->itemWithText(QStringLiteral("Schnell, etwa %1 s").arg(analysis()->expectedSeconds(GameAnalysis::Fast))));
     QCOMPARE(analysis()->level(), GameAnalysis::Fast);
     QVERIFY(!app_->itemWithText("Stockfish")); // There is only one.
     QQuickItem *reset = app_->itemWithText("Analyse zurücksetzen");

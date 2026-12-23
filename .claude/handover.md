@@ -74,6 +74,9 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 
 - **Known limit of the move classes:** A sacrifice whose material comes back within nine half-moves counts as a sham sacrifice. Lasker–Bauer 1889, 15. Bxh7+ is therefore only "best move". Tune the rules with more games later.
 
+- **Stable results:** Positions of a game are searched with a fixed number of nodes, one thread and an empty hash, several engines side by side. The same game gets the same classes with the same Stockfish network. The variant "lite" in the browser has another network and can differ. Even two searches with 20 million nodes agree on only 78 % of the classes, so "Normal" with 73 % is close to what is possible.
+- **Never end processes by name** (`pkill stockfish`), the user runs the app at the same time.
+
 ## Decisions by the user
 
 **Made on 2026-12-22**

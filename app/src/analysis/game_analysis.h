@@ -2,8 +2,8 @@
 #pragma once
 
 #include "analysis/analysis_settings.h"
+#include "analysis/analyzer_pool.h"
 #include "analysis/move_evaluation_model.h"
-#include "analysis/position_analyzer.h"
 #include "analysis/position_evaluation.h"
 #include "game/game_session.h"
 
@@ -11,8 +11,13 @@
 #include <QObject>
 #include <QQmlEngine>
 
+#include <vector>
+
 // Analysis of the game in GameSession: all positions of the main line, and the position on the board, which
 // may also be part of a variation or come from a FEN. The board always goes first.
+//
+// The results of the game depend neither on the device nor on what the user does in the meantime: their searches
+// are always the same, and no other result is used for them.
 //
 // Only finished games get move classes and accuracy. All others only get evaluations and variations.
 class GameAnalysis : public QObject
@@ -52,7 +57,7 @@ public:
     Q_ENUM(Level)
 
     // All must outlive this object.
-    GameAnalysis(GameSession *session, AnalysisSettings *settings, PositionAnalyzer *analyzer, QObject *parent = nullptr);
+    GameAnalysis(GameSession *session, AnalysisSettings *settings, AnalyzerPool *analyzers, QObject *parent = nullptr);
     static GameAnalysis *create(QQmlEngine *engine, QJSEngine *);
 
     State state() const { return state_; }
@@ -80,10 +85,10 @@ public:
     Q_INVOKABLE void pause();
     // After an error, for the game or only for the position on the board.
     Q_INVOKABLE void retry();
-    // The time that an analysis of this game takes at most
-    Q_INVOKABLE int longestSeconds(Level level) const;
+    // The time that an analysis of this game takes, judging by the last one on this device
+    Q_INVOKABLE int expectedSeconds(Level level) const;
 
-    bool isLocked() const { return analyzer_->isLocked(); }
+    bool isLocked() const { return analyzers_->isLocked(); }
     // For games against a friend, where any help is forbidden. Ends all analysis immediately and hides its
     // results. Deliberately not available in QML.
     void setLocked(bool locked);
@@ -107,6 +112,7 @@ private:
     {
         NodeId node;
         int variations;
+        bool forGame; // decides about classes and accuracy
 
         bool operator==(const Search &) const = default;
     };
@@ -115,28 +121,29 @@ private:
     void resetIfReplaced();
     void adoptChoice();
     void useRemembered();
-    void announceProgress();
     void finishProgress();
+    int engineCount() const;
     SearchSettings settingsFor(const Search &search) const;
     void searchNext();
-    std::optional<Search> nextSearch() const;
+    void cancelSearches();
+    std::vector<Search> nextSearches(int count) const;
+    std::optional<Search> nextBoardSearch() const;
     std::optional<Analysis> knownWithoutEngine(const Search &search);
-    bool hasEnoughLines(NodeId id) const;
     const Analysis *known(NodeId id) const;
-    void store(NodeId id, const Analysis &analysis);
     void storeResult(const Search &search, const Analysis &analysis);
     void updatePosition();
     void setPosition(const Analysis &analysis, bool complete);
     void setDownload(double share);
     void setState(State state, const QString &errorText = {});
     void handlePosition();
-    void handleUpdate(const Analysis &analysis);
-    void handleResult(const Analysis &analysis);
-    void handleFailure(const EngineError &error);
+    void handleUpdate(const Analysis &analysis, int engine);
+    void handleResult(const Analysis &analysis, int engine);
+    void handleFailure(const EngineError &error, int engine);
+    void measureSpeed();
 
     GameSession *const session_;
     AnalysisSettings *const settings_;
-    PositionAnalyzer *const analyzer_;
+    AnalyzerPool *const analyzers_;
     const core::Game::Node *shownStart_ = nullptr; // tells games apart
     State state_ = Idle;
     QString errorText_;
@@ -149,11 +156,13 @@ private:
     bool bundling_ = false; // progressChanged() has to wait
     bool progressPending_ = false;
 
-    // Always with the same number of variations, so that the classes do not depend on what was on the board.
+    // Only from searches for the game
     QHash<NodeId, Analysis> results_;
-    // With more variations, only for the board. The number is the one that was asked for.
+    // Only for the board: moves that were tried out and more variations. The number is the one that was asked for.
     QHash<NodeId, std::pair<int, Analysis>> details_;
-    std::optional<Search> searched_; // with the engine right now
+    std::vector<std::optional<Search>> searched_; // right now, by the number of the engine
+    int lostEngines_ = 0; // since the last start
+    double nodesPerSecond_; // of one engine
     std::optional<NodeId> failed_; // not tried again until the board shows another position
     PositionEvaluation position_;
     QString openingName_;

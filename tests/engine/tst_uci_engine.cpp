@@ -75,6 +75,8 @@ private slots:
     void reportsFailedSearch_data();
     void reportsFailedSearch();
     void stopsOverdueSearch();
+    void forgetsBeforeCountingNodes();
+    void failsWithoutEnoughNodes();
     void waitsForDownload();
     void restartsAfterCrash();
     void endsProcess_data();
@@ -396,6 +398,43 @@ void TestUciEngine::stopsOverdueSearch()
     engine->analyze({}, timeLimit);
     QVERIFY(log.waitForEnd());
     QCOMPARE(log.results.size(), 1);
+}
+
+void TestUciEngine::forgetsBeforeCountingNodes()
+{
+    QStringList sent;
+    UciEngine engine([&](QObject *parent) {
+        auto *channel = new ProcessChannel(QStringLiteral(TEST_ENGINE), {"logs"}, parent);
+        connect(channel, &UciChannel::lineReceived, this, [&](const QString &line) {
+            if (line.startsWith("ucinewgame") || line.startsWith("position") || line.startsWith("go"))
+                sent << line;
+        });
+        return channel;
+    });
+    const SearchLog log(&engine);
+    engine.start();
+    engine.analyze({"8/8/8/8/8/8/8/8 w - - 0 1", {}}, {.nodes = 5000});
+    QVERIFY(log.waitForEnd());
+    engine.analyze({"8/8/8/8/8/8/8/8 w - - 0 1", {}}, timeLimit);
+    QVERIFY(log.waitForEnd(2));
+    QCOMPARE(sent, QStringList({"ucinewgame", "position fen 8/8/8/8/8/8/8/8 w - - 0 1", "go depth 245 nodes 5000",
+                                "position fen 8/8/8/8/8/8/8/8 w - - 0 1", "go depth 245 movetime 100"}));
+}
+
+// It still answers, but never gets there. The result until then would depend on the device.
+void TestUciEngine::failsWithoutEnoughNodes()
+{
+    const auto engine = testEngine("ignores-time", shortTimeouts());
+    const SearchLog log(engine.get());
+    engine->start();
+    QVERIFY(waitForState(*engine, Engine::State::Ready));
+    QElapsedTimer timer;
+    timer.start();
+    engine->analyze({}, {.nodes = 5'000}); // at least one second
+    QVERIFY(log.waitForEnd());
+    QVERIFY(timer.elapsed() >= 1000);
+    QCOMPARE(log.results.size(), 0);
+    QCOMPARE(log.failures.constFirst().error.code, EngineError::Code::NotResponding);
 }
 
 void TestUciEngine::waitsForDownload()

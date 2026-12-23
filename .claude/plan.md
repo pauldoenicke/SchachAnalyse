@@ -139,7 +139,8 @@ The mockup marks three moves of the Opera Game as brilliant. In a position that 
 - **Selection:** selected piece, dots on possible squares, rings around capturable pieces.
 - **Check:** The king in check or checkmate gets a red square.
 - **Own markings:** Right click colors a square, right click and drag draws an arrow, for the knight as an angle. Shift, Alt and Ctrl choose the color, a left click deletes. With touch, a drawing mode takes over.
-- **Best move:** arrow at the press of a button.
+- **Best move:** Arrow, on by default during the analysis (wish of the user, built with the coach view in work package 7). After a move that was not the best one, it shows the better move, together with the coach text. After a best move and in own variations it shows the best continuation. A switch and the key B turn it off, the choice is kept. The arrow looks different from own arrows and has a text beside it, so that it does not depend on the color. Never while the lock is set.
+- **Preview of variations** (wish of the user, work package 7): Hovering over a move in an engine line, in a variation of the move list or in a coach text shows a small board with the position after that move, with the last move highlighted, in the current theme and turned like the large board. The large board does not change. Short delay, no flicker when moving along the line, never outside the window and never over the move itself. By touch a long press shows it, sliding the finger moves on to the next moves, lifting closes it. By keyboard it follows the focus. A click still plays the variation. Moves in the preview have accessible texts.
 - **Premove:** only in the game, marked red.
 - In presentation mode, the other person sees markings and arrows immediately.
 
@@ -184,20 +185,31 @@ One subagent and one feature branch per work package.
 | 4 | `app/`: board with highlights, move list, themes, responsive layout, touch operation | 2 | UI rules including H1 to H5, game can be clicked through | implemented, open on devices |
 | 5 | `sources/`: PubAPI, links, PGN/FEN | 2 | Tests with saved responses | implemented |
 | 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | implemented, open on devices |
-| 7 | Coach | 6 | One test position per motif | open |
+| 7 | Coach, arrow for the best move, preview board for variations | 6 | One test position per motif | open |
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | open |
 | 9 | `server/` and `room/`: room and game | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end | open |
 | 10 | Presentation mode | 6, 9 | Desktop, phone and browser in the same room | open |
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | open |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
 | 13 | Phone integration: share and open, back gesture, background, restore, instructions for installing the `.ipa` | 4, 5, 6, 9 | UI rules H1 to H7 on an Android phone and an iPhone | open |
+| 20 | Profile pictures from Chess.com beside the players | 4, 5 | With and without a picture, offline, damaged image, foreign host, private mode of the setting, all window sizes | open |
 | 16 | App languages: switch between German and English in the settings, further languages by adding a translation file | 4–11, 13 | Every view in every language without cut off text, switch without restart, no missing translations | open |
 | 14 | Finish the documentation: README with images, `docs/building.md`, `docs/architecture.md` and `docs/code.md` complete, all in English | 1–13 | An agent without prior knowledge sets up, builds and tests the project alone from the docs | open |
 | 15 | Performance review, then improvements in agreement with the user | 1–14 | Measurements before and after, report with proposals, implementation only after OK | open |
 | 17 | Code reduction: look for unnecessary code, remove it only after confirmation by the user | 1–16 | List with proposals, implementation only after OK, all tests stay green, behavior unchanged | open |
 | 18 | Current design artifacts for easier changes of the user interface | 1–17 | Every view of the app is shown, comparison with screenshots of the app, a new session finds and uses them on its own | open |
+| 19 | Check of the analysis against Chess.com, adjustments only after confirmation by the user | 1–18 | Accuracy on several hundred games, move classes on games that the user reviewed on Chess.com, report with deviations and proposals | open |
 
-After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 16, 14, 15, 17 and 18 follow in this order.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 20, 16, 14, 15, 17, 18 and 19 follow in this order.
+
+**Profile pictures (work package 20)**
+
+- **Source:** The field `avatar` of `https://api.chess.com/pub/player/{name}`. It is missing for players without a picture, then the app shows its own neutral symbol in the color of the side.
+- **Where:** Player rows beside the board and the head of the game list. In the list itself only if it stays fluent and causes few requests.
+- **Sparing:** Only for games from Chess.com, one request after another, never before the game itself, cache on disk with a size limit and an expiry date.
+- **Safe:** Only https and only the hosts of Chess.com (`chesscomfiles.com` for images), limits for file size and dimensions, only bitmap formats. A picture that cannot be read counts as missing.
+- **Setting:** Profile pictures can be switched off. Pictures are never part of the repo, of packages or of saved PGN files.
+- **Check first (state 2026-12-23):** The address is in the PubAPI, but the image server `images.chesscomfiles.com` answered a plain request with 403 and a bot check. Test with the app itself on desktop, phone and in the browser. If the server refuses, the check is not bypassed (no faked browser identity): then the app shows its own symbol, and the user may choose own pictures for names.
 
 **App languages (work package 16)**
 
@@ -252,6 +264,15 @@ Every work package already records its part in bullet points, so that nothing is
 - **In the repo:** The files are in `.claude/design/`. The artifact on claude.ai is published from them, the same address stays.
 - **Used by Claude on its own:** A project skill in `.claude/skills/` loads for changes of the user interface. It says where the files are and how a change goes: first the page, then the OK of the user, then QML, then screenshots.
 - **Stays current:** `scripts/check.sh` reports when the generated files no longer match the app.
+
+**Check of the analysis against Chess.com (work package 19)**
+
+- **Accuracy, automatic:** The PubAPI contains the accuracy of games that were reviewed on Chess.com. Compare several hundred public games: ratings from beginner to grandmaster, all time controls, short and long games, wins, losses and draws. Few requests, one after another, nothing of it in the repo.
+- **Move classes, with the help of the user:** The PubAPI does not contain them. The user opens the review of about ten to twenty own games on Chess.com and passes on the classes, for example as screenshots. No automatic reading of the website. Counts per class and single moves are compared, above all brilliant, great, missed and theory.
+- **Also compared:** best move, evaluation at the critical moments, name of the opening.
+- **Report to the user:** mean deviation, bias and outliers per group, a table of class against class, causes, proposals with the effect on all games.
+- **Adjustments:** Only what the user confirms. Tune on one half of the games and check on the other, so that the rules do not only fit the sample. Exact equality cannot be reached, because the formula of Chess.com is secret.
+- **Known candidate:** Lasker–Bauer 1889, 15. Bxh7+, see the handover.
 
 ## Open
 

@@ -316,11 +316,11 @@ void TestGameAnalysis::countsForOldGameUntilChanged()
         analysis->start();
     });
     session.setGame(gameFromPgn(kFinished));
-    PositionAnalyzer analyzer([] {
+    AnalyzerPool analyzers([] {
         return std::make_unique<UciEngine>([](QObject *parent) { return new ProcessChannel(TEST_ENGINE, {}, parent); });
     }, AnalysisCache({}, 1'000'000));
     AnalysisSettings settings;
-    GameAnalysis tested(&session, &settings, &analyzer);
+    GameAnalysis tested(&session, &settings, &analyzers);
     analysis = &tested;
     moves = tested.moves();
     tested.start();
@@ -369,23 +369,26 @@ void TestGameAnalysis::countsCrashesPerPosition()
 
 void TestGameAnalysis::ignoresAnswerToReplacedRequest()
 {
-    AnalysisSetup setup(TEST_ENGINE);
-    const SearchSettings settings = searchSettings(AnalysisLevel::Fast);
+    // On its own, because GameAnalysis only expects results that it has asked for.
+    AnalyzerPool analyzers([] {
+        return std::make_unique<UciEngine>([](QObject *parent) { return new ProcessChannel(TEST_ENGINE, {}, parent); });
+    }, AnalysisCache({}, 1'000'000));
+    const SearchSettings settings = gameSearch(AnalysisLevel::Fast);
     const Position first;
     const Position second{.moves = {"e2e4"}};
     QList<int> depths; // The test engine reports the number of the search as its depth.
-    connect(&setup.analyzer, &PositionAnalyzer::finished, &setup.analyzer, [&](const Analysis &analysis) {
+    connect(&analyzers, &AnalyzerPool::finished, &analyzers, [&](const Analysis &analysis) {
         depths << analysis.depth;
     });
-    setup.analyzer.analyze(first, settings);
+    analyzers.analyze(first, settings);
     QVERIFY(QTest::qWaitFor([&] { return depths.size() == 1; }));
-    setup.analyzer.analyze(second, settings);
+    analyzers.analyze(second, settings);
     QVERIFY(QTest::qWaitFor([&] { return depths.size() == 2; }));
     QCOMPARE(depths, QList({1, 2}));
 
     // Both are known now, and the answer to the first one is on its way when the second request comes.
-    setup.analyzer.analyze(first, settings);
-    setup.analyzer.analyze(second, settings);
+    analyzers.analyze(first, settings);
+    analyzers.analyze(second, settings);
     QTest::qWait(20);
     QCOMPARE(depths, QList({1, 2, 2}));
 }
@@ -447,8 +450,8 @@ void TestGameAnalysis::lockEndsEverything()
     setup.analysis.start();
     QVERIFY(QTest::qWaitFor([&] { return setup.analysis.position().valid; }));
     QVERIFY(!setup.analysis.position().complete);
-    QSignalSpy updates(&setup.analyzer, &PositionAnalyzer::updated);
-    QSignalSpy results(&setup.analyzer, &PositionAnalyzer::finished);
+    QSignalSpy updates(&setup.analyzers, &AnalyzerPool::updated);
+    QSignalSpy results(&setup.analyzers, &AnalyzerPool::finished);
     setup.analysis.setLocked(true);
     QVERIFY(!setup.analysis.position().valid);
     QTest::qWait(50);
@@ -551,7 +554,7 @@ void TestGameAnalysis::lockPreventsEverything()
     setup.analysis.setLevel(GameAnalysis::Thorough);
     setup.analysis.start();
     setup.session.goToEnd();
-    setup.analyzer.analyze({}, searchSettings(AnalysisLevel::Fast));
+    setup.analyzers.analyze({}, gameSearch(AnalysisLevel::Fast));
     QTest::qWait(50);
     QCOMPARE(setup.engines, 0);
     QCOMPARE(setup.analysis.state(), GameAnalysis::Idle);
@@ -600,7 +603,7 @@ void TestGameAnalysis::moreLinesDoNotChangeClasses()
     setup.settings.setLineCount(4);
     setup.session.setGame(gameFromPgn(kFinished));
     setup.analysis.setFollowsBoard(true);
-    QSignalSpy results(&setup.analyzer, &PositionAnalyzer::finished);
+    QSignalSpy results(&setup.analyzers, &AnalyzerPool::finished);
     QVERIFY(QTest::qWaitFor([&] { return results.size() == 2; })); // two variations for the class, then four
     const auto variations = [&](int i) { return results.at(i).constFirst().value<Analysis>().variations.size(); };
     QCOMPARE(variations(0), 2);
@@ -669,8 +672,8 @@ void TestGameAnalysis::showsDownloadAndChangesTheEngine()
     QCOMPARE(settings.engines().constFirst().text, "Kompakt (Download 7,3 MB)");
     QCOMPARE(settings.engine(), "lite");
     GameSession session;
-    PositionAnalyzer analyzer([&] { return settings.createEngine(); }, AnalysisCache({}, 1000));
-    GameAnalysis analysis(&session, &settings, &analyzer);
+    AnalyzerPool analyzers([&] { return settings.createEngine(); }, AnalysisCache({}, 1000));
+    GameAnalysis analysis(&session, &settings, &analyzers);
     session.setGame(gameFromPgn(kFinished));
     analysis.start();
     QCOMPARE(analysis.download(), -1.0);
@@ -747,8 +750,8 @@ void TestGameAnalysis::settingsReachTheEngine()
     settings.setThreads(2);
     settings.setMemory(256);
     GameSession session;
-    PositionAnalyzer analyzer([&] { return std::make_unique<Recording>(&searches); }, AnalysisCache({}, 1000));
-    GameAnalysis analysis(&session, &settings, &analyzer);
+    AnalyzerPool analyzers([&] { return std::make_unique<Recording>(&searches); }, AnalysisCache({}, 1000));
+    GameAnalysis analysis(&session, &settings, &analyzers);
     analysis.setFollowsBoard(true);
     QVERIFY(QTest::qWaitFor([&] { return !searches.isEmpty(); }));
     QCOMPARE(searches.constFirst(), (EngineOptions{.threads = 2, .hashMb = 256, .multiPv = 2}));
@@ -803,7 +806,7 @@ void TestGameAnalysis::rememberedResultsArriveTogether()
     QVERIFY(setup.analysis.positionCount() > 150);
 
     setup.session.setGame(game);
-    QSignalSpy results(&setup.analyzer, &PositionAnalyzer::finished);
+    QSignalSpy results(&setup.analyzers, &AnalyzerPool::finished);
     QSignalSpy progress(&setup.analysis, &GameAnalysis::progressChanged);
     setup.analysis.start();
     QVERIFY(setup.waitFor(GameAnalysis::Finished));
