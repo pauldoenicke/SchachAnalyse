@@ -41,3 +41,5 @@ QString materialText(const core::MaterialGain &material);
 // Is this gain exactly the piece that the move captures? Otherwise it is only the final result of several moves.
 bool isCapturedPiece(const core::MaterialGain &material, const core::MoveInPosition &capture);
 QString squareName(core::Square square);
+// Up to twelve as a word: drei. For sentences that are about more than one thing.
+QString numberWord(int number);

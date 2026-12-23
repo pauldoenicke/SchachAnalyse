@@ -59,20 +59,25 @@ QString sideText(core::Color color, const core::GameSummary::Side &side)
     const int count = side.problemCount;
     switch (*side.problem) {
     case Problem::LostMaterial:
-        return Text::tr("Das häufigste Problem von %1: Mit %n Zügen ging unnötig Material verloren.", "%1: side, always at least two", count)
-            .arg(name);
+        return Text::tr("Das häufigste Problem von %1: Mit %2 Zügen ging unnötig Material verloren.",
+                        "%1: side, %2: number as a word, always at least two", count)
+            .arg(name, numberWord(count));
     case Problem::MissedMaterial:
-        return Text::tr("Das häufigste Problem von %1: %n Gelegenheiten, Material zu gewinnen, blieben ungenutzt.", "%1: side, always at least two", count)
-            .arg(name);
+        return Text::tr("Das häufigste Problem von %1: %2 Gelegenheiten, Material zu gewinnen, blieben ungenutzt.",
+                        "%1: side, %2: number as a word with a capital letter, always at least two", count)
+            .arg(name, asSentence(numberWord(count)));
     case Problem::MissedMate:
-        return Text::tr("Das häufigste Problem von %1: Ein erzwungenes Matt blieb %n Mal ungenutzt.", "%1: side, always at least two", count)
-            .arg(name);
+        return Text::tr("Das häufigste Problem von %1: Ein erzwungenes Matt blieb %2 Mal ungenutzt.",
+                        "%1: side, %2: number as a word, always at least two", count)
+            .arg(name, numberWord(count));
     case Problem::KingInDanger:
-        return Text::tr("Das häufigste Problem von %1: %n Züge brachten den eigenen König in Gefahr.", "%1: side, always at least two", count)
-            .arg(name);
+        return Text::tr("Das häufigste Problem von %1: %2 Züge brachten den eigenen König in Gefahr.",
+                        "%1: side, %2: number as a word with a capital letter, always at least two", count)
+            .arg(name, asSentence(numberWord(count)));
     case Problem::SlowDevelopment:
-        return Text::tr("Das häufigste Problem von %1: %n Züge gingen für die Entwicklung verloren.", "%1: side, always at least two", count)
-            .arg(name);
+        return Text::tr("Das häufigste Problem von %1: %2 Züge gingen für die Entwicklung verloren.",
+                        "%1: side, %2: number as a word with a capital letter, always at least two", count)
+            .arg(name, asSentence(numberWord(count)));
     }
     return {};
 }

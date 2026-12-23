@@ -3,12 +3,14 @@
 
 #include "core/coach/consequences.h"
 #include "core/coach/drawbacks.h"
+#include "core/coach/endgame_king.h"
 #include "core/coach/loose_piece.h"
 #include "core/coach/plans.h"
 #include "core/coach/played_line.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <span>
 
 namespace core {
@@ -21,6 +23,7 @@ constexpr std::size_t kLastExchange = 2;
 constexpr int kMuchFaster = 2;
 // Centipawns between the material and the score
 constexpr int kCompensation = 250;
+constexpr int kMuch = 300;
 
 // The score of a position counts the moves until mate from there. After the best move there is one less.
 Score afterBestMove(const Score &score, Color player)
@@ -148,9 +151,11 @@ private:
     {
         if (punish([](const Reason &reply) { return isDecisive(reply.motif); }) || !isWeak(moveClass_))
             return std::nullopt;
-        const std::vector<Reason> consequences = newConsequences(played_, best_, opponent(), after_.score);
+        // If the game is over, the opponent has no reply that could be named.
+        const std::vector<Reason> consequences = line_.continuation().empty()
+            ? std::vector<Reason>{} : newConsequences(played_, best_, opponent(), after_.score);
         for (const Motif motif : {Motif::LaterGain, Motif::KingHunt}) {
-            if (const Reason *found = reasonWith(consequences, motif)) {
+            if (const Reason *found = reasonWith(consequences, motif); found && !isTooLittle(*found)) {
                 blame(*found);
                 return std::nullopt;
             }
@@ -159,8 +164,10 @@ private:
             return std::nullopt;
         if (const std::optional<Reason> weakened = findWeakenedKing(line_))
             return weakened;
-        if (!consequences.empty()) {
-            blame(consequences.front());
+        const auto other =
+            std::ranges::find_if(consequences, [&](const Reason &reason) { return !isTooLittle(reason); });
+        if (other != consequences.end()) {
+            blame(*other);
             return std::nullopt;
         }
         const bool isCapture = !line_.continuation().empty() && line_.after().pieceAt(line_.continuation().front().to);
@@ -205,7 +212,7 @@ private:
             const bool isExpected = motif == Motif::Capture
                 && (reply.isRecapture() || (!best_.continuation().empty() && best_.continuation().front() == reply.move()));
             const bool comesAnyway = isMate(motif) ? !allowsMate(before_.score, after_.score, player()) : wouldHappenAnyway(effect);
-            if (!counts(effect) || isExpected || comesAnyway)
+            if (!counts(effect) || isExpected || comesAnyway || isTooLittle(effect))
                 continue;
             blame(effect);
             return true;
@@ -217,6 +224,19 @@ private:
     bool wouldHappenAnyway(const Reason &effect) const
     {
         return effect.material.worth > 0 && effect.material.worth <= worthWonIn(best_, effect.player);
+    }
+
+    // If only pawns fall but much more is lost, something else has gone wrong. In an endgame, a pawn may decide.
+    bool isTooLittle(const Reason &reason) const
+    {
+        const bool isPlainGain = reason.motif == Motif::CapturedLoosePiece || reason.motif == Motif::MaterialGain
+            || reason.motif == Motif::LaterGain;
+        const MaterialGain &gain = reason.material;
+        const Centipawns *before = std::get_if<Centipawns>(&before_.score);
+        const Centipawns *after = std::get_if<Centipawns>(&after_.score);
+        if (!isPlainGain || gain.worth == 0 || gain.worth != gain.pawns || !before || !after || isEndgame(line_.before()))
+            return false;
+        return std::abs(before->value - after->value) > std::max(kMuch, 200 * gain.worth);
     }
 
     // Whoever stands much worse than his pieces are worth has paid for them, so it would be wrong to say he won them.
@@ -236,6 +256,9 @@ private:
         std::vector<Reason> consequences = consequencesOf(line, side);
         const std::vector<Reason> known = consequencesOf(other, side);
         std::erase_if(consequences, [&](const Reason &reason) {
+            // The other line does the same at once.
+            if (reason.motif == Motif::LaterThreat && other.moved() == reason.pieces.front())
+                return true;
             if (reason.motif == Motif::LaterGain) {
                 const bool atOnce = reason.move->move == line.move() && reason.move->position.repeats(line.before());
                 return reason.material.worth <= worthWonIn(other, side) || !isPlausible(reason, line, score)

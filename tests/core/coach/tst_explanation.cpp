@@ -66,6 +66,9 @@ private slots:
     void slowerMate();
     void visibleGainBeforeLongMate();
     void missedWinByStalemate();
+    void lastPieceTakenWithStalemate();
+    void pawnIsNotTheWholeStory();
+    void sameThreatAtOnce();
     void lossThatWouldHappenAnyway();
     void drawByRepetition();
     void onlyFinishedGames();
@@ -358,6 +361,45 @@ void TestExplanation::missedWinByStalemate()
     QCOMPARE(stalemate.reasons.front().motif, Motif::Stalemate);
     QVERIFY(stalemate.better);
     QCOMPARE(stalemate.better->reason.motif, Motif::Checkmate);
+}
+
+// Nobody can reply any more, so there is no punishment to name.
+void TestExplanation::lastPieceTakenWithStalemate()
+{
+    const MoveExplanation stalemate =
+        explainSingle("7k/7P/5Kn1/8/8/8/PP6/8 w - - 0 40", "f6g6", "cp 800 alt cp 800 pv a2a4 g6h4 a4a5 h4f3", "");
+    QCOMPARE(stalemate.moveClass, MoveClass::Blunder);
+    QCOMPARE(stalemate.reasons.front().motif, Motif::Stalemate);
+    QVERIFY(!stalemate.punishment);
+    QVERIFY(stalemate.better);
+    // Here the last move also gives Black a passed pawn, which no longer matters.
+    const MoveExplanation passed =
+        explainSingle("7k/8/6K1/8/p1B5/N1n5/1P6/8 w - - 0 40", "b2c3", "cp 900 alt cp 900 pv a3c2 c3d1 b2b4 a4b3", "");
+    QCOMPARE(passed.reasons.front().motif, Motif::Stalemate);
+    QVERIFY(!passed.punishment);
+}
+
+// 15... Qf5 in the Evergreen Game loses a pawn on d3, but the queen that gets chased costs much more.
+void TestExplanation::pawnIsNotTheWholeStory()
+{
+    const auto afterQueenMove = [](const char *after) {
+        return explainSingle("1r2k2r/pbppnppp/1bn3q1/4P3/Q1B1N3/B1Pp1N2/P4PPP/R3R1K1 b k - 0 15", "g6f5",
+                             "cp 242 alt cp 284 pv d3d2 e4d2 c6d8 d2e4 b7c6 a4c2 d8e6 c4d3 g6h5 f3d4 b6d4 c3d4", after);
+    };
+    const MoveExplanation much = afterQueenMove("cp 693 pv c4d3 f5e6 e4g5 e6h6 a1d1 e8g8 d3h7 g8h8 d1d7");
+    QCOMPARE(much.punishment->reason.motif, Motif::LaterThreat);
+    QCOMPARE(writeUci(much.punishment->reason.move->move), "e4g5");
+    const MoveExplanation little = afterQueenMove("cp 480 pv c4d3 f5e6 e4g5 e6h6 a1d1 e8g8 d3h7 g8h8 d1d7");
+    QCOMPARE(little.punishment->reason.motif, Motif::CapturedLoosePiece);
+}
+
+// 29. Qe5 attacks the knight at once. That the better 29. Qc7+ does so later explains nothing.
+void TestExplanation::sameThreatAtOnce()
+{
+    const MoveExplanation explanation =
+        explainSingle("4q3/p5kp/1p2Pnp1/3p4/2pP1Q2/1nP3N1/1B4PP/6K1 w - - 0 29", "f4e5",
+                      "cp 544 alt cp 307 pv f4c7 g7h8 c7e5 h8g7 b2a3 b3a5 e5c7", "cp 307 pv h7h6 e5c7 g7g8 c7d6 b6b5 d6e5 g8g7");
+    QVERIFY(explanation.better->reason.motif != Motif::LaterThreat);
 }
 
 void TestExplanation::lossThatWouldHappenAnyway()

@@ -317,6 +317,12 @@ void TestMotifs::inSinglePositions_data()
         {"rooks on one file", "3r2k1/5ppp/8/8/8/8/3R1PPP/R5K1 w - - 0 1", "a1d1 d8d2 d1d2", Motif::DoubledRooks, "wRd1 wRd2"},
         {"rooks on two files", "3r2k1/5ppp/8/8/8/8/3R1PPP/R5K1 w - - 0 1", "a1a7 d8d2", Motif::DoubledRooks, kNone},
         {"queen looks at the king", "r5k1/5ppp/8/8/8/8/5PPP/R2Q2K1 w - - 0 1", "d1g4 a8d8", Motif::AimsAtKing, kNone},
+        {"rook that could take its attacker", "r3k3/6pp/R1p1pq2/1b6/1P1PP2b/1p3P2/1N3P2/2B2RK1 b - - 0 22", "a8c8 a6a1", Motif::EscapedAttack,
+         kNone},
+        {"knight that is traded at once", "rn2k2r/2p1qpp1/p2bpn1p/Pp1p1b2/1P1P4/2P1PN1P/3N1PP1/R1BQKB1R w KQkq - 2 10",
+         "f3e5 d6e5 d4e5 f6e4", Motif::AimsAtKing, kNone},
+        {"knight that stays", "rn2k2r/2p1qpp1/p2bpn1p/Pp1p1b2/1P1P4/2P1PN1P/3N1PP1/R1BQKB1R w KQkq - 2 10",
+         "f3e5 e8g8 f1d3 f5d3", Motif::AimsAtKing, "wNe5 bKe8"},
         {"queen looks at two squares", "r5k1/5ppp/8/8/8/3B4/5PPP/R2Q2K1 w - - 0 1", "d1h5 a8d8", Motif::AimsAtKing, "wQh5 bKg8"},
         {"pawn storm", "r4rk1/ppp2ppp/8/8/8/5P2/PPP3PP/1KR4R w - - 0 21", "g2g4 a8d8", Motif::PawnStorm, "wPg4 bKg8"},
         {"pawn in front of the own king", "r4rk1/ppp2ppp/8/8/8/5P2/PPP3PP/2R2RK1 w - - 0 21", "g2g4 a8d8", Motif::PawnStorm, kNone},
@@ -395,6 +401,15 @@ void TestMotifs::consequences_data()
         {"mate that is no longer possible", "6k1/5ppp/8/8/8/8/P4PPP/3QR1K1 b - - 0 1", "g7g6 a2a3 g8g7 d1d3 g7f8", false, Motif::LaterMateThreat,
          kNone},
         {"several checks", "r3k3/8/8/8/8/8/3Q4/4K3 b - - 0 1", "a8a7 d2e3 e8d8 e3a7", false, Motif::KingHunt, kNone},
+        // Black only offers the queens, and White has one check to answer.
+        {"check that trades queens", "rn2kb1r/p3qppp/2p2n2/1N2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 10",
+         "e7b4 b3b4 f8b4 c2c3 c6b5 c4b5 e8e7", true, Motif::KingHunt, kNone},
+        {"two checks with quiet moves between them", "4q3/p5kp/1p2Pnp1/3p4/2pP1Q2/1nP3N1/1B4PP/6K1 w - - 0 29",
+         "f4c7 g7h8 c7e5 h8g7 b2a3 b3a5 e5c7", true, Motif::KingHunt, kNone},
+        {"check that trades pieces does not count", "4k3/8/1b6/8/8/3N4/8/R5QK w - - 0 1", "a1a8 e8d7 d3c5 b6c5 g1g4 d7d6 a8a1 d6e5",
+         true, Motif::KingHunt, kNone},
+        {"sacrifices that draw the king out", "1r2k1r1/pbppnp1p/1bn2P2/8/Q7/B1PB1q2/P4PPP/3RR1K1 w - - 0 20",
+         "e1e7 c6e7 a4d7 e8d7 d3f5 d7e8 f5d7 e8f8", true, Motif::KingHunt, "bKe8 e1e7"},
         {"king that gets no rest", "4k3/8/8/8/8/8/3Q4/4K3 b - - 0 1", "e8f8 d2d8 f8f7 d8d7 f7f6 d7d6", false, Motif::KingHunt,
          "bKf8 d2d8"},
         {"castling that is lost", "r3k2r/pp3ppp/8/8/8/3Q4/PP3PPP/4K3 b kq - 0 1", "h7h6 d3b5 e8f8 b5b7", false,
@@ -407,6 +422,7 @@ void TestMotifs::consequences_data()
          Motif::LaterPassedPawn, "wPg6 f5g6"},
         {"only kings and pawns", "4k3/pp3p2/4p3/3n4/8/1B6/PP3P2/4K3 b - - 0 1", "a7a6 b3d5 e6d5 e1e2 e8e7", false,
          Motif::LaterPawnEndgame, "e6d5"},
+        {"last piece, but stalemate", "7k/7P/5Kn1/8/8/8/PP6/8 w - - 0 40", "f6g6", true, Motif::LaterPawnEndgame, kNone},
         {"knights stay on the board", "4k3/pp3p2/4p3/3n4/8/1B6/PP3P2/4K3 b - - 0 1", "a7a6 e1e2 e8e7 e2d2", false,
          Motif::LaterPawnEndgame, kNone},
         {"king that comes in", "8/pp4k1/8/8/3K4/8/PP6/8 b - - 0 1", "g7g8 d4d5 g8f7 d5d6 f7f6 d6d7 f6f7 d7c7", false,
@@ -509,6 +525,10 @@ void TestMotifs::lostTime()
 
 void TestMotifs::materialAlongTheLine()
 {
+    // 12. O-O-O: the pawn on b5 was taken before, so it is no part of what follows. Knight and bishop are an even trade.
+    const std::vector<Reason> later = consequencesOf(lineOf(readAnalyzedGame("opera"), 23), Color::White);
+    QCOMPARE(later.front().motif, Motif::LaterGain);
+    QCOMPARE(later.front().material, (MaterialGain{.worth = 4, .rooks = -1, .queens = 1}));
     const auto gain = [](const char *fen, const char *line) {
         const Position position = positionFromFen(fen);
         const std::vector<Move> moves = movesFrom(position, line);

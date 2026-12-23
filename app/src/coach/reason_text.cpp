@@ -35,6 +35,7 @@ private:
     QString piece(int index, Role role) const { return pieceOnSquare(reason_.pieces[index], role); }
     QString alone(int index, Role role) const { return pieceAlone(reason_.pieces[index].piece.type, role); }
     QString square(int index) const { return squareName(reason_.pieces[index].square); }
+    QString number() const { return numberWord(reason_.number); }
     QString file(int index) const { return square(index).first(1); }
     QString player() const { return sideName(reason_.player); }
     QString opponent() const { return sideName(opponentOf(reason_)); }
@@ -78,8 +79,11 @@ QString Sentence::text() const
         if (reason_.number == 1)
             return tr("Das Matt im nächsten Zug ist nicht mehr zu verhindern.");
         return variant_ % 2 == 0
-            ? tr("%1 setzt jetzt in spätestens %n Zügen matt.", "%1: side, always at least two moves", reason_.number).arg(player())
-            : tr("Das Matt ist nicht mehr abzuwenden, es dauert höchstens noch %n Züge.", "always at least two", reason_.number);
+            ? tr("%1 setzt jetzt in spätestens %2 Zügen matt.", "%1: side, %2: number as a word, always at least two", reason_.number)
+                  .arg(player(), number())
+            : tr("Das Matt ist nicht mehr abzuwenden, es dauert höchstens noch %1 Züge.",
+                 "%1: number as a word, always at least two", reason_.number)
+                  .arg(number());
     case Motif::Sacrifice: return sacrifice();
     case Motif::OnlyLegalMove:
         return variant_ % 2 == 0 ? tr("%1 hat keinen anderen legalen Zug.").arg(player())
@@ -219,21 +223,23 @@ QString Sentence::text() const
         return tr("Danach dringt der König von %1 bis %2 vor, im Endspiel ist er eine starke Figur.", "%1: side, %2: square")
             .arg(player(), square(0));
     case Motif::MoreDevelopment:
-        return tr("%1 hat danach mehr Figuren im Spiel, bei %2 warten noch %n Springer und Läufer auf ihren Ausgangsfeldern.",
-                  "%1 and %2: sides, number of knights and bishops together, always at least two", reason_.number)
-            .arg(player(), opponent());
+        return tr("%1 hat danach mehr Figuren im Spiel, bei %2 stehen noch %3 Leichtfiguren (Springer und Läufer) auf ihren "
+                  "Ausgangsfeldern.",
+                  "%1 and %2: sides, %3: number as a word, always at least two", reason_.number)
+            .arg(player(), opponent(), number());
     case Motif::GainedTime:
-        return tr("%1 gewinnt danach Zeit: %2 muss %n Mal eine angegriffene Figur retten, zuerst nach %3.",
-                  "%1 and %2: sides, %3: move, always at least two times", reason_.number)
-            .arg(player(), opponent(), move());
+        return tr("%1 gewinnt danach Zeit: %2 muss %3 Mal eine angegriffene Figur retten, zuerst nach %4.",
+                  "%1 and %2: sides, %3: number as a word, always at least two, %4: move", reason_.number)
+            .arg(player(), opponent(), number(), move());
     case Motif::OfferedPawn: return tr("%1 bietet %2 als Opfer an.", "%1: side, %2: pawn as object").arg(player(), piece(0, Role::Object));
     case Motif::NewPassedPawn:
         return tr("%1 ist jetzt ein Freibauer, den kein gegnerischer Bauer mehr aufhalten kann.").arg(piece(0, Role::Subject));
     case Motif::AdvancedPassedPawn:
         return reason_.number == 1
             ? tr("Der Freibauer auf %1 steht direkt vor der Umwandlung.").arg(square(0))
-            : tr("Der Freibauer auf %1 braucht nur noch %n Züge bis zur Umwandlung.", "%1: square, always at least two moves", reason_.number)
-                  .arg(square(0));
+            : tr("Der Freibauer auf %1 braucht nur noch %2 Züge bis zur Umwandlung.",
+                 "%1: square, %2: number as a word, always at least two", reason_.number)
+                  .arg(square(0), number());
     case Motif::KingSupportsPawn: return tr("Der König unterstützt jetzt den Freibauern auf %1.").arg(square(1));
     case Motif::StopsPassedPawn:
         return tr("%1 stellt sich dem Freibauern auf %2 in den Weg.", "%1: piece as subject, %2: square").arg(piece(0, Role::Subject), square(1));
@@ -299,9 +305,9 @@ QString Sentence::text() const
     case Motif::LostCastling:
         return tr("%1 darf nun nicht mehr rochieren und muss den König anders in Sicherheit bringen.").arg(player());
     case Motif::LostTime:
-        return tr("%1 zieht erneut, während noch %n Springer und Läufer auf ihren Ausgangsfeldern warten.",
-                  "%1: piece as subject, number of knights and bishops together, always at least two", reason_.number)
-            .arg(piece(0, Role::Subject));
+        return tr("%1 zieht erneut, während noch %2 Leichtfiguren (Springer und Läufer) auf ihren Ausgangsfeldern stehen.",
+                  "%1: piece as subject, %2: number as a word, always at least two", reason_.number)
+            .arg(piece(0, Role::Subject), number());
     case Motif::DoubledPawns:
         return tr("Nach %1 stehen zwei Bauern von %2 hintereinander auf der %3-Linie und können sich nicht gegenseitig decken.",
                   "%1: move, %2: side, %3: letter of the file")
@@ -359,9 +365,9 @@ QString Sentence::continued() const
         return tr("Zugleich kontrolliert %1 das Zentrumsfeld %2.", "%1: pronoun as subject, %2: square")
             .arg(pronoun, squareName(*reason_.square));
     case Motif::LostTime:
-        return tr("Damit zieht %1 erneut, während noch %n Springer und Läufer auf ihren Ausgangsfeldern warten.",
-                  "%1: pronoun as subject, number of knights and bishops together, always at least two", reason_.number)
-            .arg(pronoun);
+        return tr("Damit zieht %1 erneut, während noch %2 Leichtfiguren (Springer und Läufer) auf ihren Ausgangsfeldern stehen.",
+                  "%1: pronoun as subject, %2: number as a word, always at least two", reason_.number)
+            .arg(pronoun, number());
     default: return {};
     }
 }
@@ -477,8 +483,10 @@ QString Sentence::standing() const
 QString Sentence::worseStanding() const
 {
     // Without a reply, the game is over.
-    if (!reason_.move)
-        return tr("Damit vergibt %1 einen Teil der eigenen Chancen.").arg(player());
+    if (!reason_.move) {
+        return reason_.before == Standing::Won ? tr("Damit ist der Gewinn weg.")
+                                               : tr("Damit vergibt %1 einen Teil der eigenen Chancen.").arg(player());
+    }
     if (reason_.before == reason_.after) {
         switch (reason_.after) {
         case Standing::Won:

@@ -33,14 +33,15 @@ int materialBalance(const Position &position, Color player);
 struct GainAlongLine
 {
     MaterialGain gain;
-    int start = 0; // balance that the gain is compared with
+    int start = 0; // balance before the exchange in which the line begins, which the gain is compared with
     std::size_t position = 0; // the first one in which the player is ahead
     std::vector<std::size_t> quiet = {}; // positions in which no exchange is open
 };
 
 // What the player certainly wins on the way through these positions. Only positions count in which no exchange
 // is open, and the smallest gain after the first one applies. earlier: positions before the line, the last one
-// directly before it. If the player had more in one of them, he only takes back what he had lost.
+// directly before it. If the player had more in one of them, he only takes back what he had lost. The gain itself only
+// counts what is captured in the line and in an exchange that is still running.
 GainAlongLine gainAlong(std::span<const Position> line, std::span<const Position> earlier, Color player);
 
 // The most that the side wins until this position of the line and then keeps until its end, although something may be

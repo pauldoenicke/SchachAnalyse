@@ -140,7 +140,7 @@ std::optional<Reason> findAimAtKing(const PlayedLine &line)
     const PlacedPiece moved = line.moved();
     const PlacedPiece king{{line.opponent(), PieceType::King}, line.after().kingSquare(line.opponent())};
     if (moved.piece.type == PieceType::Pawn || moved.piece.type == PieceType::King || line.captured() || line.after().inCheck()
-        || isEndgame(line.after()) || isLoose(line.after(), moved.square))
+        || isEndgame(line.after()) || isLoose(line.after(), moved.square) || line.isTakenSoon())
         return std::nullopt;
     const std::vector<Square> around = attackedSquares(line.after(), king.square);
     const auto aimed = [&](const Position &position, Square from) {
@@ -157,7 +157,7 @@ std::optional<Reason> findCentralKnight(const PlayedLine &line)
     const auto isMiddle = [](int value) { return value == 3 || value == 4; };
     const bool isCentral = isMiddle(moved.square.file()) && isMiddle(moved.square.rank());
     if (moved.piece.type != PieceType::Knight || !isCentral || line.captured() || isLoose(line.after(), moved.square)
-        || (!line.continuation().empty() && line.continuation().front().to == moved.square))
+        || line.isTakenSoon())
         return std::nullopt;
     return Reason{.motif = Motif::CentralKnight, .player = line.player(), .pieces = {moved}};
 }

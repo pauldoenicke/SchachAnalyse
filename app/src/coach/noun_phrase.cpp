@@ -166,20 +166,20 @@ QString materialText(const core::MaterialGain &material)
 {
     QStringList won;
     QStringList given;
-    const auto add = [&](int count, const QString &one, const QString &two, const QString &several) {
+    const auto add = [&](int count, const QString &one, const QString &several) {
         if (count != 0)
-            (count > 0 ? won : given) << (std::abs(count) == 1 ? one : std::abs(count) == 2 ? two : several);
+            (count > 0 ? won : given) << (std::abs(count) == 1 ? one : several.arg(numberWord(std::abs(count))));
     };
-    add(material.queens, Phrase::tr("eine Dame", "object, won material"), Phrase::tr("zwei Damen", "object, won material"),
-        Phrase::tr("%n Damen", "object, always at least three", std::abs(material.queens)));
-    add(material.rooks, Phrase::tr("einen Turm", "object, won material"), Phrase::tr("zwei Türme", "object, won material"),
-        Phrase::tr("%n Türme", "object, always at least three", std::abs(material.rooks)));
-    add(material.bishops, Phrase::tr("einen Läufer", "object, won material"), Phrase::tr("zwei Läufer", "object, won material"),
-        Phrase::tr("%n Läufer", "object, always at least three", std::abs(material.bishops)));
-    add(material.knights, Phrase::tr("einen Springer", "object, won material"), Phrase::tr("zwei Springer", "object, won material"),
-        Phrase::tr("%n Springer", "object, always at least three", std::abs(material.knights)));
-    add(material.pawns, Phrase::tr("einen Bauern", "object, won material"), Phrase::tr("zwei Bauern", "object, won material"),
-        Phrase::tr("%n Bauern", "object, always at least three", std::abs(material.pawns)));
+    add(material.queens, Phrase::tr("eine Dame", "object, won material"),
+        Phrase::tr("%1 Damen", "object, %1: number as a word, always at least two", std::abs(material.queens)));
+    add(material.rooks, Phrase::tr("einen Turm", "object, won material"),
+        Phrase::tr("%1 Türme", "object, %1: number as a word, always at least two", std::abs(material.rooks)));
+    add(material.bishops, Phrase::tr("einen Läufer", "object, won material"),
+        Phrase::tr("%1 Läufer", "object, %1: number as a word, always at least two", std::abs(material.bishops)));
+    add(material.knights, Phrase::tr("einen Springer", "object, won material"),
+        Phrase::tr("%1 Springer", "object, %1: number as a word, always at least two", std::abs(material.knights)));
+    add(material.pawns, Phrase::tr("einen Bauern", "object, won material"),
+        Phrase::tr("%1 Bauern", "object, %1: number as a word, always at least two", std::abs(material.pawns)));
     if (won.isEmpty())
         return Phrase::tr("Material", "object, won material that cannot be named exactly");
     if (given.isEmpty())
@@ -192,6 +192,24 @@ bool isCapturedPiece(const core::MaterialGain &material, const core::MoveInPosit
     const std::optional<core::Piece> piece = capture.position.pieceAt(capture.move.to);
     // Only en passant leaves the target square empty.
     return material == core::gainOf(piece ? piece->type : core::PieceType::Pawn);
+}
+
+QString numberWord(int number)
+{
+    switch (number) {
+    case 2: return Phrase::tr("zwei", "number inside a sentence");
+    case 3: return Phrase::tr("drei", "number inside a sentence");
+    case 4: return Phrase::tr("vier", "number inside a sentence");
+    case 5: return Phrase::tr("fünf", "number inside a sentence");
+    case 6: return Phrase::tr("sechs", "number inside a sentence");
+    case 7: return Phrase::tr("sieben", "number inside a sentence");
+    case 8: return Phrase::tr("acht", "number inside a sentence");
+    case 9: return Phrase::tr("neun", "number inside a sentence");
+    case 10: return Phrase::tr("zehn", "number inside a sentence");
+    case 11: return Phrase::tr("elf", "number inside a sentence");
+    case 12: return Phrase::tr("zwölf", "number inside a sentence");
+    default: return QString::number(number);
+    }
 }
 
 QString squareName(core::Square square)

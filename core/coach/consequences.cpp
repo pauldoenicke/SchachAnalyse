@@ -21,6 +21,7 @@ namespace {
 // Indices of positions in the line. Four moves of each side, further on a human does not see the connection.
 constexpr std::size_t kHorizon = 7;
 constexpr int kOpeningMoves = 14;
+constexpr int kManyChecks = 3;
 
 // One side of the line: its moves lead to every second position.
 class Side
@@ -116,14 +117,23 @@ std::optional<Reason> findKingHunt(const Side &side)
 {
     std::optional<std::size_t> first;
     int checks = 0;
+    int escapes = 0;
     for (std::size_t index = side.first(); index < side.end(); index += 2) {
         if (!side.position(index).inCheck())
             continue;
-        ++checks;
         first = first.value_or(index);
+        if (index + 1 < side.end()) {
+            const Move &answer = side.move(index + 1);
+            const bool kingMoves = answer.from == side.position(index).kingSquare(side.other());
+            // A check that only trades pieces drives nobody around.
+            if (!kingMoves && answer.to == side.move(index).to)
+                continue;
+            escapes += kingMoves;
+        }
+        ++checks;
     }
     // It has to begin with the first or second move, otherwise nobody sees the connection.
-    if (checks < 2 || *first > side.first() + 2)
+    if (checks < kManyChecks || escapes < kManyChecks - 1 || *first > side.first() + 2)
         return std::nullopt;
     const Position &position = side.position(*first);
     return Reason{.motif = Motif::KingHunt, .player = side.color(),
@@ -196,7 +206,10 @@ std::optional<Reason> findLaterPawnEndgame(const PlayedLine &line, const Side &s
     if (!hasPieces(line.before()))
         return std::nullopt;
     for (std::size_t index = 0; index < side.end(); ++index) {
-        if (!hasPieces(side.position(index)))
+        const Position &position = side.position(index);
+        const std::vector<PlacedPiece> own = piecesOf(position, side.color());
+        // Without a pawn, or if the game is over, there is nothing to win any more.
+        if (!hasPieces(position) && own.size() > 1 && !position.legalMoves().empty())
             return Reason{.motif = Motif::LaterPawnEndgame, .player = side.color(), .move = side.moveInPosition(index)};
     }
     return std::nullopt;

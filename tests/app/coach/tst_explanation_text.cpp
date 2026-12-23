@@ -68,14 +68,17 @@ void TestExplanationText::knownMoves_data()
         "Weiß opfert den Springer auf b5 und steht auch dann auf Gewinn, wenn Schwarz annimmt.");
     row("loss that follows later", "opera", 10, false,
         "Der Bauer schlägt auf b5 zurück. Nach Lxb5+ folgt kurz darauf Lxd7+, und unterm Strich gewinnt Weiß eine Dame und "
-        "einen Bauern für einen Turm und einen Läufer. Besser war Db4+, danach kommt der König von Weiß nicht mehr zur Ruhe und muss mehrere Schachs "
-        "aushalten.");
+        "einen Bauern für einen Turm und einen Läufer. Besser war Db4+: Damit ist der Springer auf f6 "
+        "nicht mehr gefesselt.");
+    row("gain without earlier captures", "opera", 12, true,
+        "Jeder andere Zug wäre deutlich schwächer gewesen. Mit der langen Rochade bringt Weiß den König aus der Mitte und den Turm "
+        "ins Spiel. Kurz darauf folgt Lxd7+, und unterm Strich gewinnt Weiß eine Dame für einen Turm.");
     row("gain that follows", "opera", 13, true,
         "Der Turm schlägt den Springer auf d7. Kurz darauf folgt Lxe7, und unterm Strich gewinnt Weiß eine Dame und einen "
         "Springer für einen Turm.");
     row("allowed mate", "opera", 15, false,
         "Der Springer schlägt den Läufer auf d7 und beendet damit das Schach. Danach erzwingt Weiß mit Db8+ das Matt in "
-        "spätestens 2 Zügen. Besser war Dxd7, das hätte das schnelle Matt verhindert.");
+        "spätestens zwei Zügen. Besser war Dxd7, das hätte das schnelle Matt verhindert.");
     row("offered pawn", "immortal", 4, false,
         "Das ist Eröffnungstheorie: King's Gambit Accepted: Bishop's Gambit, Bryan Countergambit. Der Bauer auf b5 nimmt den "
         "Läufer auf c4 ins Visier. Schwarz bietet den Bauern auf b5 als Opfer an.");
@@ -125,8 +128,11 @@ void TestExplanationText::missesAndGains_data()
         QTest::newRow(title) << QString(fen) << QString(move) << QString(before) << QString(after) << QString(text);
     };
     row("mate in one, but still a mate", "8/8/2pK4/2P4P/4p3/1Q2P1Q1/8/5k2 w - - 0 81", "h5h6", "mate 1 alt mate 1 pv b3d1",
-        "mate 2 pv f1e2 g3g2 e2e1 b3b1", "Das Matt ist nicht mehr abzuwenden, es dauert höchstens noch 2 Züge. Besser war Dd1# mit "
+        "mate 2 pv f1e2 g3g2 e2e1 b3b1", "Das Matt ist nicht mehr abzuwenden, es dauert höchstens noch zwei Züge. Besser war Dd1# mit "
         "sofortigem Matt.");
+    row("last piece taken with stalemate", "7k/7P/5Kn1/8/8/8/PP6/8 w - - 0 40", "f6g6", "cp 800 alt cp 800 pv a2a4 g6h4 a4a5 h4f3",
+        "cp 0", "Patt: Schwarz hat keinen legalen Zug mehr, die Partie endet remis. Damit ist der Gewinn weg. Besser war a4, auf Sh4 "
+        "folgt dann a5.");
     row("promotion", "6k1/5ppp/8/8/8/8/2p2PPP/5NK1 w - - 0 1", "f1d2", "cp 200 alt cp -900 pv f1e3 g8f8 e3c2 f8e7",
         "cp -900 pv h7h5 h2h4 c2c1q d2f1 c1c5 f1e3", "Nach h5 verwandelt Schwarz kurz darauf mit c1=D+ einen Bauern. Besser war "
         "Se3: Weiß gewinnt kurz darauf mit Sxc2 einen Bauern.");
@@ -171,11 +177,11 @@ void TestExplanationText::summaries()
     summary.keyMoment.reset();
     QCOMPARE(summaryText(opera.game, summary), QString());
     const std::pair<Problem, const char *> problems[] = {
-        {Problem::LostMaterial, "Mit 3 Zügen ging unnötig Material verloren."},
-        {Problem::MissedMaterial, "3 Gelegenheiten, Material zu gewinnen, blieben ungenutzt."},
-        {Problem::MissedMate, "Ein erzwungenes Matt blieb 3 Mal ungenutzt."},
-        {Problem::KingInDanger, "3 Züge brachten den eigenen König in Gefahr."},
-        {Problem::SlowDevelopment, "3 Züge gingen für die Entwicklung verloren."}};
+        {Problem::LostMaterial, "Mit drei Zügen ging unnötig Material verloren."},
+        {Problem::MissedMaterial, "Drei Gelegenheiten, Material zu gewinnen, blieben ungenutzt."},
+        {Problem::MissedMate, "Ein erzwungenes Matt blieb drei Mal ungenutzt."},
+        {Problem::KingInDanger, "Drei Züge brachten den eigenen König in Gefahr."},
+        {Problem::SlowDevelopment, "Drei Züge gingen für die Entwicklung verloren."}};
     for (const auto &[problem, text] : problems) {
         summary.black = {.moves = 20, .weakMoves = 5, .problem = problem, .problemCount = 3};
         QCOMPARE(summaryText(opera.game, summary), QStringLiteral("Das häufigste Problem von Schwarz: %1").arg(text));

@@ -203,7 +203,7 @@ flowchart LR
 
 **A claim must be proven** by the position and the engine's line. Otherwise the coach says something simpler. `PlayedLine` holds what is needed for that: the last positions before the move, the move, and at most ten half-moves of the continuation.
 
-- **Material at once** only counts in positions without an open exchange, and with the smallest gain after the first one. It is compared with the best of the last five positions, so taking back is not a gain.
+- **Material at once** only counts in positions without an open exchange, and with the smallest gain after the first one. It is compared with the best of the last five positions, so taking back is not a gain. The text only names what is captured in the line and in an exchange that is still running.
 - **Material later on** counts if one side still has it at the end of the line, with at least one more reply in between. It must happen within four moves, and the score has to agree: whoever stands 2.5 pawns worse than the pieces are worth has paid for them.
 - **Threats** are found by letting the same side move twice.
 - **Standing** divides the score into lost, worse, equal, better and won. The limits are 0.7 and 3 pawns.
@@ -222,6 +222,8 @@ flowchart LR
 | Weakened king | The reply is a check that was impossible before the pawn move |
 | Lost castling | The right is gone for good, and the opponent still has a queen |
 | Lost time | A developed piece moves again without need, two others wait at home, and the best move would have developed one or castled |
+| Escaped attack | The piece was really in danger, is safe now, and could not simply have taken its attacker |
+| Aim at the king, knight in the center | The piece is not taken within the next three moves |
 | Passed pawn | No pawn can stop it, and the opponent does not take it in the next three moves |
 | Escape square | A rook or queen of the opponent could give check on the first rank at once |
 | Prepared move or advance | The move was impossible before, or needs the protection. The engine plays it within its next three moves |
@@ -233,12 +235,12 @@ The remaining motifs are facts of the position, for example castling, developmen
 **Weak moves** answer three questions: what does the move do, what did the player overlook, what was better? `findMistake()` looks for the cause in this order and stops at the first one:
 
 1. The best reply mates soon or wins material at once.
-2. The opponent wins material later in the line, or hunts the king with several checks.
+2. The opponent wins material later in the line, or hunts the king with at least three checks. Checks that only trade pieces do not count.
 3. The reply is strong without winning anything yet, for example a threat, a pin or a sacrifice.
 4. Something arises in the line that does not arise after the best move: a threat of mate, an attack on a piece, a passed pawn, a lost endgame with only kings and pawns, a king that comes in, more developed pieces, pieces that have to run, a lost right to castle. `consequencesOf()` finds these for one line, and only the difference between the two lines counts.
 5. Smaller damage, and at last what the best reply does.
 
-If nothing can be proven, the text says how the standing changed and names the best reply. The reason for the better move is found the same way from the player's point of view. If it only stops the punishment, the text says so. Damage that the best move would not have avoided either is not blamed on the move.
+If only one or two pawns fall in the middlegame but much more is lost, the pawns are not named as the cause. If nothing can be proven, the text says how the standing changed and names the best reply. The reason for the better move is found the same way from the player's point of view. If it only stops the punishment, the text says so. Damage that the best move would not have avoided either is not blamed on the move.
 
 **Texts:** At most three sentences. Every sentence is a complete template in `tr()`, with a hint for translators about every placeholder if there are several. Pieces are inserted as complete phrases, for example „den Springer auf %1“, and the template only chooses the role: subject, object or recipient. A translation therefore never deals with German articles or cases. English gives all roles the same text, "the knight on %1", and every template may put its parts in another order. `asSentence()` adds the capital letter at the end. Where a whole sentence follows a colon, both parts are sentences of their own. The number of the move chooses between equivalent sentences, so the same move always gets the same text, and a series of quiet moves varies. `Coach` writes its texts again when the language changes. Names of openings are English, as in the list they come from.
 

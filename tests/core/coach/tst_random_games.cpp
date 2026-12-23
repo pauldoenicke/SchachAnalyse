@@ -5,12 +5,14 @@
 
 #include "core/coach/explanation.h"
 #include "core/coach/game_summary.h"
+#include "core/notation/fen.h"
 
 #include <QTest>
 
 #include <algorithm>
 #include <map>
 #include <random>
+#include <string>
 
 using namespace core;
 
@@ -19,6 +21,7 @@ namespace {
 constexpr int kGames = 60;
 constexpr int kMaxPlies = 90;
 constexpr int kLineLength = 8;
+constexpr int kEndgames = 12000;
 
 int balanceFor(const Position &position, Color player)
 {
@@ -46,7 +49,8 @@ std::optional<Choice> choose(const Position &position)
         int worst = 0;
         for (const Move &reply : replies)
             worst = std::max(worst, PlainBoard::worth(board.at(reply.to)));
-        const int balance = balanceFor(after, position.sideToMove()) - worst;
+        // Stalemate is worth nothing, however much is captured.
+        const int balance = replies.empty() ? 0 : balanceFor(after, position.sideToMove()) - worst;
         if (!best || balance > best->balance)
             best = Choice{move, balance};
     }
@@ -159,6 +163,67 @@ QString problemWith(const Claim &claim)
     }
 }
 
+// Checks everything that the explanation says. line: how the engine goes on after the move
+QString firstProblem(const MoveExplanation &explanation, const std::vector<Move> &line, const std::optional<Position> &earlier,
+                     std::map<Motif, int> &seen)
+{
+    const MoveInPosition &played = explanation.played;
+    std::vector<Claim> claims;
+    for (const Reason &reason : explanation.reasons)
+        claims.push_back({reason, played.position, played.move, line, earlier});
+    const auto add = [&](const std::optional<Alternative> &other, const std::optional<Position> &before) {
+        if (other)
+            claims.push_back({other->reason, other->first.position, other->first.move, other->continuation, before});
+    };
+    add(explanation.better, earlier);
+    add(explanation.punishment, played.position);
+    if (explanation.next)
+        add(explanation.next->move, explanation.next->reply ? explanation.next->reply->position : played.position);
+    for (const Claim &claim : claims) {
+        ++seen[claim.reason.motif];
+        const QString problem = problemWith(claim);
+        if (!problem.isEmpty()) {
+            return QStringLiteral("Motif %1 %2: %3").arg(static_cast<int>(claim.reason.motif))
+                .arg(problem, QString::fromStdString(claim.before.fen()));
+        }
+    }
+    return {};
+}
+
+// Both kings and a few other pieces, one king close to the edge. Empty if such a position is impossible.
+// bare: the king in the corner has a single piece left, and the other side only pawns.
+std::optional<Position> randomEndgame(std::mt19937 &random, bool bare)
+{
+    std::string board(64, '.');
+    const auto place = [&](char piece, int rank) {
+        const std::size_t square = 8 * rank + random() % 8;
+        if (board[square] == '.')
+            board[square] = piece;
+    };
+    if (bare) {
+        board[7] = 'k';
+        board[8 * (1 + random() % 2) + 5] = 'K';
+        board[8 * (random() % 3) + 6] = "nbr"[random() % 3];
+        for (unsigned count = 2 + random() % 4; count > 0; --count)
+            place(random() % 4 > 0 ? 'P' : 'p', 1 + random() % 6);
+    } else {
+        place('k', random() % 2);
+        place('K', random() % 4);
+        constexpr std::string_view kPieces = "QRBNPPPnbrppp";
+        for (unsigned count = 1 + random() % 4; count > 0; --count) {
+            const char piece = kPieces[random() % kPieces.size()];
+            place(piece, piece == 'P' || piece == 'p' ? 1 + random() % 6 : random() % 8);
+        }
+    }
+    std::string fen;
+    for (std::size_t square = 0; square < 64; ++square) {
+        if (square > 0 && square % 8 == 0)
+            fen += '/';
+        fen += board[square] == '.' ? '1' : board[square];
+    }
+    return readFen(fen + (random() % 4 > 0 ? " w - - 0 40" : " b - - 0 40")).position;
+}
+
 } // namespace
 
 class TestRandomGames : public QObject
@@ -167,6 +232,7 @@ class TestRandomGames : public QObject
 
 private slots:
     void claimsAreTrue();
+    void lastMoves();
 };
 
 void TestRandomGames::claimsAreTrue()
@@ -197,31 +263,11 @@ void TestRandomGames::claimsAreTrue()
         for (std::size_t ply = 1; ply < game.mainLine().size(); ++ply) {
             const std::optional<MoveExplanation> explanation = explainMove(game, ply, evaluations);
             QVERIFY(explanation);
-            std::vector<Claim> claims;
             std::optional<Position> earlier;
             if (ply > 1)
                 earlier = game.node(game.mainLine()[ply - 2]).position;
-            for (const Reason &reason : explanation->reasons) {
-                claims.push_back({reason, explanation->played.position, explanation->played.move,
-                                  evaluations[ply]->line, earlier});
-            }
-            const auto add = [&](const std::optional<Alternative> &other, const std::optional<Position> &before) {
-                if (other)
-                    claims.push_back({other->reason, other->first.position, other->first.move, other->continuation, before});
-            };
-            add(explanation->better, earlier);
-            add(explanation->punishment, explanation->played.position);
-            if (explanation->next) {
-                const std::optional<MoveInPosition> &reply = explanation->next->reply;
-                add(explanation->next->move, reply ? reply->position : explanation->played.position);
-            }
-            for (const Claim &claim : claims) {
-                ++seen[claim.reason.motif];
-                const QString problem = problemWith(claim);
-                QVERIFY2(problem.isEmpty(), qPrintable(QStringLiteral("Motif %1 %2: %3")
-                                                           .arg(static_cast<int>(claim.reason.motif))
-                                                           .arg(problem, QString::fromStdString(claim.before.fen()))));
-            }
+            const QString problem = firstProblem(*explanation, evaluations[ply]->line, earlier, seen);
+            QVERIFY2(problem.isEmpty(), qPrintable(problem));
         }
     }
     // Otherwise the test would prove nothing.
@@ -231,6 +277,54 @@ void TestRandomGames::claimsAreTrue()
     }
     qInfo("%d forks, %d pins, %d loose pieces, %d threats", seen[Motif::Fork], seen[Motif::Pin],
           seen[Motif::CapturedLoosePiece], seen[Motif::Threat] + seen[Motif::DoubleThreat]);
+}
+
+// The end of the game leaves the engine no line, and a forced reply hardly any choice. Every line may also be cut off.
+void TestRandomGames::lastMoves()
+{
+    std::mt19937 random(20261224);
+    std::map<Motif, int> seen;
+    std::map<Ending, int> endings;
+    int thrownAway = 0; // a weak move captures and ends the game with stalemate
+    int forced = 0;
+    for (int number = 0; number < kEndgames; ++number) {
+        const std::optional<Position> start = randomEndgame(random, number % 2 == 0);
+        if (!start || Game(*start).endingAt(Game::kStart) != Ending::None)
+            continue;
+        std::optional<Evaluation> before;
+        for (const Move &move : start->legalMoves()) {
+            Game game(*start);
+            const std::optional<Game::NodeId> id = game.play(move);
+            QVERIFY(id);
+            const Ending ending = game.endingAt(*id);
+            const Position after = game.node(*id).position;
+            if (ending == Ending::None && after.legalMoves().size() > 1)
+                continue;
+            ++endings[ending];
+            forced += ending == Ending::None;
+            game.setResult(Result::Draw);
+            if (!before)
+                before = evaluate(*start);
+            const std::optional<Evaluation> end = evaluationAtEnd(game, *id);
+            const Evaluation known = end ? *end : evaluate(after);
+            for (std::size_t length = 0; length <= known.line.size(); ++length) {
+                Evaluation shortened = known;
+                shortened.line.resize(length);
+                Evaluation best = *before;
+                best.line.resize(std::min(best.line.size(), length + 1));
+                const std::vector<std::optional<Evaluation>> evaluations{best, shortened};
+                const std::optional<MoveExplanation> explanation = explainMove(game, 1, evaluations);
+                QVERIFY(explanation);
+                thrownAway += ending == Ending::Stalemate && isWeak(explanation->moveClass) && start->pieceAt(move.to).has_value();
+                QVERIFY(summarize(game, evaluations));
+                const QString problem = firstProblem(*explanation, shortened.line, std::nullopt, seen);
+                QVERIFY2(problem.isEmpty(), qPrintable(problem));
+            }
+        }
+    }
+    for (const Ending ending : {Ending::Checkmate, Ending::Stalemate, Ending::InsufficientMaterial})
+        QVERIFY2(endings[ending] >= 50, qPrintable(QString::number(endings[ending])));
+    QVERIFY2(thrownAway >= 50 && forced >= 50, qPrintable(QStringLiteral("%1 %2").arg(thrownAway).arg(forced)));
 }
 
 QTEST_GUILESS_MAIN(TestRandomGames)

@@ -109,8 +109,8 @@ std::vector<Expected> expectations()
         {"mate in one", reasonWith(Motif::ForcedMate, 0, {.motif = {}, .player = White, .number = 1}),
          "Das Matt im nächsten Zug ist nicht mehr zu verhindern."},
         {"mate in three", reasonWith(Motif::ForcedMate, 0, {.motif = {}, .player = Black, .number = 3}),
-         "Schwarz setzt jetzt in spätestens 3 Zügen matt.",
-         "Das Matt ist nicht mehr abzuwenden, es dauert höchstens noch 3 Züge."},
+         "Schwarz setzt jetzt in spätestens drei Zügen matt.",
+         "Das Matt ist nicht mehr abzuwenden, es dauert höchstens noch drei Züge."},
         {"winning sacrifice", reasonWith(Motif::Sacrifice, 1, {.motif = {}, .player = White, .after = Won}),
          "Weiß opfert den Turm auf a1 und steht auch dann auf Gewinn, wenn Schwarz annimmt."},
         {"good sacrifice", reasonWith(Motif::Sacrifice, 1, {.motif = {}, .player = Black, .after = Better}),
@@ -182,7 +182,7 @@ std::vector<Expected> expectations()
         {"new passed pawn", reasonWith(Motif::NewPassedPawn, 1),
          "Der Turm auf a1 ist jetzt ein Freibauer, den kein gegnerischer Bauer mehr aufhalten kann."},
         {"advanced passed pawn", reasonWith(Motif::AdvancedPassedPawn, 1, {.motif = {}, .player = White, .number = 3}),
-         "Der Freibauer auf a1 braucht nur noch 3 Züge bis zur Umwandlung."},
+         "Der Freibauer auf a1 braucht nur noch drei Züge bis zur Umwandlung."},
         {"passed pawn before its last step", reasonWith(Motif::AdvancedPassedPawn, 1, {.motif = {}, .player = White, .number = 1}),
          "Der Freibauer auf a1 steht direkt vor der Umwandlung."},
         {"center", reasonWith(Motif::CenterPawn, 1), "Der Turm auf a1 besetzt das Zentrum.",
@@ -225,9 +225,9 @@ std::vector<Expected> expectations()
         {"invading king", reasonWith(Motif::KingInvades, 1),
          "Danach dringt der König von Weiß bis a1 vor, im Endspiel ist er eine starke Figur."},
         {"more development", reasonWith(Motif::MoreDevelopment, 0, {.motif = {}, .player = White, .number = 3}),
-         "Weiß hat danach mehr Figuren im Spiel, bei Schwarz warten noch 3 Springer und Läufer auf ihren Ausgangsfeldern."},
+         "Weiß hat danach mehr Figuren im Spiel, bei Schwarz stehen noch drei Leichtfiguren (Springer und Läufer) auf ihren Ausgangsfeldern."},
         {"gained time", reasonWith(Motif::GainedTime, 0, {.motif = {}, .player = White, .move = mate, .number = 2}),
-         "Weiß gewinnt danach Zeit: Schwarz muss 2 Mal eine angegriffene Figur retten, zuerst nach Dd8#."},
+         "Weiß gewinnt danach Zeit: Schwarz muss zwei Mal eine angegriffene Figur retten, zuerst nach Dd8#."},
         {"offered pawn", reasonWith(Motif::OfferedPawn, 1), "Weiß bietet den Turm auf a1 als Opfer an."},
         {"piece before a passed pawn", reasonWith(Motif::StopsPassedPawn, 2),
          "Der Turm auf a1 stellt sich dem Freibauern auf b2 in den Weg."},
@@ -257,7 +257,7 @@ std::vector<Expected> expectations()
         {"lost castling", reasonWith(Motif::LostCastling, 1),
          "Weiß darf nun nicht mehr rochieren und muss den König anders in Sicherheit bringen."},
         {"lost time", reasonWith(Motif::LostTime, 1, {.motif = {}, .player = White, .number = 3}),
-         "Der Turm auf a1 zieht erneut, während noch 3 Springer und Läufer auf ihren Ausgangsfeldern warten."},
+         "Der Turm auf a1 zieht erneut, während noch drei Leichtfiguren (Springer und Läufer) auf ihren Ausgangsfeldern stehen."},
         {"won to better", standing(Won, Better), "Weiß stand auf Gewinn und behält nur einen Vorteil, am besten antwortet Schwarz mit Dd8#."},
         {"won to equal", standing(Won, Equal), "Damit ist der Gewinn weg, nach Dd8# ist die Stellung ausgeglichen."},
         {"better to equal", standing(Better, Equal), "Damit ist der Vorteil von Weiß weg, am besten antwortet Schwarz mit Dd8#."},
@@ -266,6 +266,8 @@ std::vector<Expected> expectations()
         {"smaller advantage", standing(Won, Won), "Der Vorteil von Weiß wird kleiner, am besten antwortet Schwarz mit Dd8#."},
         {"still equal", standing(Equal, Equal), "Das macht es Schwarz etwas leichter, die beste Antwort ist Dd8#."},
         {"greater disadvantage", standing(Lost, Lost), "Die Lage von Weiß wird noch schwieriger, am besten antwortet Schwarz mit Dd8#."},
+        {"game over instead of a win", reasonWith(Motif::WorseStanding, 0, {.motif = {}, .player = White, .before = Standing::Won}),
+         "Damit ist der Gewinn weg."},
         {"game over", reasonWith(Motif::WorseStanding), "Damit vergibt Weiß einen Teil der eigenen Chancen."},
     };
 }
@@ -308,7 +310,10 @@ void TestReasonText::nounPhrases()
     QCOMPARE(materialText({.worth = 2, .pawns = 2}), "zwei Bauern");
     QCOMPARE(materialText({.worth = 2, .bishops = -1, .rooks = 1}), "einen Turm für einen Läufer");
     QCOMPARE(materialText({.worth = 3, .pawns = 1, .knights = -1, .rooks = 1}), "einen Turm und einen Bauern für einen Springer");
-    QCOMPARE(materialText({.worth = 1, .pawns = 4, .knights = -1}), "4 Bauern für einen Springer");
+    QCOMPARE(materialText({.worth = 1, .pawns = 4, .knights = -1}), "vier Bauern für einen Springer");
+    QCOMPARE(numberWord(2), "zwei");
+    QCOMPARE(numberWord(12), "zwölf");
+    QCOMPARE(numberWord(13), "13");
     QCOMPARE(materialText({.worth = 9, .pawns = 1, .bishops = 1, .rooks = 1}), "einen Turm, einen Läufer und einen Bauern");
     QCOMPARE(materialText({.worth = 2}), "Material");
 }
@@ -461,7 +466,7 @@ void TestReasonText::pronouns()
         QCOMPARE(text(Motif::CenterPawn), QStringLiteral("Zugleich besetzt %1 das Zentrum.").arg(pronoun));
         QCOMPARE(text(Motif::CenterControl), QStringLiteral("Zugleich kontrolliert %1 das Zentrumsfeld c3.").arg(pronoun));
         QCOMPARE(text(Motif::LostTime),
-                 QStringLiteral("Damit zieht %1 erneut, während noch 9 Springer und Läufer auf ihren Ausgangsfeldern warten.").arg(pronoun));
+                 QStringLiteral("Damit zieht %1 erneut, während noch neun Leichtfiguren (Springer und Läufer) auf ihren Ausgangsfeldern stehen.").arg(pronoun));
         QCOMPARE(text(Motif::CentralKnight), QStringLiteral("Zugleich steht %1 stark im Zentrum.").arg(pronoun));
         QCOMPARE(text(Motif::AimsAtKing), QStringLiteral("Zugleich zielt %1 auf die Felder um den Turm auf b2.").arg(pronoun));
         QCOMPARE(text(Motif::PawnLever), QStringLiteral("Zugleich fordert %1 den Turm auf b2 heraus.").arg(pronoun));

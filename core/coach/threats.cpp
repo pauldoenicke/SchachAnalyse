@@ -198,6 +198,11 @@ std::optional<Reason> findEscapedAttack(const PlayedLine &line)
     if (!line.withoutMove() || type == PieceType::Pawn || type == PieceType::King || line.captured()
         || !isLoose(*line.withoutMove(), from) || isLoose(line.after(), line.move().to) || isLostAtOnce(line, line.move().to))
         return std::nullopt;
+    // A piece that could simply take its attacker has no need to run.
+    if (std::ranges::any_of(line.before().legalMoves(), [&](const Move &move) {
+            return move.from == from && attacks(line.before(), move.to, from) && winsPiece(line.before(), move);
+        }))
+        return std::nullopt;
     return Reason{.motif = Motif::EscapedAttack, .player = line.player(), .pieces = {line.moved()}};
 }
 

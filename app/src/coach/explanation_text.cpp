@@ -38,9 +38,9 @@ QString punishmentText(const core::Alternative &punishment)
     case Motif::Checkmate:
     case Motif::BackRankMate: return Text::tr("Das erlaubt %1 das sofortige Matt mit %2.", "%1: side, %2: move").arg(side, move);
     case Motif::ForcedMate:
-        return Text::tr("Danach erzwingt %1 mit %2 das Matt in spätestens %n Zügen.", "%1: side, %2: move, always at least two moves",
-                        reason.number + 1)
-            .arg(side, move);
+        return Text::tr("Danach erzwingt %1 mit %2 das Matt in spätestens %3 Zügen.",
+                        "%1: side, %2: move, %3: number as a word, always at least two", reason.number + 1)
+            .arg(side, move, numberWord(reason.number + 1));
     case Motif::CapturedLoosePiece:
         return asSentence(Text::tr("%1 ist nicht gedeckt, %2 gewinnt mit %3 %4.",
                                    "%1: piece on a square as subject, %2: side, %3: move, %4: won pieces as object")
@@ -107,8 +107,9 @@ QString betterText(const core::MoveExplanation &explanation)
     case Motif::Checkmate:
     case Motif::BackRankMate: return Text::tr("Besser war %1 mit sofortigem Matt.").arg(move);
     case Motif::ForcedMate:
-        return Text::tr("Besser war %1, das erzwingt Matt in spätestens %n Zügen.", "%1: move, always at least two moves", reason.number + 1)
-            .arg(move);
+        return Text::tr("Besser war %1, das erzwingt Matt in spätestens %2 Zügen.",
+                        "%1: move, %2: number as a word, always at least two", reason.number + 1)
+            .arg(move, numberWord(reason.number + 1));
     case Motif::CapturedLoosePiece:
     case Motif::MaterialGain:
         return Text::tr("Besser war %1, damit hätte %2 %3 gewonnen.", "%1: move, %2: side, %3: won pieces as object")

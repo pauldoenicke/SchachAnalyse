@@ -268,7 +268,7 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples from historical games (`known_moves.h`), openings, accuracy against the tests of Lichess |
 | `core/coach/tst_motifs.cpp` | Every motif with at least one position and one counterexample, mostly from historical games |
 | `core/coach/tst_explanation.cpp`, `core/coach/tst_game_summary.cpp` | Selection of the reasons, causes of weak moves, missed and allowed mates, next steps, draws, finished games only |
-| `core/coach/tst_random_games.cpp` | Random games: attacks and material that the coach claims, checked again with the simple `plain_board.h` |
+| `core/coach/tst_random_games.cpp` | Random games and last moves of endgames with every length of the engine's line: attacks and material that the coach claims, checked again with the simple `plain_board.h` |
 | `core/game/` | Tree of moves, repetitions, draw claims and when a game is finished |
 | `core/notation/` | FEN, UCI, SAN and PGN, damaged and huge input, random changes with a fixed seed |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |

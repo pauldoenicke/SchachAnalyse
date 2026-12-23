@@ -37,6 +37,14 @@ int worthOf(const Difference &difference)
     return worth;
 }
 
+int piecesOn(const Position &position)
+{
+    int count = 0;
+    for (std::uint8_t index = 0; index < 64; ++index)
+        count += position.pieceAt(Square{index}).has_value();
+    return count;
+}
+
 MaterialGain namedGain(const Difference &difference)
 {
     const int worth = worthOf(difference);
@@ -68,6 +76,22 @@ Start bestOf(std::span<const Position> positions, Color side)
     return best;
 }
 
+// The positions since the exchange began that was still running before the line. What was captured earlier decides
+// whether there is a gain at all, but it is not part of what the line wins.
+std::span<const Position> runningExchange(std::span<const Position> earlier)
+{
+    std::size_t first = earlier.size() - 1;
+    while (first > 0 && piecesOn(earlier[first - 1]) != piecesOn(earlier[first]))
+        --first;
+    return earlier.subspan(first);
+}
+
+Difference minus(Difference difference, const Difference &other)
+{
+    std::ranges::transform(difference, other, difference.begin(), std::minus{});
+    return difference;
+}
+
 } // namespace
 
 MaterialGain gainOf(PieceType type)
@@ -85,10 +109,12 @@ int materialBalance(const Position &position, Color player)
 
 GainAlongLine gainAlong(std::span<const Position> line, std::span<const Position> earlier, Color player)
 {
-    const auto [start, most] = bestOf(earlier, player);
+    const Start start = bestOf(earlier, player);
+    const Start begin = bestOf(runningExchange(earlier), player);
     GainAlongLine result;
-    result.start = most;
+    result.start = begin.worth;
     MaterialGain &least = result.gain;
+    int leastWorth = 0; // compared with start
     for (std::size_t index = 0; index < line.size(); ++index) {
         const Position &position = line[index];
         const bool last = index + 1 == line.size();
@@ -97,19 +123,19 @@ GainAlongLine gainAlong(std::span<const Position> line, std::span<const Position
         if (!last && !mated && (open > 0 || position.inCheck()))
             continue;
         result.quiet.push_back(index);
-        Difference difference = differenceOn(position, player);
-        std::ranges::transform(difference, start, difference.begin(), std::minus{});
-        MaterialGain gain = namedGain(difference);
+        const Difference difference = differenceOn(position, player);
         // The line may end in the middle of an exchange.
-        if (open > 0 && position.sideToMove() != player)
-            gain = {.worth = gain.worth - open};
-        if (gain.worth <= 0) {
-            if (least.worth > 0)
+        const int lost = open > 0 && position.sideToMove() != player ? open : 0;
+        const int worth = worthOf(minus(difference, start.difference)) - lost;
+        if (worth <= 0) {
+            if (leastWorth > 0)
                 return {};
-        } else if (least.worth == 0 || gain.worth < least.worth) {
-            if (least.worth == 0)
+        } else if (leastWorth == 0 || worth < leastWorth) {
+            if (leastWorth == 0)
                 result.position = index;
-            least = gain;
+            leastWorth = worth;
+            const MaterialGain gain = namedGain(minus(difference, begin.difference));
+            least = lost > 0 ? MaterialGain{.worth = gain.worth - lost} : gain;
         }
     }
     return result;
@@ -124,10 +150,8 @@ GainAlongLine lastingGain(std::span<const Position> line, std::span<const Positi
     for (std::size_t index = 0; index < line.size(); ++index) {
         if (line[index].sideToMove() != side)
             continue;
-        Difference difference = differenceOn(line[index], side);
-        std::ranges::transform(difference, start.difference, difference.begin(), std::minus{});
         answers.push_back(index);
-        least.push_back(difference);
+        least.push_back(differenceOn(line[index], side));
     }
     for (std::size_t index = least.size(); index-- > 1;) {
         if (worthOf(least[index]) < worthOf(least[index - 1]))
@@ -137,12 +161,14 @@ GainAlongLine lastingGain(std::span<const Position> line, std::span<const Positi
     std::size_t latest = answers.size() < 2 ? 0 : answers.size() - 2;
     while (latest > 0 && answers[latest] > until + 1)
         --latest;
-    if (answers.size() < 2 || worthOf(least[latest]) <= 0)
+    if (answers.size() < 2 || worthOf(least[latest]) <= start.worth)
         return gainAlong(line, earlier, side);
     std::size_t first = latest;
     while (first > 0 && worthOf(least[first - 1]) == worthOf(least[latest]))
         --first;
-    return {.gain = namedGain(least[latest]), .start = start.worth, .position = answers[first] == 0 ? 0 : answers[first] - 1};
+    const Start begin = bestOf(runningExchange(earlier), side);
+    return {.gain = namedGain(minus(least[latest], begin.difference)), .start = begin.worth,
+            .position = answers[first] == 0 ? 0 : answers[first] - 1};
 }
 
 } // namespace core
