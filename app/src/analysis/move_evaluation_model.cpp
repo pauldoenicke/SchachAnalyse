@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "analysis/move_evaluation_model.h"
+
+#include "analysis/engine_result.h"
+#include "analysis/position_evaluation.h"
+
+#include <algorithm>
+
+static_assert(static_cast<int>(core::MoveClass::Theory) == MoveEvaluation::Theory
+              && static_cast<int>(core::MoveClass::Miss) == MoveEvaluation::Miss
+              && static_cast<int>(core::MoveClass::Blunder) == MoveEvaluation::Blunder);
+
+int MoveEvaluationModel::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : static_cast<int>(rows_.size());
+}
+
+QVariant MoveEvaluationModel::data(const QModelIndex &index, int role) const
+{
+    if (!checkIndex(index, CheckIndexOption::IndexIsValid) || role != EvaluationRole)
+        return {};
+    return QVariant::fromValue(rows_.at(index.row()));
+}
+
+QHash<int, QByteArray> MoveEvaluationModel::roleNames() const
+{
+    return {{EvaluationRole, "evaluation"}};
+}
+
+MoveEvaluation MoveEvaluationModel::ofNode(int node) const
+{
+    const auto found = std::ranges::find(rows_, node, &MoveEvaluation::node);
+    return found == rows_.end() ? MoveEvaluation{} : *found;
+}
+
+int MoveEvaluationModel::count(int side, MoveEvaluation::Class moveClass) const
+{
+    int count = 0;
+    for (qsizetype row = 1; row < rows_.size(); ++row) {
+        const core::Position &before = game_->node(game_->mainLine()[row - 1]).position;
+        count += static_cast<int>(before.sideToMove()) == side && rows_[row].moveClass == moveClass;
+    }
+    return count;
+}
+
+void MoveEvaluationModel::show(const core::Game &game)
+{
+    beginResetModel();
+    game_ = &game;
+    evaluatedCount_ = 0;
+    evaluations_.assign(game.mainLine().size(), std::nullopt);
+    rows_.clear();
+    for (const core::Game::NodeId id : game.mainLine())
+        rows_.append({.node = static_cast<int>(id)});
+    endResetModel();
+}
+
+void MoveEvaluationModel::setAnalysis(int row, const Analysis &analysis)
+{
+    const core::Position &position = game_->node(game_->mainLine()[row]).position;
+    std::optional<core::Evaluation> &evaluation = evaluations_[row];
+    if (!evaluation)
+        ++evaluatedCount_;
+    evaluation = toEvaluation(position, analysis);
+
+    MoveEvaluation &shown = rows_[row];
+    const Variation &best = analysis.variations.constFirst();
+    shown.evaluated = true;
+    shown.scoreText = scoreText(best.score);
+    shown.whitePoints = whitePoints(best.score);
+    if (row + 1 < rows_.size()) {
+        const PositionEvaluation before = positionEvaluation(
+            position, {.variations = {{best.score, best.moves.first(qMin<qsizetype>(best.moves.size(), 1))}}}, true);
+        if (!before.lines.isEmpty()) {
+            MoveEvaluation &next = rows_[row + 1];
+            next.bestMove = before.lines.constFirst().text.section(u' ', -1);
+            next.bestFrom = before.lines.constFirst().from;
+            next.bestTo = before.lines.constFirst().to;
+        }
+    }
+    // The class of a move also depends on the move before it.
+    const int last = qMin(row + 2, static_cast<int>(rows_.size()) - 1);
+    for (int affected = row; affected <= last; ++affected)
+        review(affected);
+    emit dataChanged(index(row), index(last));
+}
+
+void MoveEvaluationModel::review(int row)
+{
+    const std::optional<core::MoveReview> review = core::reviewMove(*game_, row, evaluations_);
+    if (!review)
+        return;
+    MoveEvaluation &shown = rows_[row];
+    shown.moveClass = static_cast<MoveEvaluation::Class>(review->moveClass);
+    shown.loss = review->loss;
+    shown.accuracy = review->accuracy;
+}

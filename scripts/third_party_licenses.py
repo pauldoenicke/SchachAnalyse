@@ -42,6 +42,9 @@ EXTRA = [
     # Same commit as in core/CMakeLists.txt.
     ("chess-library 0.9.13\nLicense: MIT\nSource code: https://github.com/Disservin/chess-library",
      GITHUB + "Disservin/chess-library/19b1ba5988df79135383892bd9c5131a7d2ce7b8/LICENSE"),
+    # Same commit as in core/CMakeLists.txt.
+    ("Names of chess openings from lichess-org/chess-openings, 2026-11-20\nLicense: CC0 1.0 Universal",
+     GITHUB + "lichess-org/chess-openings/48a8c0e733facfdc9a3723fe882e51ec28014074/COPYING.txt"),
     (f"Stockfish {VERSIONS['STOCKFISH_VERSION']}\nLicense: GNU General Public License 3 or later\n"
      "Copyright (C) 2004-2026 The Stockfish developers\n"
      f"Source code: https://github.com/official-stockfish/Stockfish/tree/sf_{VERSIONS['STOCKFISH_VERSION']}",

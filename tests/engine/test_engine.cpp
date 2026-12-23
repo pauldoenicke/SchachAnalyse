@@ -11,6 +11,7 @@ using std::string;
 namespace {
 
 int searches = 0;
+bool twoVariations = false;
 
 void reply(const string &line)
 {
@@ -22,6 +23,8 @@ void replyInfo(const string &score = "cp 30")
 {
     reply("info depth " + std::to_string(searches) + " seldepth 5 multipv 1 score " + score
           + " nodes 1000 nps 50000 time 20 pv e2e4 e7e5");
+    if (twoVariations)
+        reply("info depth " + std::to_string(searches) + " multipv 2 score cp -10 pv d2d4 d7d5");
 }
 
 [[noreturn]] void hang()
@@ -78,6 +81,8 @@ int main(int argc, char *argv[])
             reply("option name Clear Hash type button");
             reply("option name MultiPV type spin default 1 min 1 max 4");
             reply("uciok");
+        } else if (line.starts_with("setoption name MultiPV ")) {
+            twoVariations = line.ends_with(" 2");
         } else if (line == "isready") {
             reply("readyok");
         } else if (line.starts_with("position ") && line.ends_with("a1a1")) {

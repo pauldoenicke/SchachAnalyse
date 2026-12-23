@@ -7,7 +7,7 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 | Folder | Contents |
 |---|---|
 | `app/` | Application: QML user interface in `qml/`, C++ in `src/` |
-| `core/` | Chess logic: positions, moves, games, FEN and PGN. Plain C++ without Qt |
+| `core/` | Chess logic: positions, moves, games, FEN, PGN and the evaluation of moves. Plain C++ without Qt |
 | `engine/` | Chess engine: interface `Engine` and one implementation per kind of platform |
 | `sources/` | Where games come from: Chess.com, links, PGN and FEN |
 | `tests/` | Tests, structured like the modules |
@@ -20,8 +20,7 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 ```mermaid
 flowchart LR
   main[main.cpp] --> ui[SchachAnalyseUi]
-  main --> engine[SchachAnalyseEngine]
-  engineTests[tests/engine] --> engine
+  engineTests[tests/engine] --> engine[SchachAnalyseEngine]
   sourcesTests[tests/sources] --> sources[SchachAnalyseSources]
   sources --> core
   sources --> network[Qt Network]
@@ -30,6 +29,7 @@ flowchart LR
   tests[tests/app] --> ui
   ui --> qt[Qt Quick, Qt Svg]
   ui --> core
+  ui --> engine
   coreTests[tests/core] --> core[SchachCore]
   core --> chess[chess-library]
 ```
@@ -45,6 +45,7 @@ flowchart LR
 | `GameSession` | The game on the board: position, navigation, moves tried out, drawings |
 | `GameLoader`, `GameSaver` | Games from text, file, clipboard and Chess.com, and back to PGN |
 | `PlayerSearch` | Search for the games of a player: results, progress, messages, filter |
+| `GameAnalysis` | Analysis of the game and of the position on the board |
 | `Appearance`, `PieceSets`, `WindowPlacement` | Settings, stored with `QSettings` |
 | `Theme` (QML) | All colors, sizes and durations. Components contain none of their own |
 
@@ -100,6 +101,56 @@ Limits:
 - PGN must be UTF-8.
 - Dead positions are only detected by material, not by locked pawns.
 - Positions that no move can lead to are rejected if the library could not handle them, for example a check by two knights.
+
+### Evaluation of moves
+
+`core/evaluation/` turns scores of an engine into the class of a move and the accuracy of a player. It does not know where the scores come from.
+
+**Expected points** say how many points a player can expect, from 0 to 1. The loss of a move is the difference before and after it. [Chess.com](https://support.chess.com/en/articles/8572705) describes this model, but not its formula. We use the logistic curve of Lichess, `1 / (1 + exp(-k * centipawns))`:
+
+- Without a rating, `k` is 0.00368208. Lichess fitted it to games of players above 2300 ([source](https://github.com/lichess-org/lila/pull/11148)).
+- With a rating, `k` grows linearly from 0.002 at 1000 to that value at 2300, and on to at most 0.0038. The source names the two limits. The rating of 1000 for the lower one is our assumption.
+- Mate is always 0 or 1. A slower mate therefore loses nothing, and a missed mate costs as much as the position is worse than a certain win.
+
+| Class | Rule, the first one that applies counts |
+|---|---|
+| Theory | The position is in the opening list, and the move is not a blunder |
+| Brilliant | Loses at most 0.02 and offers a piece. Afterwards the player has at least 0.45. The best other move has less than 0.90. There is more than one legal move |
+| Great | The first choice of the engine, all other moves lose more than 0.10. The player has at least 0.45, but less than 0.90 without this move. Recaptures and captures that simply win material do not count |
+| Best | The first choice of the engine, checkmate, or an equally fast mate |
+| Miss | The opponent has just lost more than 0.10, which gave the player at least 0.70. The move loses more than 0.10 of that and falls below 0.70, but ends at most 0.10 below the position before the mistake |
+| Excellent, good, inaccuracy, mistake, blunder | Loses at most 0.02, 0.05, 0.10, 0.20, or more |
+
+The thresholds of the last row are published by Chess.com. For brilliant, great and miss it only publishes descriptions, so their numbers are our own.
+
+A move **offers a piece** if the opponent can win material by captures alone, and
+
+- the player loses more than the pawns gained in return, and at least the difference between a rook and a minor piece,
+- another legal move would have avoided that,
+- the offer is real: if the opponent takes at once in the engine's line, the player does not have the material back after five half-moves. This does not matter if the line leads to mate.
+
+**Accuracy** follows [Lichess](https://github.com/lichess-org/lila/blob/a4c507bdc016eb3a74fdec4f8d8418fa16cdf0ba/modules/analyse/src/main/AccuracyPercent.scala), including the weights for volatile phases and the harmonic mean. The rating does not matter. Chess.com keeps its own formula secret. In 64 games by strong players, our values differed by 3.6 points on average, without a bias. A single blunder in a short game can lower ours much more.
+
+**Openings** come from [chess-openings](https://github.com/lichess-org/chess-openings). CMake downloads the list of a fixed commit, verifies its checksums and compiles it in. Openings are looked up by position, so the order of moves does not matter. The table is built when it is first needed.
+
+### Analysis of a game
+
+`GameAnalysis` follows `GameSession` and lets the engine evaluate every position of the main line with two variations. `PositionAnalyzer` below it searches one position at a time and handles start, crash and cache.
+
+- **Order:** The position on the board always goes first, also in variations and for a plain FEN. Then the game follows backwards, because the engine still remembers the later positions. Lichess does the same. An interrupted position is searched again.
+- **Class of a move:** Needs the positions before and after it and the one before the opponent's move. As soon as these three are evaluated, the class appears, and it does not change any more.
+- **Finished games only:** Classes and accuracy exist only if `core::Game::isFinished()` is true. The functions in `core/` check that themselves.
+- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends the engine and removes all results. `PositionAnalyzer` is the only place that creates an engine, and it refuses every search while it is locked. QML can only read the lock.
+- **Failures:** After a crash the engine restarts, at most twice in a row. Then the state is `Failed`, and `start()` tries again.
+- **Cache:** Results are stored in one file of at most 8 MB in the cache folder of the system, separately for each engine version, limit and number of variations. Damaged parts are dropped. In the browser, results only stay in memory.
+
+| Level | Depth | Time per position | On phones and in the browser |
+|---|---|---|---|
+| Fast | 12 | 0.3 s | 0.2 s |
+| Normal | 16 | 1 s | 0.6 s |
+| Thorough | 20 | 4 s | 2 s |
+
+A search ends at whatever is reached first. The engine gets half of the processor cores, at most four, on phones two and in the browser one.
 
 ### Engine
 
@@ -202,6 +253,7 @@ New dependencies need a license that is compatible with GPL-3.0.
 |---|---|---|
 | Qt | LGPL-3.0, Qt for WebAssembly GPL-3.0 | all platforms |
 | [chess-library](https://github.com/Disservin/chess-library) 0.9.13 | MIT | all platforms |
+| [chess-openings](https://github.com/lichess-org/chess-openings) of 2026-11-20 | CC0-1.0 | all platforms |
 | Stockfish 19 with incbin | GPL-3.0-or-later, Unlicense | all platforms |
 | Stockfish.js 19.0.2 | GPL-3.0 | browser |
 | [OpenSSL](https://openssl-library.org) 3.5.10, on Linux 3.0.13 from Ubuntu 24.04 | Apache-2.0 | Android, Linux |
