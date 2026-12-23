@@ -10,7 +10,39 @@ file(DOWNLOAD
   EXPECTED_HASH SHA256=8fe32a50b9a4ceab155ed357230679067d9331867dc433b126631f3360b20a26
 )
 
+# Names of openings. When updating, change the commit in scripts/third_party_licenses.py as well.
+set(OPENINGS_COMMIT 48a8c0e733facfdc9a3723fe882e51ec28014074) # 2026-11-20
+set(OPENINGS_SHA256_a 3282e4c9155289a29224f9a85fba0decb46efa35c2fa5e39662d2ac48fb0f793)
+set(OPENINGS_SHA256_b 2744a3890879bd9dce79093147fe5b6c3a9d9d42a3388af698e67b6829be1c48)
+set(OPENINGS_SHA256_c 447bbd4b15d68067b150faf12bf66aa14b18582cf80d736aaa7c0081131806ef)
+set(OPENINGS_SHA256_d 1cf4057a8aece94f27bb3f278ad410ee2844831a642364eeceaafa091dbcceda)
+set(OPENINGS_SHA256_e 48c6f6645b031a5937c8386839debab0e2e48837251687ba1afb6369677f8546)
+foreach(volume IN ITEMS a b c d e)
+  set(file "${CMAKE_CURRENT_BINARY_DIR}/openings/${volume}.tsv")
+  file(DOWNLOAD
+    "https://raw.githubusercontent.com/lichess-org/chess-openings/${OPENINGS_COMMIT}/${volume}.tsv" "${file}"
+    EXPECTED_HASH SHA256=${OPENINGS_SHA256_${volume}}
+  )
+  file(READ "${file}" OPENINGS_${volume})
+endforeach()
+configure_file(evaluation/opening_list.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/opening_list.cpp" @ONLY)
+
 add_library(SchachCore STATIC
+  "${CMAKE_CURRENT_BINARY_DIR}/opening_list.cpp"
+  evaluation/accuracy.cpp
+  evaluation/accuracy.h
+  evaluation/expected_points.cpp
+  evaluation/expected_points.h
+  evaluation/game_review.cpp
+  evaluation/game_review.h
+  evaluation/move_class.cpp
+  evaluation/move_class.h
+  evaluation/opening_book.cpp
+  evaluation/opening_book.h
+  evaluation/opening_list.h
+  evaluation/sacrifice.cpp
+  evaluation/sacrifice.h
+  evaluation/score.h
   game/game.cpp
   game/game.h
   game/result.h

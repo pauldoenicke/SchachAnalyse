@@ -51,6 +51,22 @@ qt_add_qml_module(SchachAnalyseUi
   URI SchachAnalyse
   QML_FILES ${qml_files}
   SOURCES
+    src/analysis/analysis_cache.cpp
+    src/analysis/analysis_cache.h
+    src/analysis/analysis_level.cpp
+    src/analysis/analysis_level.h
+    src/analysis/engine_error_text.cpp
+    src/analysis/engine_error_text.h
+    src/analysis/engine_result.cpp
+    src/analysis/engine_result.h
+    src/analysis/game_analysis.cpp
+    src/analysis/game_analysis.h
+    src/analysis/move_evaluation_model.cpp
+    src/analysis/move_evaluation_model.h
+    src/analysis/position_analyzer.cpp
+    src/analysis/position_analyzer.h
+    src/analysis/position_evaluation.cpp
+    src/analysis/position_evaluation.h
     src/application.cpp
     src/application.h
     src/board/board_drawing.cpp
@@ -136,10 +152,10 @@ qt_add_resources(SchachAnalyseUi assets
 target_compile_definitions(SchachAnalyseUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
 target_include_directories(SchachAnalyseUi PUBLIC src)
 # The code that Qt generates for the QML types includes their headers without the folder.
-foreach(folder IN ITEMS board game load menu pieces settings)
+foreach(folder IN ITEMS analysis board game load menu pieces settings)
   target_include_directories(SchachAnalyseUi PRIVATE src/${folder})
 endforeach()
-target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachCore PRIVATE Qt6::Svg)
+target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachAnalyseEngine SchachCore PRIVATE Qt6::Svg)
 if(EMSCRIPTEN)
   # Offers files as a download. Qt has no public function for that outside of Qt Widgets.
   find_package(Qt6 6.12 REQUIRED COMPONENTS GuiPrivate)

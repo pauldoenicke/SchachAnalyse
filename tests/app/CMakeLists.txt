@@ -19,3 +19,5 @@ target_compile_definitions(tst_window PRIVATE EXPECTED_VERSION="${APP_VERSION}")
 # Pictures of the user interface for people, see docs/building.md. Not part of a normal build.
 qt_add_executable(screenshots EXCLUDE_FROM_ALL screenshots.cpp app_window.h)
 target_link_libraries(screenshots PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
+
+add_subdirectory(analysis)
