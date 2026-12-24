@@ -7,7 +7,7 @@
 
 namespace {
 
-const QList<QSize> kSizes{{1360, 860}, {1024, 768}, {768, 1024}, {375, 812}, {360, 800}, {812, 375}};
+const QList<QSize> kSizes{{1360, 860}, {1024, 768}, {768, 1024}, {375, 812}, {360, 640}, {812, 375}};
 constexpr int kWeakMove = 18; // 9... b5
 constexpr int kGoodMove = 19; // 10. Nxb5
 
@@ -80,6 +80,33 @@ void saveCoach(Album &album)
         setTab("coach");
     }
 
+    // Both buttons on a phone, below the text, and where the coach covers the board
+    const auto scrollToButtons = [&](const QSize &size) {
+        app.window()->setProperty("view", QStringLiteral("analysis"));
+        app.window()->setProperty("wantsOverview", true);
+        app.resize(size);
+        QQuickItem *bubble = app.item(QStringLiteral("CoachBubble"));
+        bubble->setProperty("contentY", qMax(0.0, bubble->property("contentHeight").toDouble() - bubble->height()));
+    };
+    for (const int textSize : {100, 200}) {
+        album.setLook(Appearance::Light, textSize);
+        for (const QSize &size : {kSizes[3], kSizes[4], kSizes[5]}) {
+            scrollToButtons(size);
+            album.save(sized(QStringLiteral("coach-buttons-text%1").arg(textSize), size), size);
+        }
+    }
+    // No key move, and why
+    album.setLook(Appearance::Dark);
+    auto *settings = app.singleton<AnalysisSettings>("AnalysisSettings");
+    settings->setOnlyOwnMistakes(true);
+    for (const QSize &size : {kSizes[0], kSizes[3]}) {
+        scrollToButtons(size);
+        album.save(sized(QStringLiteral("coach-no-key-move"), size), size);
+        album.save(sized(QStringLiteral("analysis-settings"), size), size, QStringLiteral("analysisSettings"));
+    }
+    settings->setOnlyOwnMistakes(false);
+    app.window()->setProperty("wantsOverview", false);
+
     app.session()->goToStart();
     album.save(QStringLiteral("coach-start-1360x860"), kSizes[0]);
     app.session()->goTo(kWeakMove);
@@ -96,6 +123,7 @@ void saveCoach(Album &album)
     analysis->setFollowsBoard(true);
     settle();
     for (const QSize &size : kSizes) {
+        app.window()->setProperty("wantsOverview", true); // where there is no space below the board
         setTab("coach");
         app.resize(size);
         savePreview(album, sized(QStringLiteral("preview-coach"), size), size, movesIn(app.item(QStringLiteral("CoachText")), QStringLiteral("MoveLink")).constLast());
@@ -105,6 +133,7 @@ void saveCoach(Album &album)
         savePreview(album, sized(QStringLiteral("preview-line-first"), size), size, moves.constFirst());
         savePreview(album, sized(QStringLiteral("preview-line-last"), size), size, moves.constLast());
     }
+    app.window()->setProperty("wantsOverview", false);
     app.resize(kSizes[0]);
     movesIn(app.item(QStringLiteral("EngineLines")), QStringLiteral("EngineLine_")).constFirst()->setProperty("expanded", true);
     album.save(QStringLiteral("line-expanded-1360x860"), kSizes[0]);

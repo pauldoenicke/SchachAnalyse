@@ -28,6 +28,8 @@ class AnalysisSettings : public QObject
     Q_PROPERTY(bool showsBar READ showsBar WRITE setShowsBar NOTIFY changed FINAL)
     // Variations for the position on the board
     Q_PROPERTY(int lineCount READ lineCount WRITE setLineCount NOTIFY changed FINAL)
+    // "Next key move" only leads to the weak moves of the side at the bottom of the board.
+    Q_PROPERTY(bool onlyOwnMistakes READ onlyOwnMistakes WRITE setOnlyOwnMistakes NOTIFY changed FINAL)
     Q_PROPERTY(int threads READ threads WRITE setThreads NOTIFY changed FINAL)
     // In megabytes
     Q_PROPERTY(int memory READ memory WRITE setMemory NOTIFY changed FINAL)
@@ -50,6 +52,8 @@ public:
     void setShowsBar(bool shows) { change(&Values::showsBar, shows); }
     int lineCount() const { return values_.lineCount; }
     void setLineCount(int count) { change(&Values::lineCount, count); }
+    bool onlyOwnMistakes() const { return values_.onlyOwnMistakes; }
+    void setOnlyOwnMistakes(bool only) { change(&Values::onlyOwnMistakes, only); }
     int threads() const { return values_.threads; }
     void setThreads(int threads) { change(&Values::threads, threads); }
     int memory() const { return values_.memory; }
@@ -76,6 +80,7 @@ private:
 
         bool showsBar = true;
         int lineCount = 2;
+        bool onlyOwnMistakes = false;
         int threads;
         int memory;
 

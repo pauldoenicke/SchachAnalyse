@@ -9,6 +9,7 @@ Item {
     property alias drawingMode: board.drawingMode
     property alias drawingColor: board.drawingColor
     property alias showsCoach: board.showsCoach
+    property alias explainsBestMove: board.explainsBestMove
     property bool compact: false
     property bool dense: false
 

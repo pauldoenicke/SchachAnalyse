@@ -5,6 +5,8 @@ import QtQuick.Controls.Basic
 Action {
     required property var keys
     property bool listening: true
+    // Otherwise there is no sign of it in the menu.
+    property bool available: true
 
     shortcut: listening ? keys : ""
 }

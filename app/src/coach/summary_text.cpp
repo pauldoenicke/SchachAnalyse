@@ -27,7 +27,7 @@ QString numberedMove(const core::Game &game, std::size_t ply, MoveNaming name)
     const core::Game::NodeId id = game.mainLine()[ply];
     const core::Position &before = game.node(game.node(id).parent).position;
     const bool white = before.sideToMove() == core::Color::White;
-    return QString::number(before.fullmoveNumber()) + (white ? QStringLiteral(". ") : QStringLiteral("… ")) 
+    return QString::number(before.fullmoveNumber()) + (white ? QStringLiteral(". ") : QStringLiteral("… "))
         + name({before, *game.node(id).move});
 }
 

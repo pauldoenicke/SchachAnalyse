@@ -5,8 +5,13 @@ import QtQuick
 PreviewButton {
     id: control
 
-    implicitWidth: label.implicitWidth
-    implicitHeight: label.implicitHeight
+    implicitWidth: label.implicitWidth + 2 * fingerMargin
+    implicitHeight: label.implicitHeight + 2 * fingerMargin
+    padding: fingerMargin
+    topInset: fingerMargin
+    bottomInset: fingerMargin
+    leftInset: fingerMargin
+    rightInset: fingerMargin
     font.pixelSize: Theme.px(15)
     font.weight: Font.Bold
     Accessible.role: Accessible.Link

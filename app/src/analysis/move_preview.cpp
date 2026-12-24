@@ -6,7 +6,9 @@
 #include <QInputEvent>
 #include <QQuickWindow>
 
+#include <algorithm>
 #include <ranges>
+#include <utility>
 
 namespace {
 
@@ -57,14 +59,53 @@ MovePreview::MovePreview(const GameSession *session, const GameAnalysis *analysi
     QCoreApplication::instance()->installEventFilter(this);
 }
 
-// Where a finger touches the window, Qt Quick reports a hovering mouse as well, even after the finger is gone.
 bool MovePreview::eventFilter(QObject *object, QEvent *event)
 {
-    if (event->type() == QEvent::TouchBegin)
-        touched_ = true;
-    else if (event->type() == QEvent::MouseMove && static_cast<QInputEvent *>(event)->device()->type() == QInputDevice::DeviceType::Mouse)
-        touched_ = false;
+    switch (event->type()) {
+    case QEvent::MouseMove:
+        // Where a finger touches the window, Qt Quick reports a hovering mouse as well, even after the finger is gone.
+        if (static_cast<QInputEvent *>(event)->device()->type() == QInputDevice::DeviceType::Mouse)
+            setTouched(false);
+        break;
+    case QEvent::TouchBegin:
+        setTouched(true);
+        [[fallthrough]];
+    case QEvent::TouchUpdate:
+    case QEvent::TouchEnd:
+        // The window passes them on to its items as events of the same type.
+        if (object->isWindowType() && withholds(object, *static_cast<QTouchEvent *>(event))) {
+            event->accept();
+            return true;
+        }
+        break;
+    default:
+        break;
+    }
     return QObject::eventFilter(object, event);
+}
+
+bool MovePreview::withholds(QObject *window, const QTouchEvent &event)
+{
+    if (event.type() == QEvent::TouchBegin)
+        holding_ = cancelled_ = false;
+    touchScreen_ = event.pointingDevice();
+    fingers_ = static_cast<int>(std::ranges::count_if(event.points(), [](const QEventPoint &point) {
+        return point.state() != QEventPoint::Released;
+    }));
+    if (holding_ && fingers_ > 1)
+        cancelTouch(window);
+    if (event.type() != QEvent::TouchEnd)
+        return cancelled_;
+    holding_ = false;
+    return std::exchange(cancelled_, false);
+}
+
+void MovePreview::cancelTouch(QObject *window)
+{
+    holding_ = false;
+    cancelled_ = true;
+    QTouchEvent cancel(QEvent::TouchCancel, touchScreen_);
+    QCoreApplication::sendEvent(window, &cancel);
 }
 
 void MovePreview::point(QQuickItem *move)
@@ -117,6 +158,11 @@ void MovePreview::refresh(QQuickItem *move)
 
 void MovePreview::hold(QQuickItem *move)
 {
+    if (fingers_ > 1) {
+        cancelTouch(move->window());
+        return;
+    }
+    holding_ = true;
     move->setKeepMouseGrab(true);
     move->setKeepTouchGrab(true);
     show(move);
@@ -137,6 +183,14 @@ void MovePreview::close()
     opening_.stop();
     closing_.stop();
     setSource(nullptr);
+}
+
+void MovePreview::setTouched(bool touched)
+{
+    if (touched == touched_)
+        return;
+    touched_ = touched;
+    emit touchedChanged();
 }
 
 void MovePreview::setSource(QQuickItem *move)

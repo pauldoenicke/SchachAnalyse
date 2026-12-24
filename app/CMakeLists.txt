@@ -33,6 +33,7 @@ set(qml_files
   qml/coach/BestMoveNote.qml
   qml/coach/CoachBubble.qml
   qml/coach/CoachButton.qml
+  qml/coach/CoachButtons.qml
   qml/coach/CoachPanel.qml
   qml/coach/CoachText.qml
   qml/controls/AppButton.qml

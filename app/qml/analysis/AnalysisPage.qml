@@ -23,6 +23,8 @@ GridLayout {
     // Enough for the coach as well. Otherwise he has a tab.
     readonly property bool spacious: roomy && height >= Theme.px(640)
     readonly property bool showsCoach: !locked && (spacious || tab === "coach")
+    // What the arrow for the best move means is in view.
+    readonly property bool explainsBestMove: coachPanel.visible || verdict.visible || note.visible
     // Moves only on their own if the rest has no space
     readonly property bool movesOnly: locked || (tight && !coversBoard)
     property string chosenTab: "moves"
@@ -88,6 +90,8 @@ GridLayout {
         }
     }
     CoachPanel {
+        id: coachPanel
+
         Layout.row: 3
         Layout.fillWidth: true
         visible: root.spacious && !root.locked
@@ -104,12 +108,16 @@ GridLayout {
             Layout.alignment: Qt.AlignVCenter
             spacing: 10
 
-            CoachButton {
+            CoachButtons {
                 Layout.fillWidth: true
-                visible: root.spacious && (enabled || Coach.state !== Coach.NotFinished)
+                Layout.fillHeight: false
+                visible: root.spacious && needed
+                steady: true
                 commands: root.commands
             }
             MoveVerdict {
+                id: verdict
+
                 Layout.fillWidth: true
                 visible: !root.spacious && (!status.visible || (root.roomy && GameAnalysis.position.valid))
             }
@@ -168,10 +176,21 @@ GridLayout {
         onChosen: name => root.chosenTab = name
     }
     ColumnLayout {
+        id: results
+
         Layout.row: 9
         Layout.fillWidth: true
         Layout.fillHeight: true
         spacing: 6
+
+        BestMoveNote {
+            id: note
+
+            Layout.fillWidth: true
+            // Nothing else says it, and there is still space for one move below.
+            visible: BestMove.active && !root.coversBoard && !coachPanel.visible && !verdict.visible
+                     && results.height >= implicitHeight + results.spacing + Math.max(Theme.touchSize, Theme.px(24))
+        }
 
         // Above the moves only as high as necessary
         ScrollColumn {
@@ -191,9 +210,10 @@ GridLayout {
             Layout.fillHeight: true
             visible: root.tab === "coach" && !root.locked
 
-            CoachButton {
+            CoachButtons {
                 Layout.fillWidth: true
-                visible: enabled && !analyzes
+                Layout.fillHeight: false
+                visible: needed
                 commands: root.commands
             }
         }

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "coach/coach.h"
 
-#include "analysis/position_evaluation.h"
 #include "coach/explanation_text.h"
-#include "coach/move_name.h"
 #include "coach/summary_text.h"
 #include "core/notation/uci.h"
 
@@ -21,18 +19,6 @@ QStringList uciOf(const std::vector<core::Move> &moves)
     for (const core::Move &move : moves)
         texts.append(QString::fromStdString(core::writeUci(move)));
     return texts;
-}
-
-QStringList movesOf(const core::Alternative &better)
-{
-    return uciOf({better.first.move}) + uciOf(better.continuation);
-}
-
-QString numberedLine(const core::Alternative &better)
-{
-    Analysis analysis;
-    analysis.variations.append({Centipawns{0}, movesOf(better)});
-    return positionEvaluation(better.first.position, analysis, true).lines.constFirst().text;
 }
 
 } // namespace
@@ -134,15 +120,8 @@ CoachComment Coach::commentFor(core::Game::NodeId id) const
                          .squares = squaresFor(*explanation), .arrows = arrowsFor(*explanation)};
     MoveLinks links(game);
     links.addLine(static_cast<int>(id), uciOf(evaluations[ply]->line));
-    if (const std::optional<core::Alternative> &better = explanation->better) {
-        comment.betterMove = moveName(better->first);
-        comment.betterLine = numberedLine(*better);
-        comment.betterFrom = better->first.move.from.index;
-        comment.betterTo = better->first.move.to.index;
-        comment.betterNode = static_cast<int>(game.node(id).parent);
-        comment.betterPath = {comment.betterNode, movesOf(*better), 1};
-        links.addLine(comment.betterNode, comment.betterPath.moves);
-    }
+    if (const std::optional<core::Alternative> &better = explanation->better)
+        links.addLine(static_cast<int>(game.node(id).parent), uciOf({better->first.move}) + uciOf(better->continuation));
     comment.words = links.wordsOf(explanationText(*explanation, markedMove));
     return comment;
 }

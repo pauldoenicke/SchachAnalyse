@@ -8,15 +8,20 @@ Item {
     id: root
 
     required property bool showsCoach
+    // A text says what the arrow for the best move means.
+    required property bool explainsBestMove
     required property real squareSize
+
+    // Without a text, only the color would tell both meanings apart. Then there is only the next move.
+    readonly property bool showsBestMove: BestMove.active && (explainsBestMove || BestMove.kind === BestMove.Continuation)
 
     // The better move already has its arrow, or the user does not want to see it.
     readonly property var explained: !showsCoach ? [] : Coach.comment.arrows
         .filter(arrow => arrow.kind !== CoachArrow.Better
-                         && !(BestMove.active && arrow.from === BestMove.from && arrow.to === BestMove.to))
+                         && !(showsBestMove && arrow.from === BestMove.from && arrow.to === BestMove.to))
         // The answer of the opponent says more than what the piece attacks.
         .sort((a, b) => (b.kind === CoachArrow.Reply) - (a.kind === CoachArrow.Reply))
-        .slice(0, BestMove.active ? 1 : 2)
+        .slice(0, showsBestMove ? 1 : 2)
 
     Repeater {
         model: root.explained
@@ -34,8 +39,8 @@ Item {
     BoardArrow {
         readonly property bool instead: BestMove.kind === BestMove.Instead
 
-        visible: BestMove.active
-        outline: BestMove.active ? GameSession.drawing.shape(BestMove.from, BestMove.to, 0).outline : []
+        visible: root.showsBestMove
+        outline: root.showsBestMove ? GameSession.drawing.shape(BestMove.from, BestMove.to, 0).outline : []
         color: instead ? Theme.bestMoveLine : Theme.bestMove
         line: instead ? Theme.bestMove : Theme.bestMoveLine
         opacity: 1

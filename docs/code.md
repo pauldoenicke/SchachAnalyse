@@ -19,14 +19,14 @@
 | `src/analysis/move_preview.*` | `MovePreview`: position after one move of a line for the small board, opens and closes it |
 | `src/analysis/analysis_cache.*` | `AnalysisCache`: results in memory and on disk |
 | `src/analysis/analysis_level.*` | What each level searches: a number of nodes for the game, a time for the board, and how many engines fit |
-| `src/analysis/analysis_settings.*` | `AnalysisSettings`: bar, number of variations, threads, memory and choice of Stockfish |
+| `src/analysis/analysis_settings.*` | `AnalysisSettings`: bar, number of variations, choice of the key moves, threads, memory and choice of Stockfish |
 | `src/analysis/engine_provider.h` | Where the engines come from and what they may use, replaced by the tests |
 | `src/analysis/engine_result.*` | Converts between the types of `core/` and `engine/` |
 | `src/analysis/engine_error_text.*` | Explains errors of the engine in German |
 | `src/coach/coach.*` | `Coach`: comment on the move on the board and summary of the game for QML, silent when it has to be |
-| `src/coach/best_move.*` | `BestMove`: the arrow for the best move, its meaning and the setting for it |
+| `src/coach/best_move.*` | `BestMove`: the arrow for the best move, its meaning, the way to it and the setting for it |
 | `src/coach/move_links.*` | `MoveLinks`: finds the moves in a text of the coach, so that they can be shown and played |
-| `src/coach/coach_comment.h` | `CoachComment`: text, class, squares, arrows and the better move |
+| `src/coach/coach_comment.h` | `CoachComment`: text, class, squares and arrows |
 | `src/coach/explanation_text.*` | Puts the whole explanation of a move into at most three sentences |
 | `src/coach/reason_text.*` | One sentence for every motif |
 | `src/coach/noun_phrase.*` | Pieces, sides and material with article and case |
@@ -61,7 +61,7 @@
 | `qml/theme/` | `Theme.qml` with colors, sizes and durations, `Backdrop.qml` for the background |
 | `qml/board/` | Evaluation bar and board with input by mouse, touch and keyboard, pieces, arrows of the user and automatic ones, promotion, rows of the players |
 | `qml/analysis/` | Move list, controls, tools for drawing, and everything the analysis shows apart from the bar. `MoveClasses.qml` has names and symbols of the classes, `ClassIcon.qml` is the only component that draws them |
-| `qml/coach/` | What the coach says, his button, and the note about the arrow. `CoachText.qml` shows a text with its moves |
+| `qml/coach/` | What the coach says, the buttons for the better and the next key move, and the note about the arrow. `CoachText.qml` shows a text with its moves |
 | `qml/preview/` | `PreviewButton.qml` is the base of every move with a small board, `PreviewBoard.qml` is that board |
 | `qml/load/` | Loading and saving, choice of a game, questions about unsaved moves and the player of a linked game, file dialogs, drag and drop |
 | `qml/search/` | Games of a player on Chess.com, progress and messages. `QuickFilters.qml` lies above the list, `FilterSheet.qml` has all filters |
@@ -110,8 +110,14 @@ Coach in QML:
 CoachText { text: Coach.comment.text; words: Coach.comment.words; visible: Coach.state === Coach.Ready }
 Repeater { model: Coach.comment.squares } // from 0 for a1 to 63 for h8, for the board after the move
 Repeater { model: Coach.comment.arrows } // from, to and kind: Effect, Reply or Better
-Button { text: Coach.comment.betterMove; onClicked: GameSession.follow(Coach.comment.betterPath) }
+Button { text: BestMove.text; onClicked: GameSession.follow(BestMove.path) } // Besser war Sf3, or Am besten ist Sf3
 CoachText { text: Coach.summary; words: Coach.summaryWords } // empty until the whole game is evaluated
+```
+
+`GameAnalysis.moves.next(node, side, classes)` finds the next move of some classes, for one or both sides:
+
+```qml
+onClicked: GameSession.goTo(GameAnalysis.moves.next(GameSession.currentNode, -1, MoveClasses.important)) // -1 if there is none
 ```
 
 The coach needs the evaluations that `GameAnalysis` has collected. `Coach::create()` passes them as a function, because they are replaced with every new game. The tests pass those of a file instead.
@@ -276,8 +282,8 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `app/analysis/tst_stable_results.cpp` | The same results with one and four engines, under load, in another order and after interruptions, with the real Stockfish |
 | `app/coach/tst_reason_text.cpp` | Grammar of every sentence with every piece and color, use with another language |
 | `app/coach/tst_explanation_text.cpp` | Length and form of all texts of four historical games, some of them word by word |
-| `app/coach/tst_coach.cpp` | Comment, squares and arrows in QML, silence for open games, positions, tried out moves and during the lock |
-| `app/coach/tst_coach_view.cpp` | Coach, arrow and small board in the real window: every state, special moves, turned board, mouse, touch, keyboard, new game, lock, every window size |
+| `app/coach/tst_coach.cpp` | Comment, squares, arrows and moves in the text, another language, silence for open games, positions, tried out moves and during the lock |
+| `app/coach/tst_coach_view.cpp` | Coach, arrow, next key move and small board in the real window: every state and class, special moves, turned board, mouse, touch, keyboard, changing lines, new game, lock, every arrangement |
 | `core/rules/` | Move generation against published perft results, special moves, ends of the game |
 | `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples from historical games (`known_moves.h`), openings, accuracy against the tests of Lichess |
 | `core/coach/tst_motifs.cpp` | Every motif with at least one position and one counterexample, mostly from historical games |

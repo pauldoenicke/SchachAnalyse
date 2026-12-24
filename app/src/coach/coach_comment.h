@@ -19,12 +19,6 @@ class CoachComment
     Q_PROPERTY(MoveEvaluation::Class moveClass MEMBER moveClass FINAL)
     Q_PROPERTY(QList<int> squares MEMBER squares FINAL)
     Q_PROPERTY(QList<CoachArrow> arrows MEMBER arrows FINAL)
-    Q_PROPERTY(QString betterMove MEMBER betterMove FINAL)
-    Q_PROPERTY(QString betterLine MEMBER betterLine FINAL)
-    Q_PROPERTY(int betterFrom MEMBER betterFrom FINAL)
-    Q_PROPERTY(int betterTo MEMBER betterTo FINAL)
-    Q_PROPERTY(int betterNode MEMBER betterNode FINAL)
-    Q_PROPERTY(MovePath betterPath MEMBER betterPath FINAL)
 
 public:
     bool valid = false; // Everything else is only set if this is true.
@@ -35,14 +29,6 @@ public:
     // For the board after the move, from 0 for a1 to 63 for h8
     QList<int> squares = {};
     QList<CoachArrow> arrows = {};
-
-    // Only for weak moves
-    QString betterMove = {}; // for example Sf3
-    QString betterLine = {}; // with the continuation: 3. Sf3 Sc6 4. Lb5
-    int betterFrom = -1;
-    int betterTo = -1;
-    int betterNode = -1; // position before the move where the better line begins
-    MovePath betterPath = {}; // to the position after the better move, for GameSession.follow()
 
     bool operator==(const CoachComment &) const = default;
 };

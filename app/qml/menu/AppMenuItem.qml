@@ -10,6 +10,8 @@ MenuItem {
     required property Command command
 
     action: command
+    visible: command.available
+    height: visible ? implicitHeight : 0
     implicitHeight: Math.max(32, label.implicitHeight + 8)
     implicitWidth: label.implicitWidth + shortcut.implicitWidth + 24 + leftPadding + rightPadding
     leftPadding: 10

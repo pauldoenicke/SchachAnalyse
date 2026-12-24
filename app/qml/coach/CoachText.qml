@@ -10,7 +10,7 @@ Item {
     required property list<coachWord> words
     property real pixelSize: Theme.px(15)
 
-    // The move that a finger next to it meant
+    // The move that a finger at this point means, also next to it
     function nearest(point: point): Item {
         let best = null;
         let shortest = Theme.touchSize / 2;
@@ -19,7 +19,7 @@ Item {
             if (!link)
                 continue;
             const center = link.mapToItem(root, link.width / 2, link.height / 2);
-            const distance = Math.max(Math.abs(center.y - point.y), Math.abs(center.x - point.x) - link.width / 2);
+            const distance = Math.max(Math.abs(center.y - point.y), Math.abs(center.x - point.x) - link.width / 2 + link.fingerMargin);
             if (distance < shortest) {
                 shortest = distance;
                 best = link;
@@ -53,15 +53,36 @@ Item {
         }
     }
     component LinkedMove: Row {
+        id: linkedMove
+
         required property coachWord word
         readonly property alias link: link
 
-        MoveLink {
-            id: link
+        Item {
+            implicitWidth: link.implicitWidth - 2 * link.fingerMargin
+            implicitHeight: link.implicitHeight - 2 * link.fingerMargin
 
-            text: parent.word.move
-            path: parent.word.path
-            font.pixelSize: root.pixelSize
+            MoveLink {
+                id: link
+
+                x: -fingerMargin
+                y: -fingerMargin
+                fingerMargin: Theme.touchSize / 2
+                text: linkedMove.word.move
+                path: linkedMove.word.path
+                font.pixelSize: root.pixelSize
+                // The moves are too small and too close to each other for a finger, so the nearest one counts.
+                containmentMask: QtObject {
+                    function contains(point: point): bool {
+                        if (MovePreview.touched) {
+                            const inText = link.mapToItem(root, point.x, point.y);
+                            return root.contains(inText) && root.nearest(inText) === link;
+                        }
+                        return point.x >= link.fingerMargin && point.x < link.width - link.fingerMargin
+                            && point.y >= link.fingerMargin && point.y < link.height - link.fingerMargin;
+                    }
+                }
+            }
         }
         AppText {
             text: parent.word.after
@@ -79,10 +100,6 @@ Item {
 
         text: " "
         font.pixelSize: root.pixelSize
-    }
-    TapHandler {
-        acceptedDevices: PointerDevice.TouchScreen
-        onTapped: event => (root.nearest(event.position) as MoveLink)?.click()
     }
     Flow {
         id: flow

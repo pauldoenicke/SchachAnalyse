@@ -139,6 +139,7 @@ ApplicationWindow {
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave
         blocked: question.visible || loadPage.filterOpen
+        bottomSide: board.flipped ? 1 : 0
         listening: !blocked && !menu.open && GameSession.promotionSquare < 0
         onOpenRequested: dialogs.open()
         onSaveRequested: dialogs.save()
@@ -340,6 +341,7 @@ ApplicationWindow {
             drawingMode: actions.draw.checked
             drawingColor: analysisPage.drawingColor
             showsCoach: analysisPage.visible && analysisPage.showsCoach
+            explainsBestMove: analysisPage.explainsBestMove
         }
 
         Rectangle {

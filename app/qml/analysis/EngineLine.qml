@@ -21,6 +21,19 @@ AbstractButton {
     function pathTo(index: int): movePath {
         return { node: node, moves: continuation.moves, count: index + 1 };
     }
+    // Only adds or removes moves at the end, because the mouse, the keyboard or a finger may be on one of the others.
+    function updateSteps() {
+        const count = continuation.moves.length;
+        while (steps.count < count)
+            steps.append({});
+        if (steps.count > count)
+            steps.remove(count, steps.count - count);
+        if (chosen < count)
+            return;
+        chosen = Math.max(0, count - 1);
+        if (visualFocus)
+            choose(chosen);
+    }
     function choose(index: int) {
         chosen = Math.max(0, Math.min(continuation.moves.length - 1, index));
         const move = moves.itemAt(chosen) as Item;
@@ -35,6 +48,8 @@ AbstractButton {
     Accessible.name: qsTr("Variante %1, %2").arg(continuation.scoreText).arg(continuation.text)
     Accessible.description: qsTr("Spielt die Züge auf dem Brett. Die Pfeiltasten wählen einen Zug der Variante.")
     onClicked: GameSession.follow(pathTo(visualFocus ? chosen : 0))
+    onContinuationChanged: updateSteps()
+    Component.onCompleted: updateSteps()
     onVisualFocusChanged: visualFocus ? choose(0) : MovePreview.leave(moves.itemAt(chosen) as Item)
 
     // Otherwise the arrow keys would step through the game.
@@ -49,6 +64,7 @@ AbstractButton {
 
         function onPositionChanged() {
             root.expanded = false;
+            root.chosen = 0;
         }
     }
 
@@ -88,8 +104,7 @@ AbstractButton {
                 Repeater {
                     id: moves
 
-                    // Stays the same while the engine improves the line, so that the mouse stays on its move.
-                    model: root.continuation.names.length
+                    model: ListModel { id: steps }
 
                     PreviewButton {
                         id: move

@@ -38,15 +38,15 @@ ColumnLayout {
         font.pixelSize: Theme.px(14)
     }
     Repeater {
-        // Keeps its height while the engine starts to search, so that the moves below do not jump.
-        model: !GameAnalysis.followsBoard || GameAnalysis.errorText ? 0
-            : root.position.complete ? root.position.lines.length : AnalysisSettings.lineCount
+        model: GameAnalysis.followsBoard && !GameAnalysis.errorText ? AnalysisSettings.lineCount : 0
 
         EngineLine {
             required property int index
             property evaluationLine empty
 
             Layout.fillWidth: true
+            // Keeps its height while the engine starts to search, so that the moves below do not jump.
+            visible: !root.position.complete || index < root.position.lines.length
             continuation: root.position.lines[index] ?? empty
             node: root.position.node
         }

@@ -93,6 +93,21 @@ bool startsWith(const core::Reason &reason, const core::Alternative &better)
     return reason.move->move == better.first.move && reason.move->position.repeats(better.first.position);
 }
 
+// For a move of a good class that overlooked a mate, although that hardly matters any more
+QString mateText(const core::Alternative &better, MoveNaming name)
+{
+    const QString move = name(better.first);
+    switch (better.reason.motif) {
+    case Motif::Checkmate:
+    case Motif::BackRankMate: return Text::tr("Mit %1 war sofort Matt möglich.").arg(move);
+    case Motif::ForcedMate:
+        return Text::tr("Mit %1 ließ sich das Matt in spätestens %2 Zügen erzwingen.",
+                        "%1: move, %2: number as a word, always at least two", better.reason.number + 1)
+            .arg(move, numberWord(better.reason.number + 1));
+    default: return Text::tr("Mit %1 ließ sich das schnelle Matt verhindern.").arg(move);
+    }
+}
+
 // Always begins with the better move.
 QString betterText(const core::MoveExplanation &explanation, MoveNaming name)
 {
@@ -183,6 +198,6 @@ QString explanationText(const core::MoveExplanation &explanation, MoveNaming nam
     if (explanation.punishment)
         sentences << punishmentText(*explanation.punishment, name);
     if (explanation.better)
-        sentences << betterText(explanation, name);
+        sentences << (core::hadBetterMove(explanation.moveClass) ? betterText(explanation, name) : mateText(*explanation.better, name));
     return sentences.join(u' ');
 }

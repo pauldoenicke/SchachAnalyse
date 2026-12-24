@@ -12,6 +12,7 @@ Item {
     property int drawingColor: 0
     // The text of the coach is in view, so the squares and arrows that belong to it help.
     property bool showsCoach: false
+    property bool explainsBestMove: false
     // Asked for once and not by every square. While moving a piece, its possible squares matter more.
     readonly property list<int> hints: showsCoach && GameSession.board.selected < 0 ? Coach.comment.squares : []
     // Class of the last move
@@ -141,6 +142,7 @@ Item {
 
         AutomaticArrows {
             showsCoach: root.showsCoach
+            explainsBestMove: root.explainsBestMove
             squareSize: root.squareSize
         }
         Repeater {

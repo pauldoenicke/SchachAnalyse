@@ -92,11 +92,7 @@ void TestCoach::commentOnMoves()
     QCOMPARE(weak.moveClass, MoveEvaluation::Inaccuracy);
     QCOMPARE(weak.squares, QList<int>{33}); // b5
     QCOMPARE(weak.arrows, (QList<CoachArrow>{{26, 33, CoachArrow::Reply}, {52, 25, CoachArrow::Better}})); // c4 to b5, e7 to b4
-    QCOMPARE(weak.betterMove, "Db4+");
-    QVERIFY(weak.betterLine.startsWith("10… Db4+ 11. "));
-    QCOMPARE(weak.betterFrom, 52);
-    QCOMPARE(weak.betterTo, 25);
-    QCOMPARE(weak.betterNode, static_cast<int>(setup->session.game().mainLine()[19]));
+    QVERIFY(weak.text.contains(" Besser war Db4+"));
 
     setup->goToPly(18); // 9... b5
     QCOMPARE(setup->coach.comment().arrows,
@@ -106,8 +102,7 @@ void TestCoach::commentOnMoves()
     const CoachComment strong = setup->coach.comment();
     QCOMPARE(strong.moveClass, MoveEvaluation::Brilliant);
     QCOMPARE(strong.squares, QList<int>{33});
-    QVERIFY(strong.betterMove.isEmpty() && strong.betterLine.isEmpty());
-    QCOMPARE(strong.betterNode, -1);
+    QVERIFY(!strong.text.contains("Besser war"));
 }
 
 // From the attacker to its targets, never the other way round
@@ -159,10 +154,6 @@ void TestCoach::movesInTheText()
         setup.goToPly(ply);
         const CoachComment comment = setup.coach.comment();
         check(comment.words, comment.text);
-        if (comment.betterNode >= 0) {
-            player.follow(comment.betterPath);
-            QVERIFY(player.lastMove().endsWith(u' ' + comment.betterMove));
-        }
     }
     QVERIFY2(links_ > static_cast<int>(analyzed.evaluations.size()) / 3, qPrintable(QString::number(links_)));
     check(setup.coach.summaryWords(), setup.coach.summary());

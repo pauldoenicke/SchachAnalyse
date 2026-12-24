@@ -128,8 +128,13 @@ void TestExplanationText::missesAndGains_data()
         QTest::newRow(title) << QString(fen) << QString(move) << QString(before) << QString(after) << QString(text);
     };
     row("mate in one, but still a mate", "8/8/2pK4/2P4P/4p3/1Q2P1Q1/8/5k2 w - - 0 81", "h5h6", "mate 1 alt mate 1 pv b3d1",
-        "mate 2 pv f1e2 g3g2 e2e1 b3b1", "Das Matt ist nicht mehr abzuwenden, es dauert höchstens noch zwei Züge. Besser war Dd1# mit "
-        "sofortigem Matt.");
+        "mate 2 pv f1e2 g3g2 e2e1 b3b1", "Das Matt ist nicht mehr abzuwenden, es dauert höchstens noch zwei Züge. Mit Dd1# war "
+        "sofort Matt möglich.");
+    row("slower mate", "7k/8/5K2/8/8/8/8/Q7 w - - 0 1", "a1b1", "mate 2 alt mate 3 pv a1g1 h8h7 g1g7", "mate 3 pv h8g8 b1b8 g8h7",
+        "Das Matt ist nicht mehr abzuwenden, es dauert höchstens noch drei Züge. Mit Dg1 ließ sich das Matt in spätestens zwei "
+        "Zügen erzwingen.");
+    row("faster mate of the opponent", "8/8/8/8/8/2k5/1r6/3K4 w - - 0 1", "d1e1", "mate -8 alt mate -4 pv d1c1", "mate -4 pv c3d3 e1f1",
+        "Danach erzwingt Schwarz mit Kd3 das Matt in spätestens vier Zügen. Mit Kc1 ließ sich das schnelle Matt verhindern.");
     row("last piece taken with stalemate", "7k/7P/5Kn1/8/8/8/PP6/8 w - - 0 40", "f6g6", "cp 800 alt cp 800 pv a2a4 g6h4 a4a5 h4f3",
         "cp 0", "Patt: Schwarz hat keinen legalen Zug mehr, die Partie endet remis. Damit ist der Gewinn weg. Besser war a4, auf Sh4 "
         "folgt dann a5.");

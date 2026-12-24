@@ -12,6 +12,12 @@ namespace core {
 enum class MoveClass { Theory, Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Miss, Blunder };
 constexpr int kMoveClassCount = 10;
 
+// Is it worth saying that another move was better? Not for the tiny losses of an excellent move.
+constexpr bool hadBetterMove(MoveClass moveClass)
+{
+    return moveClass >= MoveClass::Good;
+}
+
 // What the engine says about one position.
 struct Evaluation
 {

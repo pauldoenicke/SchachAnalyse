@@ -32,6 +32,7 @@ AnalysisSettings::AnalysisSettings(QObject *parent) : QObject(parent)
     Values values;
     values.showsBar = settings.value("analysis/bar", values.showsBar).toBool();
     values.lineCount = settings.value("analysis/lines", values.lineCount).toInt();
+    values.onlyOwnMistakes = settings.value("analysis/onlyOwnMistakes", values.onlyOwnMistakes).toBool();
     values.threads = settings.value("analysis/threads", values.threads).toInt();
     values.memory = settings.value("analysis/memory", values.memory).toInt();
     apply(values);
@@ -119,6 +120,7 @@ void AnalysisSettings::apply(Values values)
     QSettings settings;
     settings.setValue("analysis/bar", values.showsBar);
     settings.setValue("analysis/lines", values.lineCount);
+    settings.setValue("analysis/onlyOwnMistakes", values.onlyOwnMistakes);
     settings.setValue("analysis/threads", values.threads);
     settings.setValue("analysis/memory", values.memory);
     emit changed();

@@ -8,6 +8,8 @@ AbstractButton {
     id: control
 
     property movePath path
+    // Empty space around it that belongs to the button for a finger
+    property real fingerMargin: 0
     readonly property bool previewed: MovePreview.source === control
     // The finger is choosing. Lifting it does not play anything.
     property bool held: false
@@ -24,7 +26,7 @@ AbstractButton {
     onVisualFocusChanged: visualFocus ? MovePreview.show(control) : MovePreview.leave(control)
     onPathChanged: MovePreview.refresh(control)
     onPressAndHold: {
-        held = MovePreview.touched() && path.node >= 0;
+        held = MovePreview.touched && path.node >= 0;
         slow = !held;
         if (held)
             MovePreview.hold(control);

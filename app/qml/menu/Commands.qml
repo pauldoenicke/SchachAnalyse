@@ -10,6 +10,8 @@ QtObject {
     property bool listening: true
     // While a question is open, no shortcut works.
     property bool blocked: false
+    // Who sits at the lower side of the board: 0 for White, 1 for Black
+    property int bottomSide: 0
 
     signal openRequested
     signal saveRequested
@@ -138,6 +140,39 @@ QtObject {
             if (!single)
                 GameAnalysis.start();
         }
+    }
+    // Moves that decide the game, or only the weak ones of the lower side. Begins again after the last one.
+    readonly property Command keyMove: Command {
+        readonly property bool own: AnalysisSettings.onlyOwnMistakes
+        // -1 if there is none. The one on the board if it is the only one.
+        readonly property int node: available && GameAnalysis.evaluatedCount > 0
+            ? GameAnalysis.moves.next(GameSession.currentNode, own ? root.bottomSide : -1, own ? MoveClasses.weak : MoveClasses.important) : -1
+        readonly property string explanation: own ? qsTr("Springt zum nächsten schwachen Zug von %1.").arg(sideName)
+                                                  : qsTr("Springt zum nächsten brillanten, großartigen oder schwachen Zug.")
+        readonly property string sideName: root.bottomSide === 0 ? qsTr("Weiß") : qsTr("Schwarz")
+        // Why it is disabled
+        readonly property string problem: {
+            if (enabled)
+                return "";
+            if (GameAnalysis.state === GameAnalysis.Idle)
+                return qsTr("Dafür muss die Partie zuerst analysiert werden.");
+            if (GameAnalysis.evaluatedCount < GameAnalysis.positionCount)
+                return own ? qsTr("Noch ist kein weiterer schwacher Zug von %1 bekannt.").arg(sideName)
+                           : qsTr("Noch ist kein weiterer Schlüsselzug bekannt.");
+            if (node >= 0)
+                return own ? qsTr("Das ist der einzige schwache Zug von %1.").arg(sideName)
+                           : qsTr("Das ist der einzige Schlüsselzug dieser Partie.");
+            return own ? qsTr("%1 hat keinen schwachen Zug gemacht.").arg(sideName)
+                       : qsTr("Diese Partie hat keinen Schlüsselzug.");
+        }
+
+        text: qsTr("Nächster Schlüsselzug")
+        keys: "N"
+        listening: root.listening
+        // Open games and plain positions have no classes.
+        available: root.canAnalyze && GameAnalysis.rated
+        enabled: node >= 0 && node !== GameSession.currentNode
+        onTriggered: GameSession.goTo(node)
     }
     readonly property Command lines: Command {
         text: GameAnalysis.followsBoard ? qsTr("Varianten ausblenden") : qsTr("Varianten anzeigen")

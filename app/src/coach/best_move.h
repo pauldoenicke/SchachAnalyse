@@ -7,8 +7,8 @@
 #include <QObject>
 #include <QQmlEngine>
 
-// The move that the arrow on the board stands for. After a move of the game that was not the best one, that is the
-// move which should have been played instead. In every other position it is the best way to go on.
+// The move that the arrow on the board stands for. After a move of the game that had a better alternative, that is
+// the move which should have been played instead. In every other position it is the best way to go on.
 class BestMove : public QObject
 {
     Q_OBJECT
@@ -24,6 +24,8 @@ class BestMove : public QObject
     // Says the same as the arrow: Besser war Sf3
     Q_PROPERTY(QString text READ text NOTIFY changed FINAL)
     Q_PROPERTY(QList<CoachWord> words READ words NOTIFY changed FINAL)
+    // To the position after the move, for GameSession.follow()
+    Q_PROPERTY(MovePath path READ path NOTIFY changed FINAL)
 
 public:
     enum Kind {
@@ -45,6 +47,7 @@ public:
     int to() const { return move_.to; }
     QString text() const { return move_.text; }
     QList<CoachWord> words() const { return move_.words; }
+    MovePath path() const { return move_.path; }
 
 signals:
     void shownChanged();
@@ -58,6 +61,7 @@ private:
         int to = -1;
         QString text = {};
         QList<CoachWord> words = {};
+        MovePath path = {};
 
         bool operator==(const Move &) const = default;
     };

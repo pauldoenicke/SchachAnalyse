@@ -18,7 +18,8 @@ Rectangle {
             x += item.x;
             y += item.y;
         }
-        return Qt.rect(x, y, move?.width ?? 0, move?.height ?? 0);
+        const margin = (move as PreviewButton)?.fingerMargin ?? 0;
+        return Qt.rect(x + margin, y + margin, (move?.width ?? 0) - 2 * margin, (move?.height ?? 0) - 2 * margin);
     }
     readonly property int gap: 8
     readonly property real spaceAbove: moveArea.top - 2 * gap

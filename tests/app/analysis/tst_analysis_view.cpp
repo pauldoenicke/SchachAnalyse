@@ -105,6 +105,7 @@ private:
     }
 
     QString mode_;
+    std::unique_ptr<QPointingDevice> finger_{QTest::createTouchDevice()};
     std::unique_ptr<AppWindow> app_;
 };
 
@@ -292,9 +293,8 @@ void TestAnalysisView::overviewJumpsToMoves()
     app_->click(cells.at(0));
     QCOMPARE(app_->session()->currentNode(), node(4));
 
-    QPointingDevice *finger = QTest::createTouchDevice();
-    QTest::touchEvent(app_->window(), finger).press(0, AppWindow::center(cells.at(3)));
-    QTest::touchEvent(app_->window(), finger).release(0, AppWindow::center(cells.at(3)));
+    QTest::touchEvent(app_->window(), finger_.get()).press(0, AppWindow::center(cells.at(3)));
+    QTest::touchEvent(app_->window(), finger_.get()).release(0, AppWindow::center(cells.at(3)));
     QCOMPARE(app_->session()->currentNode(), node(6));
 
     cells.at(1)->forceActiveFocus(Qt::TabFocusReason);
@@ -324,9 +324,8 @@ void TestAnalysisView::graphJumpsByMouseTouchAndKeyboard()
     QTest::mouseRelease(app_->window(), Qt::LeftButton, {}, at(1));
     QCOMPARE(shown(), 1);
 
-    QPointingDevice *finger = QTest::createTouchDevice();
-    QTest::touchEvent(app_->window(), finger).press(0, at(5));
-    QTest::touchEvent(app_->window(), finger).release(0, at(5));
+    QTest::touchEvent(app_->window(), finger_.get()).press(0, at(5));
+    QTest::touchEvent(app_->window(), finger_.get()).release(0, at(5));
     QCOMPARE(shown(), 5);
 
     // Follows the board, and the arrow keys work while it has the focus.
@@ -649,9 +648,12 @@ void TestAnalysisView::settingsPage()
         app_->click(button);
     }
     QCOMPARE(settings()->lineCount(), 5);
+    app_->itemWithText("Bewertungsbalken")->forceActiveFocus(Qt::TabFocusReason);
     app_->click(app_->itemWithText("Bewertungsbalken"));
     QVERIFY(!settings()->showsBar());
-    app_->click(app_->itemWithText(QStringLiteral("Schnell, etwa %1 s").arg(analysis()->expectedSeconds(GameAnalysis::Fast))));
+    const QString fast = QStringLiteral("Schnell, etwa %1 s").arg(analysis()->expectedSeconds(GameAnalysis::Fast));
+    app_->itemWithText(fast)->forceActiveFocus(Qt::TabFocusReason);
+    app_->click(app_->itemWithText(fast));
     QCOMPARE(analysis()->level(), GameAnalysis::Fast);
     QVERIFY(!app_->itemWithText("Stockfish")); // There is only one.
     QQuickItem *reset = app_->itemWithText("Analyse zurücksetzen");
@@ -815,7 +817,7 @@ void TestAnalysisView::smallWindowsShowTheBestMove()
         app_->click(button);
         app_->window()->grabWindow();
         QVERIFY(app_->item("Board"));
-        QCOMPARE(all("BoardArrow").size(), 1);
+        QCOMPARE(all("BoardArrow").size(), 2); // on the board and in the text that explains it
     }
 }
 

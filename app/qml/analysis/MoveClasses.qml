@@ -17,6 +17,6 @@ QtObject {
     // Moves for which there was something clearly better
     readonly property list<int> weak: [MoveEvaluation.Inaccuracy, MoveEvaluation.Mistake, MoveEvaluation.Miss,
         MoveEvaluation.Blunder]
-    // Moves that decide a game, marked in the graph
+    // Moves that decide a game: marked in the graph, and what "next key move" looks for
     readonly property list<int> important: [MoveEvaluation.Brilliant, MoveEvaluation.Great, ...weak]
 }

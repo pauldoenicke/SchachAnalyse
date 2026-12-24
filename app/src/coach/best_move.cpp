@@ -10,12 +10,6 @@ namespace {
 
 const auto kShownKey = QStringLiteral("analysis/bestMove");
 
-// Theory and offered pieces are fine, even if the engine prefers another move.
-bool wasNotTheBest(MoveEvaluation::Class moveClass)
-{
-    return moveClass >= MoveEvaluation::Excellent;
-}
-
 } // namespace
 
 BestMove *BestMove::create(QQmlEngine *engine, QJSEngine *)
@@ -59,7 +53,7 @@ BestMove::Move BestMove::find() const
     const MoveEvaluationModel &moves = *analysis_->moves();
     const int node = session_->currentNode();
     const MoveEvaluation played = moves.ofNode(node);
-    if (wasNotTheBest(played.moveClass) && played.bestFrom >= 0) {
+    if (core::hadBetterMove(static_cast<core::MoveClass>(played.moveClass)) && played.bestFrom >= 0) {
         const int row = moves.rowOf(node);
         QStringList line;
         for (const core::Move &move : moves.evaluations()[row - 1]->line)
@@ -86,5 +80,6 @@ BestMove::Move BestMove::describe(Kind kind, int node, const QStringList &line) 
     const QString text = kind == Instead ? tr("Besser war %1", "%1: move") : tr("Am besten ist %1", "%1: move");
     MoveLinks links(game);
     links.addLine(node, line);
-    return {kind, best.move.from.index, best.move.to.index, text.arg(moveName(best)), links.wordsOf(text.arg(markedMove(best)))};
+    return {kind, best.move.from.index, best.move.to.index, text.arg(moveName(best)), links.wordsOf(text.arg(markedMove(best))),
+            {node, line, 1}};
 }
