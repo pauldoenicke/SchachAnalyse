@@ -5,15 +5,21 @@
 #include "fake_github.h"
 #include "tests/app/analysis/child_processes.h"
 
+#include <QElapsedTimer>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <thread>
+
 #ifdef Q_OS_UNIX
 #include <csignal>
+#include <fcntl.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 using State = EngineUpdater::State;
@@ -38,6 +44,7 @@ private slots:
     void sendsNothingPersonal();
     void installsOnlyWhatIsVerified_data();
     void installsOnlyWhatIsVerified();
+    void refusesCutOffChecksums();
     void refusesBadArchives_data();
     void refusesBadArchives();
     void continuesAfterALostConnection_data();
@@ -46,6 +53,8 @@ private slots:
     void limitsTheDownload();
     void canBeCancelled_data();
     void canBeCancelled();
+    void neverWaitsForTheThread_data();
+    void neverWaitsForTheThread();
     void needsSpace();
     void noticesAFullDisk();
     void needsPermission();
@@ -53,6 +62,8 @@ private slots:
     void removesWhatFailsTheTrial();
     void removes();
     void waitsUntilNothingUsesIt();
+    void neverDeletesThroughLinks_data();
+    void neverDeletesThroughLinks();
     void onlyOneWindowChangesSomething();
     void cleansUpAfterACrash();
     void endsWithTheApp();
@@ -288,6 +299,20 @@ void TestEngineUpdater::installsOnlyWhatIsVerified()
     QVERIFY(files().isEmpty());
 }
 
+// The release may also come from the settings, where anything can be written.
+void TestEngineUpdater::refusesCutOffChecksums()
+{
+    EngineUpdater updater(github_->settings());
+    for (const QByteArray &sum : {QByteArray("ab"), QByteArray(31, 'a'), QByteArray(33, 'a')}) {
+        const Release release{"20", 100, sum};
+        QCOMPARE(updater.downloadedBytes(release), 0);
+        const std::optional<UpdateError> error = failure(updater, release);
+        QVERIFY(error);
+        QCOMPARE(error->code, Code::NoChecksum);
+    }
+    QVERIFY(github_->site.requests.isEmpty());
+}
+
 void TestEngineUpdater::refusesBadArchives_data()
 {
     QTest::addColumn<QByteArray>("archive");
@@ -456,6 +481,69 @@ void TestEngineUpdater::canBeCancelled()
     }
 }
 
+void TestEngineUpdater::neverWaitsForTheThread_data()
+{
+    QTest::addColumn<bool>("appEnds");
+    QTest::newRow("cancel") << false;
+    QTest::newRow("end of the app") << true;
+}
+
+// Reading may take any time, for example from a disk in the network.
+void TestEngineUpdater::neverWaitsForTheThread()
+{
+#ifdef Q_OS_UNIX
+    QFETCH(bool, appEnds);
+    github_->addStockfish("20");
+    auto updater = std::make_unique<EngineUpdater>(github_->settings());
+    const Release release = newest(*updater);
+    const QString path = installedEnginesFolder() + "/download-" + QString::fromLatin1(release.sha256.toHex().first(16));
+    // Whoever opens this waits until somebody opens it for writing.
+    bool replaced = false;
+    connect(updater.get(), &EngineUpdater::progressed, this, [&](qint64 bytes) {
+        if (bytes == release.size && !std::exchange(replaced, true)) {
+            QVERIFY(QFile::remove(path));
+            QCOMPARE(mkfifo(QFile::encodeName(path).constData(), 0600), 0);
+        }
+    });
+    updater->install(release);
+    QTRY_COMPARE(updater->state(), State::Verifying);
+    QTest::qWait(100);
+
+    const auto letGoOn = [path] { ::close(::open(QFile::encodeName(path).constData(), O_WRONLY | O_NONBLOCK)); };
+    // Otherwise this test would never end if the updater does wait.
+    std::atomic_bool returned = false;
+    std::thread rescue([&] {
+        for (int i = 0; i < 40 && !returned; ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        if (!returned)
+            letGoOn();
+    });
+    QElapsedTimer time;
+    time.start();
+    if (appEnds)
+        updater.reset();
+    else
+        updater->cancel();
+    const qint64 waited = time.elapsed();
+    returned = true;
+    rescue.join();
+    QVERIFY2(waited < (appEnds ? 2000 : 200), QByteArray::number(waited));
+    if (updater)
+        QCOMPARE(updater->state(), State::Idle);
+
+    // As soon as the thread goes on, it cleans up behind itself.
+    letGoOn();
+    QTRY_VERIFY(QDir(installedEnginesFolder()).entryList({"unpacked-*"}).isEmpty());
+    QTest::qWait(50); // The thread object is deleted.
+    if (updater) {
+        QVERIFY(QFile::remove(path));
+        QVERIFY(installs(*updater, release));
+    }
+#else
+    QSKIP("Needs a named pipe");
+#endif
+}
+
 void TestEngineUpdater::needsSpace()
 {
     github_->addStockfish("20");
@@ -607,6 +695,66 @@ void TestEngineUpdater::waitsUntilNothingUsesIt()
     setWritable(true);
     QVERIFY(removed.wait());
     QVERIFY(files().isEmpty());
+}
+
+void TestEngineUpdater::neverDeletesThroughLinks_data()
+{
+    QTest::addColumn<QString>("link"); // in the folder of the app
+    QTest::addColumn<QString>("action");
+    QTest::newRow("installation") << "20" << "install";
+    QTest::newRow("installation, inside") << "20/own" << "install";
+    QTest::newRow("removal") << "20" << "remove";
+    QTest::newRow("removal, inside") << "20/own" << "remove";
+    QTest::newRow("leftover") << "unpacked-0123456789ab" << "start";
+    QTest::newRow("leftover, inside") << "removed-0123456789ab/own" << "start";
+    QTest::newRow("download") << "download" << "install";
+}
+
+// Somebody may have put a link there, for example to another disk.
+void TestEngineUpdater::neverDeletesThroughLinks()
+{
+#ifdef Q_OS_WIN
+    QSKIP("Links need special rights");
+#endif
+    QFETCH(QString, link);
+    QFETCH(QString, action);
+    github_->addStockfish("20");
+    EngineUpdater updater(github_->settings());
+    const Release release = newest(updater);
+    const QString own = home_->filePath("own");
+    QVERIFY(QDir().mkpath(own + "/deep"));
+    for (const char *name : {"/precious", "/deep/precious"}) {
+        QFile file(own + name);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("precious");
+    }
+    QString target = own;
+    if (link == "download") {
+        link += '-' + QString::fromLatin1(release.sha256.toHex().first(16));
+        target += "/precious";
+    }
+    const QString place = installedEnginesFolder() + '/' + link;
+    QVERIFY(QDir().mkpath(QFileInfo(place).path()));
+    QVERIFY(QFile::link(target, place));
+
+    if (action == "install") {
+        QVERIFY(installs(updater, release));
+        QCOMPARE(files(), QStringList{"20"});
+        QVERIFY(!QFileInfo(installedEnginesFolder() + "/20").isSymLink());
+    } else if (action == "remove") {
+        QSignalSpy removed(&updater, &EngineUpdater::removed);
+        updater.remove("20");
+        QVERIFY(removed.wait());
+        QVERIFY(files().isEmpty());
+    } else {
+        const EngineUpdater restarted(github_->settings());
+        QVERIFY(files().isEmpty());
+    }
+    for (const char *name : {"/precious", "/deep/precious"}) {
+        QFile file(own + name);
+        QVERIFY2(file.open(QIODevice::ReadOnly), name);
+        QCOMPARE(file.readAll(), "precious");
+    }
 }
 
 void TestEngineUpdater::onlyOneWindowChangesSomething()

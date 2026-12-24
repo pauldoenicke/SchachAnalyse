@@ -45,8 +45,11 @@ StockfishVersions::StockfishVersions(AnalysisSettings *settings, GameAnalysis *a
     setSource({});
     // What the last search has found stays, because the next one may be a day away.
     const QStringList offer = stored.value(kOfferKey).toStringList();
-    if (offer.size() == 3 && isEngineVersion(offer[0]))
-        offerIfNewer({offer[0], offer[1].toLongLong(), QByteArray::fromHex(offer[2].toLatin1())});
+    if (offer.size() == 3 && isEngineVersion(offer[0])) {
+        const Release release{offer[0], offer[1].toLongLong(), QByteArray::fromHex(offer[2].toLatin1())};
+        if (release.isComplete())
+            offerIfNewer(release);
+    }
 
     connect(settings_, &AnalysisSettings::enginesChanged, this, &StockfishVersions::versionsChanged);
     connect(settings_, &AnalysisSettings::engineChanged, this, [this] {
@@ -71,7 +74,10 @@ void StockfishVersions::setSource(const UpdateSettings &source)
     connect(updater_.get(), &EngineUpdater::stateChanged, this, [this] {
         switch (updater_->state()) {
         case EngineUpdater::State::Idle: break; // How it ended follows.
-        case EngineUpdater::State::Checking: setState(quiet_ ? state_ : Checking); break;
+        case EngineUpdater::State::Checking:
+            if (!quiet_)
+                setState(Checking);
+            break;
         case EngineUpdater::State::Downloading: setState(Downloading); break;
         case EngineUpdater::State::Verifying: setState(Verifying); break;
         case EngineUpdater::State::Testing: setState(Testing); break;
@@ -86,15 +92,19 @@ void StockfishVersions::setSource(const UpdateSettings &source)
     });
     connect(updater_.get(), &EngineUpdater::checked, this, [this](const Release &newest) {
         rememberCheck();
+        const Release before = offer_;
         setOffer({});
-        const bool quiet = std::exchange(quiet_, false);
-        if (!isNewest(newest.version) || (newest.size > 0 && !newest.sha256.isEmpty())) {
+        const bool installable = newest.isComplete();
+        if (installable)
             offerIfNewer(newest);
-            setState(Idle);
-        } else if (!quiet) {
-            using enum UpdateError::Code;
+        const bool quiet = std::exchange(quiet_, false);
+        using enum UpdateError::Code;
+        if (!installable && isNewest(newest.version) && !quiet)
             setState(Failed, updateErrorText({newest.size > 0 ? NoChecksum : NoFile}, newest.version));
-        }
+        else if (quiet && offer_ == before && !searchFailed_)
+            setState(state_, problem_); // What it says is still true.
+        else
+            setState(Idle);
     });
     connect(updater_.get(), &EngineUpdater::installed, this, [this](const QString &version) {
         setOffer({});
@@ -211,9 +221,20 @@ void StockfishVersions::startCheck(bool quietly)
     updater_->check();
 }
 
+void StockfishVersions::endQuietCheck()
+{
+    if (!std::exchange(quiet_, false))
+        return;
+    updater_->cancel();
+    rememberCheck(); // GitHub was asked, even if nobody waits for the answer.
+}
+
 void StockfishVersions::install()
 {
-    if (isLocked() || isBusy() || offer_.version.isEmpty())
+    if (isLocked())
+        return;
+    endQuietCheck();
+    if (isBusy() || offer_.version.isEmpty())
         return;
     downloaded_ = updater_->downloadedBytes(offer_);
     percent_ = 0;
@@ -225,14 +246,17 @@ void StockfishVersions::cancel()
     if (!isBusy() || state_ == Removing)
         return;
     updater_->cancel();
-    quiet_ = false;
-    setState(Idle);
+    if (!std::exchange(quiet_, false))
+        setState(Idle);
 }
 
 void StockfishVersions::remove(const QString &id)
 {
+    if (isLocked())
+        return;
+    endQuietCheck();
     // The chosen one would be missing right away. The first one is part of the app.
-    if (isLocked() || isBusy() || id == settings_->engine() || id == settings_->variants().constFirst().id)
+    if (isBusy() || id == settings_->engine() || id == settings_->variants().constFirst().id)
         return;
     QList<EngineVariant> others = settings_->variants();
     others.removeIf([&id](const EngineVariant &variant) { return variant.id == id; });
@@ -263,6 +287,7 @@ void StockfishVersions::setState(State state, const QString &problem)
 {
     state_ = state;
     problem_ = problem;
+    searchFailed_ = searchFailed_ && state == Failed;
     emit changed();
     emit textChanged();
 }
@@ -301,6 +326,7 @@ void StockfishVersions::handleFailure(const UpdateError &error)
     }
     refresh();
     setState(Failed, updateErrorText(error, offer_.version));
+    searchFailed_ = checking;
 }
 
 // Every search that has reached GitHub counts, so that there is at most one a day without being asked.

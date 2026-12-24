@@ -13,6 +13,9 @@ struct Release {
     qint64 size = 0; // of the file in bytes, 0 if there is none for this system
     QByteArray sha256 = {}; // of the file, empty if GitHub does not tell it
 
+    // Whether it can be downloaded and verified
+    bool isComplete() const { return size > 0 && sha256.size() == 32; }
+
     bool operator==(const Release &) const = default;
 };
 

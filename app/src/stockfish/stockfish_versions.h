@@ -41,7 +41,8 @@ class StockfishVersions : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(State state READ state NOTIFY changed FINAL)
-    Q_PROPERTY(bool busy READ isBusy NOTIFY changed FINAL)
+    // Something is going on that the user has asked for. A quiet search does not count.
+    Q_PROPERTY(bool busy READ isWaitedFor NOTIFY changed FINAL)
     // Newer version that can be installed. Empty if there is none or nobody has looked yet
     Q_PROPERTY(QString offered READ offered NOTIFY changed FINAL)
     Q_PROPERTY(QString offeredSize READ offeredSize NOTIFY changed FINAL)
@@ -69,6 +70,7 @@ public:
     void setSource(const UpdateSettings &source);
 
     State state() const { return state_; }
+    bool isWaitedFor() const { return isBusy() && !quiet_; }
     bool isBusy() const { return updater_->state() != EngineUpdater::State::Idle; }
     QString offered() const { return offer_.version; }
     QString offeredSize() const;
@@ -101,6 +103,8 @@ signals:
 
 private:
     void startCheck(bool quietly);
+    // What the user wants goes first.
+    void endQuietCheck();
     void setState(State state, const QString &problem = {});
     void setOffer(const Release &release);
     // Newer than everything on this device
@@ -117,6 +121,7 @@ private:
     QTimer timer_;
     State state_ = Idle;
     QString problem_;
+    bool searchFailed_ = false; // The problem concerns the search and not an installation.
     Release offer_;
     qint64 downloaded_ = 0;
     int percent_ = 0;

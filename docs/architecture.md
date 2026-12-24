@@ -300,7 +300,7 @@ The desktop app finds newer versions of Stockfish and installs them. Phones only
 | `app/src/stockfish/` | `StockfishVersions`: when to look, what to offer, all texts |
 | `app/qml/stockfish/` | Page with the versions, questions before a download and a removal |
 
-**Looking for versions:** The app reads the list of releases from the GitHub API. Drafts, previews and development builds do not count. This happens when the user asks for it, or at most once a day if the user has agreed to that. Without an answer to that question, the app never contacts GitHub on its own. A search that nobody has asked for does not report failures.
+**Looking for versions:** The app reads the list of releases from the GitHub API. Drafts, previews and development builds do not count. This happens when the user asks for it, or at most once a day if the user has agreed to that. Without an answer to that question, the app never contacts GitHub on its own. A search that nobody has asked for is not shown and does not report failures. Whatever the user does in the meantime takes its place.
 
 **Installing** a version goes through these steps. The version only gets its final name at the end, so an interruption never leaves an incomplete one behind.
 
@@ -314,10 +314,13 @@ flowchart LR
 - **Archive:** An archive with links, devices or paths that lead outside is refused as a whole. Only two files are ever written, the program and the license text, and the app decides about their paths. Everything has a limit for its size. [miniz](https://github.com/richgel999/miniz) decompresses, no other program is started.
 - **Trial:** The program has to report the expected name and version and to find a move. Otherwise it is deleted.
 - **Interruptions:** An incomplete download stays and is continued, the checksum applies to the whole file. Another file, for example of a newer version, replaces it.
+- **Never in the way:** Checksum and unpacking run in a thread of their own. Cancelling and the lock do not wait for it, even if the disk does not answer: the thread notices soon and deletes what it has written. Only quitting the app gives it a second. Both files are on the disk before the version gets its final name.
+- **Links:** Whoever puts a link into the folder of the versions, for example to another disk, only loses the link when something is deleted, never what it leads to.
 - **Several windows:** A lock file lets only one window at a time change the versions. The others see the changes once they open the page.
 - **Removing** is possible for every added version that is not chosen. If the results on the screen come from it, they stay, but an unfinished analysis begins again.
 - **Lock:** During a game against a friend, `StockfishVersions` ends everything at once, including a trial, and does nothing until the lock is removed. `AnalysisSettings` keeps the chosen version.
 - **Protection of the system:** The app neither sets nor removes the quarantine attribute of macOS and does not sign anything. If Gatekeeper, a virus scanner or a missing right to execute files prevents the start, the trial fails, and the previous version stays.
+- **What this does not protect against:** Checksum and file both come from GitHub. The comparison finds damaged and incomplete downloads and changes on the way, but whoever controls the account of the Stockfish project or GitHub itself can change both. There is no signature that the app could check. The trial starts the program with the rights of the user, so it is no protection against malicious code either. Other programs of the same user can change the installed versions at any time, as they can change the app itself. If a program starts others during the trial, only the program itself is ended. Stockfish does not do that.
 - **Rights:** For every version there are links to its source code and to its license text. The text of an added version comes from its archive and is available offline.
 
 ### Sources of games

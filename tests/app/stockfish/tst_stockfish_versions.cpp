@@ -29,6 +29,9 @@ private slots:
     void asksOnceBeforeLookingAutomatically();
     void looksAtMostOnceADay();
     void quietSearchDoesNotDisturb();
+    void quietSearchKeepsButtonsAndMessages();
+    void actionsReplaceAQuietSearch();
+    void ignoresADamagedOffer();
     void offersOnlyNewerVersions_data();
     void offersOnlyNewerVersions();
     void remembersTheOffer();
@@ -227,6 +230,114 @@ void TestStockfishVersions::quietSearchDoesNotDisturb()
     github_->downloadAnswer = TestResponse{.status = 500};
     app_->versions()->install();
     QVERIFY(app_->waitFor(Versions::Failed));
+}
+
+void TestStockfishVersions::quietSearchKeepsButtonsAndMessages()
+{
+    const auto quietly = [&] {
+        app_->versions()->checkIfDue();
+        QVERIFY(app_->versions()->isBusy());
+        app_->window()->grabWindow();
+        // Nobody has asked for it, so there is nothing to see.
+        QVERIFY(app_->itemWithText("Jetzt suchen"));
+        QVERIFY(!app_->itemWithText("Abbrechen"));
+        QVERIFY(AppWindow::waitUntil([&] { return !app_->versions()->isBusy(); }));
+        app_->window()->grabWindow();
+        QVERIFY(app_->itemWithText("Jetzt suchen"));
+        QVERIFY(!app_->itemWithText("Abbrechen"));
+    };
+    const auto restart = [&] {
+        app_.reset();
+        QSettings().setValue("stockfish/checksDaily", true);
+        QSettings().remove("stockfish/lastCheck");
+        open();
+        app_->showPage();
+    };
+    // A new version that cannot be installed
+    for (const FakeGitHub::Asset &asset : {FakeGitHub::Asset{"x", {}, -1, "stockfish-renamed.zip"}, FakeGitHub::Asset{"x", ""}}) {
+        github_->releases = {};
+        github_->addRelease("sf_20", asset);
+        restart();
+        const QString before = app_->versions()->text();
+        quietly();
+        QVERIFY(!app_->versions()->lastCheckText().isEmpty());
+        QCOMPARE(app_->versions()->offered(), "");
+        QCOMPARE(app_->versions()->state(), Versions::Idle);
+        QVERIFY(!before.isEmpty() && !app_->versions()->text().isEmpty());
+    }
+
+    // The message about a failed installation stays, whatever the search finds out.
+    github_->releases = {};
+    github_->addStockfish("20");
+    github_->downloadAnswer = TestResponse{.status = 500};
+    app_->versions()->check();
+    QVERIFY(app_->waitFor(Versions::Idle));
+    for (const bool fails : {true, false}) {
+        restart();
+        app_->versions()->install();
+        QVERIFY(app_->waitFor(Versions::Failed));
+        const QString message = app_->versions()->text();
+        QVERIFY(!message.isEmpty());
+        github_->listAnswer.reset();
+        if (fails)
+            github_->listAnswer = TestResponse{.status = 500};
+        quietly();
+        QCOMPARE(app_->versions()->state(), Versions::Failed);
+        QCOMPARE(app_->versions()->text(), message);
+        QVERIFY(app_->itemWithText(message));
+    }
+    // A failed search is over once another one succeeds.
+    restart();
+    github_->site.stop();
+    app_->versions()->check();
+    QVERIFY(app_->waitFor(Versions::Failed));
+    github_->site.start();
+    quietly();
+    QCOMPARE(app_->versions()->state(), Versions::Idle);
+}
+
+void TestStockfishVersions::actionsReplaceAQuietSearch()
+{
+    offer();
+    QSettings().setValue("stockfish/checksDaily", true);
+    QSettings().remove("stockfish/lastCheck");
+    open();
+    app_->showPage();
+    github_->listAnswer = TestResponse{.hangs = true};
+    // It begins while the user is still reading the question.
+    QVERIFY(app_->press("Stockfish 20 laden …"));
+    app_->versions()->checkIfDue();
+    QVERIFY(app_->versions()->isBusy());
+    QVERIFY(app_->press("Laden"));
+    QVERIFY(app_->waitFor(Versions::Installed));
+    QCOMPARE(app_->settings()->engine(), "20");
+
+    app_->settings()->setEngine("bundled");
+    app_.reset();
+    QSettings().remove("stockfish/lastCheck");
+    open();
+    app_->showPage();
+    QVERIFY(app_->press("Entfernen …"));
+    app_->versions()->checkIfDue();
+    QVERIFY(app_->versions()->isBusy());
+    QVERIFY(app_->press("Entfernen"));
+    QVERIFY(AppWindow::waitUntil([] { return installedEngineVersions().isEmpty(); }));
+}
+
+void TestStockfishVersions::ignoresADamagedOffer()
+{
+    const QString sum(64, 'a');
+    for (const QStringList &offer : {QStringList{"20", "81000000", "abcd"}, QStringList{"20", "81000000", ""}, QStringList{"20", "0", sum},
+                                     QStringList{"20", "-5", sum}, QStringList{"../20", "81000000", sum}, QStringList{"20"}}) {
+        app_.reset();
+        QSettings().setValue("stockfish/offer", offer);
+        open();
+        QCOMPARE(app_->versions()->offered(), "");
+    }
+    app_.reset();
+    QSettings().setValue("stockfish/offer", QStringList{"20", "81000000", sum});
+    open();
+    QCOMPARE(app_->versions()->offered(), "20");
 }
 
 void TestStockfishVersions::offersOnlyNewerVersions_data()

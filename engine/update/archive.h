@@ -18,7 +18,7 @@ struct WantedFile {
 
 struct ArchiveLimits {
     qint64 fileBytes; // of a wanted file
-    qint64 totalBytes; // of everything in the archive
+    qint64 totalBytes; // of everything in the archive, in tar with its headers
 };
 
 // Unpacks the wanted files. An archive with links, devices or paths that lead outside is refused as a whole, because
@@ -42,7 +42,8 @@ public:
     FileWriter(const QString &path, qint64 maxBytes) : file_(path), maxBytes_(maxBytes) {}
 
     bool write(const char *data, qint64 size);
-    // Also reports what write() could not do.
+    // Also reports what write() could not do. The content is on the disk afterwards, not only in the memory of the
+    // system, so that no power failure leaves an incomplete file behind.
     std::optional<UpdateError> finish();
 
 private:

@@ -30,6 +30,8 @@ qt_add_library(SchachAnalyseEngineUpdate STATIC
   engine_trial.h
   engine_updater.cpp
   engine_updater.h
+  folder_removal.cpp
+  folder_removal.h
   gzip_reader.cpp
   gzip_reader.h
   http_transfer.cpp

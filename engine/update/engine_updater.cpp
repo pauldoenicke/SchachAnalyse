@@ -2,11 +2,13 @@
 #include "engine/update/engine_updater.h"
 
 #include "engine/uci/installed_engines.h"
+#include "engine/update/folder_removal.h"
 #include "engine/update/patient_rename.h"
 #include "engine/update/verified_archive.h"
 
 #include <QDir>
 #include <QFileInfo>
+#include <QPointer>
 #include <QThread>
 #include <QUuid>
 
@@ -15,6 +17,7 @@
 namespace {
 
 constexpr qint64 kMaxListBytes = 8 * 1024 * 1024;
+constexpr unsigned long kLongestWait = 1000; // milliseconds
 const auto kProjectPath = QStringLiteral("official-stockfish/Stockfish");
 const auto kDownloadStart = QStringLiteral("download-");
 const auto kUnpackedStart = QStringLiteral("unpacked-");
@@ -35,9 +38,10 @@ QString uniqueName(const QString &start)
 
 } // namespace
 
-// Shared with the thread
+// Shared with the thread. Whoever is the last to set its flag deletes the folder after a cancellation.
 struct EngineUpdater::Unpacking {
     std::atomic_bool cancelled = false;
+    std::atomic_bool ended = false;
     std::optional<UpdateError> error;
 };
 
@@ -79,7 +83,11 @@ EngineUpdater::~EngineUpdater()
 {
     // Nobody may be left to hear about it.
     blockSignals(true);
+    const QPointer<QThread> thread = thread_;
     cancel();
+    // Usually it ends at once. If the disk does not answer, the app ends nevertheless.
+    if (thread && !thread->wait(kLongestWait))
+        qWarning("A Stockfish version is still being unpacked.");
 }
 
 void EngineUpdater::check()
@@ -104,7 +112,7 @@ void EngineUpdater::install(const Release &release)
     using enum UpdateError::Code;
     if (release.size <= 0) {
         failLater({NoFile, settings_.fileName});
-    } else if (release.sha256.isEmpty()) {
+    } else if (release.sha256.size() != 32) {
         failLater({NoChecksum, settings_.fileName});
     } else if (release.size > settings_.maxArchiveBytes) {
         failLater({TooLarge, QStringLiteral("%1 bytes").arg(release.size)});
@@ -125,7 +133,7 @@ void EngineUpdater::install(const Release &release)
             return;
         }
         // Somebody may have deleted the program, but not its folder.
-        QDir(folder_ + u'/' + release.version).removeRecursively();
+        removeWithoutFollowing(folder_ + u'/' + release.version);
         download();
     }
 }
@@ -145,7 +153,7 @@ void EngineUpdater::remove(const QString &version)
     task_ = std::make_unique<QObject>();
     renamePatiently(place, away, task_.get(), [this, version, place, away](bool done) {
         if (done)
-            QDir(away).removeRecursively();
+            removeWithoutFollowing(away);
         finish();
         if (done || !QFileInfo::exists(place)) // Another window was faster.
             emit removed(version);
@@ -184,13 +192,13 @@ void EngineUpdater::removeLeftovers()
 {
     const QStringList names = QDir(folder_).entryList({kUnpackedStart + u'*', kRemovedStart + u'*'}, QDir::Dirs);
     for (const QString &name : names)
-        QDir(folder_ + u'/' + name).removeRecursively();
+        removeWithoutFollowing(folder_ + u'/' + name);
 }
 
 // The checksum in the name keeps apart what belongs to another file.
 QString EngineUpdater::downloadPath(const Release &release) const
 {
-    return folder_ + u'/' + kDownloadStart + QString::fromLatin1(release.sha256.toHex().first(16));
+    return folder_ + u'/' + kDownloadStart + QString::fromLatin1(release.sha256.toHex().left(16));
 }
 
 void EngineUpdater::download()
@@ -202,7 +210,8 @@ void EngineUpdater::download()
             QFile::remove(folder_ + u'/' + name);
     }
     qint64 present = QFileInfo(path).size();
-    if (present > release_.size) {
+    // Nothing is written through a link.
+    if (present > release_.size || QFileInfo(path).isSymLink()) {
         QFile::remove(path);
         present = 0;
     }
@@ -234,16 +243,22 @@ void EngineUpdater::verify()
         return;
     }
     unpacking_ = std::make_shared<Unpacking>();
+    // Without a parent, because it may outlive this object.
     thread_ = QThread::create([work = unpacking_, path = downloadPath(release_), release = release_, folder = unpacked_,
-                               settings = settings_] { work->error = unpackVerified(path, release, folder, settings, work->cancelled); });
-    thread_->setParent(this);
+                               settings = settings_] {
+        work->error = unpackVerified(path, release, folder, settings, work->cancelled);
+        work->ended = true;
+        if (work->cancelled)
+            removeWithoutFollowing(folder);
+    });
+    connect(thread_, &QThread::finished, thread_, &QObject::deleteLater);
     connect(thread_, &QThread::finished, this, [this, work = unpacking_] {
         if (work != unpacking_)
             return; // cancelled in the meantime
-        const std::optional<UpdateError> error = work->error;
-        stopWork();
-        if (error)
-            fail(*error);
+        thread_ = nullptr;
+        unpacking_.reset();
+        if (work->error)
+            fail(*work->error);
         else
             test();
     });
@@ -301,20 +316,25 @@ void EngineUpdater::stopWork()
 {
     transfer_.cancel();
     archive_.close();
-    if (thread_) {
-        // It looks after every megabyte at the latest.
-        unpacking_->cancelled = true;
-        thread_->wait();
-        std::exchange(thread_, nullptr)->deleteLater();
-        unpacking_.reset();
-    }
+    abandonThread();
+}
+
+void EngineUpdater::abandonThread()
+{
+    if (!thread_)
+        return;
+    thread_ = nullptr;
+    unpacking_->cancelled = true;
+    // Otherwise the thread takes care of its folder.
+    if (!std::exchange(unpacking_, nullptr)->ended)
+        unpacked_.clear();
 }
 
 void EngineUpdater::finish()
 {
     task_.reset();
     if (!unpacked_.isEmpty())
-        QDir(std::exchange(unpacked_, {})).removeRecursively();
+        removeWithoutFollowing(std::exchange(unpacked_, {}));
     lock_.unlock();
     setState(State::Idle);
 }

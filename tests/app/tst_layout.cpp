@@ -19,6 +19,8 @@ private slots:
     void arrangement();
     void nothingIsTooWide_data();
     void nothingIsTooWide();
+    void choicesShowTheirState_data();
+    void choicesShowTheirState();
     void largeTextUsesTheNarrowLayout();
     void boardStaysUsable_data();
     void boardStaysUsable();
@@ -29,6 +31,18 @@ private slots:
 private:
     AppWindow app_;
 };
+
+namespace {
+
+QFont wideFont()
+{
+    QFont wide = QGuiApplication::font();
+    wide.setPixelSize(100);
+    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
+    return wide;
+}
+
+} // namespace
 
 void TestLayout::arrangement_data()
 {
@@ -104,11 +118,8 @@ void TestLayout::nothingIsTooWide()
     // Default fonts differ. Stretch the one here to a fixed width, a bit more than DejaVu Sans,
     // which is one of the widest.
     const QFont font = QGuiApplication::font();
-    QFont wide = font;
-    wide.setPixelSize(100);
-    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
-    QGuiApplication::setFont(wide);
     const auto restore = qScopeGuard([&font] { QGuiApplication::setFont(font); });
+    QGuiApplication::setFont(wideFont());
     app_.appearance()->setTextSize(textSize);
     app_.window()->setProperty("view", view);
     for (const QSize size : {QSize(360, 800), QSize(800, 360), QSize(1024, 768)}) {
@@ -131,6 +142,69 @@ void TestLayout::nothingIsTooWide()
     }
     app_.appearance()->setTextSize(100);
     app_.window()->setProperty("view", "analysis");
+}
+
+void TestLayout::choicesShowTheirState_data()
+{
+    QTest::addColumn<QString>("view");
+    QTest::addColumn<int>("textSize");
+    for (const char *view : {"appearance", "analysisSettings", "stockfish"}) {
+        for (const int textSize : {100, 200})
+            QTest::addRow("%s %d", view, textSize) << view << textSize;
+    }
+}
+
+// B2: the chosen one has a symbol and not only another color. That must not cost space or cover the text.
+void TestLayout::choicesShowTheirState()
+{
+    QFETCH(QString, view);
+    QFETCH(int, textSize);
+    const QFont font = QGuiApplication::font();
+    const auto restore = qScopeGuard([&] {
+        QGuiApplication::setFont(font);
+        app_.appearance()->setTextSize(100);
+        app_.window()->setProperty("view", "analysis");
+    });
+    QGuiApplication::setFont(wideFont());
+    app_.appearance()->setTextSize(textSize);
+    app_.window()->setProperty("view", view);
+    for (const QSize size : {QSize(1360, 860), QSize(1024, 768), QSize(768, 1024), QSize(480, 640), QSize(375, 812), QSize(360, 800),
+                             QSize(800, 360)}) {
+        app_.resize(size);
+        int chosen = 0;
+        int choices = 0;
+        QList<QQuickItem *> open{app_.window()->contentItem()};
+        while (!open.isEmpty()) {
+            QQuickItem *button = open.takeLast();
+            if (!button->isVisible())
+                continue;
+            open += button->childItems();
+            if (!QByteArray(button->metaObject()->className()).startsWith("ChoiceButton"))
+                continue;
+            ++choices;
+            const QByteArray where = QStringLiteral("%1 at width %2").arg(button->property("text").toString()).arg(size.width()).toUtf8();
+            const bool isChosen = button->property("chosen").toBool();
+            QCOMPARE(QQmlProperty(button, "Accessible.checkable", qmlContext(button)).read().toBool(), true);
+            QCOMPARE(QQmlProperty(button, "Accessible.checked", qmlContext(button)).read().toBool(), isChosen);
+            QQuickItem *mark = nullptr;
+            for (QQuickItem *child : button->childItems()) {
+                if (child->isVisible() && child->property("icon").toString().endsWith("/check.svg"))
+                    mark = child;
+            }
+            QVERIFY2((mark != nullptr) == isChosen, where);
+            QVERIFY2(button->width() >= 44 && button->height() >= 44, where);
+            auto *text = button->property("contentItem").value<QQuickItem *>();
+            QVERIFY2(text->property("contentWidth").toDouble() <= text->width() + 1, where);
+            QVERIFY2(text->property("contentHeight").toDouble() <= text->height() + 1, where);
+            if (!isChosen)
+                continue;
+            ++chosen;
+            const QRectF area = AppWindow::area(mark);
+            QVERIFY2(AppWindow::area(button).contains(area), where);
+            QVERIFY2(!AppWindow::area(text).intersects(area), where);
+        }
+        QVERIFY2(chosen >= 1 && choices >= chosen, QByteArray::number(size.width()));
+    }
 }
 
 void TestLayout::largeTextUsesTheNarrowLayout()

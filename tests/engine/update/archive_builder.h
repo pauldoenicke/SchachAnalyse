@@ -18,7 +18,8 @@ namespace archive_builder {
 inline QByteArray deflated(const QByteArray &data)
 {
     // Without the length that Qt adds and without header and checksum of zlib
-    return qCompress(data).sliced(6).chopped(4);
+    // Qt compresses nothing to nothing, but the format has a form for that.
+    return data.isEmpty() ? QByteArray("\x03\0", 2) : qCompress(data).sliced(6).chopped(4);
 }
 
 inline quint32 crc32(const QByteArray &data)
@@ -47,6 +48,20 @@ inline QByteArray octal(qint64 number, int digits)
 
 } // namespace archive_builder
 
+// After something in the headers was changed
+inline void fixTarChecksums(QByteArray &archive)
+{
+    for (qsizetype at = 0; at + 512 <= archive.size(); at += 512) {
+        if (archive.sliced(at + 257, 5) != "ustar")
+            continue;
+        archive.replace(at + 148, 8, "        ");
+        int sum = 0;
+        for (qsizetype i = at; i < at + 512; ++i)
+            sum += static_cast<unsigned char>(archive[i]);
+        archive.replace(at + 148, 8, archive_builder::octal(sum, 6) + QByteArray("\0 ", 2));
+    }
+}
+
 inline QByteArray gzip(const QByteArray &data)
 {
     using namespace archive_builder;
@@ -65,14 +80,10 @@ inline QByteArray tar(const QList<ArchiveEntry> &entries)
         put(100, "0000755");
         put(124, octal(entry.content.size(), 11));
         put(136, "00000000000");
-        put(148, "        ");
         put(156, QByteArray(1, entry.type));
         put(157, entry.target);
         put(257, "ustar  "); // the variant of GNU, as in the real archives
-        int sum = 0;
-        for (const char byte : std::as_const(header))
-            sum += static_cast<unsigned char>(byte);
-        put(148, octal(sum, 6) + QByteArray("\0 ", 2));
+        fixTarChecksums(header);
         archive += header + entry.content + QByteArray((512 - entry.content.size() % 512) % 512, 0);
     }
     return archive + QByteArray(1024, 0);

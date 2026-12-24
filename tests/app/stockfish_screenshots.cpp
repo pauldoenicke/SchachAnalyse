@@ -114,6 +114,7 @@ void saveStockfish(const QString &folder)
     album.release(QStringLiteral("20"));
     album.save(QStringLiteral("available"));
     album.save(QStringLiteral("hint-in-settings"), QStringLiteral("analysisSettings"));
+    album.save(QStringLiteral("choices-in-appearance"), QStringLiteral("appearance"));
     album.check();
     album.waitFor(StockfishVersions::Idle);
     album.saveQuestion(QStringLiteral("confirmation"), QStringLiteral("Stockfish 20 laden …"));

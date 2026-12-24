@@ -6,6 +6,25 @@
 
 #include <algorithm>
 
+#ifdef Q_OS_WIN
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
+
+namespace {
+
+bool storeOnDisk(QFile &file)
+{
+#ifdef Q_OS_WIN
+    return _commit(file.handle()) == 0;
+#else
+    return fsync(file.handle()) == 0;
+#endif
+}
+
+} // namespace
+
 std::optional<UpdateError> extractFiles(QIODevice &archive, const QList<WantedFile> &files, const ArchiveLimits &limits,
                                         const std::atomic_bool &cancelled)
 {
@@ -50,6 +69,8 @@ std::optional<UpdateError> FileWriter::finish()
 {
     if (!error_ && !file_.isOpen())
         error_ = damaged(QStringLiteral("Empty file"));
+    if (!error_ && !storeOnDisk(file_))
+        error_ = {UpdateError::Code::CannotWrite, file_.fileName()};
     file_.close();
     return error_;
 }

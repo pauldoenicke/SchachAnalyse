@@ -22,6 +22,9 @@ class QThread;
 // its own. Only then the version gets its final name, so there is never an incomplete one. Does one thing at a time.
 //
 // The trial starts an engine. Whoever forbids engines has to call cancel() and nothing else afterwards.
+//
+// Nothing here waits for the disk, the network or a program for longer than a moment. Only the destructor gives a
+// thread that is still unpacking a second to end.
 class EngineUpdater : public QObject
 {
     Q_OBJECT
@@ -60,6 +63,8 @@ signals:
 private:
     struct Unpacking;
 
+    // Whatever the thread is doing right now, it stops soon and cleans up. Nobody has to wait for that.
+    void abandonThread();
     void setState(State state);
     bool lockFolder();
     void removeLeftovers();

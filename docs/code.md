@@ -206,6 +206,7 @@ If a move in the main line cannot be read, `readPgn()` leaves out the game. In a
 | `update/http_transfer.*` | Downloads from known servers, continues incomplete files |
 | `update/verified_archive.*` | Compares the checksum and unpacks program and license text |
 | `update/archive.*` | Rules for every archive. `tar_archive.*` with `gzip_reader.*` and `zip_archive.*` read the two formats |
+| `update/folder_removal.*` | Deletes a folder without following links |
 | `update/engine_trial.*` | Starts a new program and lets it find a move |
 | `update/patient_rename.*` | Renames a folder as soon as nothing in it is in use |
 | `update/update_error.h` | `UpdateError` with a code for the user interface |
@@ -328,7 +329,8 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `engine/tst_create_engine.cpp` | Choice of the variant, location of the bundled program |
 | `engine/update/tst_release.cpp` | Lists of releases with previews, strange tags and missing checksums |
 | `engine/update/tst_archive.cpp` | Both formats with malicious paths, links, wrong sizes, damaged and random contents |
-| `engine/update/tst_engine_updater.cpp` | Installation from a local server: redirects, checksums, interruptions, no space, failing trials, several windows, cleaning up |
+| `engine/update/tst_http_transfer.cpp` | Only encrypted connections to known servers, untrusted certificates. Creates a certificate with the program `openssl`, otherwise that part is skipped |
+| `engine/update/tst_engine_updater.cpp` | Installation from a local server: redirects, checksums, interruptions, a disk that does not answer, no space, failing trials, links, several windows, cleaning up |
 | `sources/input/` | All forms of input, PGN and FEN, running games |
 | `sources/chesscom/` | Answers of Chess.com, cache, retries, redirects and limits |
 | `sources/search/tst_game_search.cpp` | Loading of months, filter, failures, change of the player, offline |

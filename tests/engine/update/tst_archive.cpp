@@ -1,10 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "archive_builder.h"
+#include "ends_in_time.h"
 #include "engine/update/archive.h"
 
 #include <QBuffer>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <memory>
+#include <random>
+
+#ifdef Q_OS_LINUX
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+// Sizes of the files at the time when they are written to the disk
+static QList<qint64> synced;
+
+// Replaces the function of the system in this program.
+extern "C" int fsync(int file)
+{
+    struct stat info;
+    if (fstat(file, &info) == 0)
+        synced << info.st_size;
+    return static_cast<int>(syscall(SYS_fsync, file));
+}
+#endif
 
 namespace {
 
@@ -27,13 +49,18 @@ private slots:
     void readsOtherVariantsOfTar();
     void refusesUnsafeEntries_data();
     void refusesUnsafeEntries();
+    void refusesLongNamesInZip();
     void refusesUnsafeTarHeaders_data();
     void refusesUnsafeTarHeaders();
+    void refusesEndlessRecords();
     void refusesIncompleteArchives();
     void refusesDamagedArchives();
     void limitsTheSize();
     void neverReplacesFiles();
     void stopsWhenCancelled();
+    void countsEmptyEntries();
+    void storesFilesBeforeReturning();
+    void buildsEmptyEntries();
     void surprisesAreNoProblem();
 
 private:
@@ -116,6 +143,14 @@ void TestArchive::refusesUnsafeEntries()
     }
 }
 
+// miniz cuts off longer names, so the rest would remain unchecked.
+void TestArchive::refusesLongNamesInZip()
+{
+    const std::optional<UpdateError> error = extract(zip({kProgram, kLicense, {"stockfish/" + QByteArray(600, 'n') + "/../../../evil", "x"}}));
+    QVERIFY(error);
+    QCOMPARE(error->code, Code::UnsafeArchive);
+}
+
 void TestArchive::refusesUnsafeTarHeaders_data()
 {
     QTest::addColumn<ArchiveEntry>("extension");
@@ -134,6 +169,22 @@ void TestArchive::refusesUnsafeTarHeaders()
     const std::optional<UpdateError> error = extract(tarGz({extension, kProgram, kLicense}));
     QVERIFY(error);
     QCOMPARE(error->code, Code::UnsafeArchive);
+}
+
+// The length of a record is missing. Whoever then stays at the same place never ends.
+void TestArchive::refusesEndlessRecords()
+{
+    for (const char *records : {"10 path=a\nx", "x", "10 path=a\n0 path=b\n", "10 path=a\n-5 path=b\n", "10 path=a\n ", "3 =\n"}) {
+        const auto error = std::make_shared<std::optional<UpdateError>>();
+        const bool ended = endsInTime([error, path = path("program"), archive = tarGz({{"x", records, 'x'}, kProgram, kLicense})]() mutable {
+            QBuffer buffer(&archive);
+            buffer.open(QIODevice::ReadOnly);
+            const std::atomic_bool cancelled = false;
+            *error = extractFiles(buffer, {{kProgram.name, path}}, {1'000'000, 2'000'000}, cancelled);
+        });
+        QVERIFY2(ended, records);
+        QVERIFY2(*error && (*error)->code == Code::DamagedArchive, records);
+    }
 }
 
 void TestArchive::refusesIncompleteArchives()
@@ -155,8 +206,9 @@ void TestArchive::refusesDamagedArchives()
     const QList<ArchiveEntry> entries{kProgram, kLicense};
     const QByteArray tarArchive = tarGz(entries);
     const QByteArray zipArchive = zip(entries);
+    // The time does not matter otherwise.
     QByteArray wrongChecksum = tar(entries);
-    wrongChecksum[0] = 'S';
+    wrongChecksum[136] = '7';
     const QByteArray binarySize = tar({ArchiveEntry{"stockfish/x", "x"}, kProgram, kLicense}).replace(124, 1, "\x80");
     for (const QByteArray &archive : {QByteArray(), QByteArray("P"), QByteArray("PK"), QByteArray("<html>Not found</html>"),
                                       tarArchive.first(tarArchive.size() / 2), zipArchive.first(zipArchive.size() / 2), tarArchive.first(5),
@@ -216,29 +268,98 @@ void TestArchive::stopsWhenCancelled()
     QVERIFY(content("program").isEmpty());
 }
 
-// Random changes with a fixed seed: whatever comes in, only the two files are ever written.
+void TestArchive::countsEmptyEntries()
+{
+    // Tiny when compressed, but each of them takes time.
+    const QList<ArchiveEntry> many(5000, ArchiveEntry{"stockfish/empty", {}});
+    std::optional<UpdateError> error = extract(tarGz(many + QList{kProgram, kLicense}));
+    QVERIFY(error);
+    QCOMPARE(error->code, Code::TooLarge);
+    error = extract(tarGz(many), {1'000'000, 100'000'000}, true);
+    QVERIFY(error);
+    QCOMPARE(error->details, "Cancelled");
+}
+
+void TestArchive::storesFilesBeforeReturning()
+{
+#ifdef Q_OS_LINUX
+    for (const QByteArray &archive : {tarGz({kProgram, kLicense}), zip({kProgram, kLicense})}) {
+        init();
+        synced.clear();
+        QVERIFY(!extract(archive));
+        QCOMPARE(synced, QList<qint64>({kProgram.content.size(), kLicense.content.size()}));
+    }
+#else
+    QSKIP("Only Linux lets the test watch the function of the system.");
+#endif
+}
+
+void TestArchive::buildsEmptyEntries()
+{
+    // The other tests rely on that.
+    QCOMPARE(archive_builder::deflated({}), QByteArray("\x03\0", 2));
+}
+
+// Random archives with a fixed seed. Whatever comes in, it ends soon, and only the two files are ever written.
 void TestArchive::surprisesAreNoProblem()
 {
-    const QList<ArchiveEntry> entries{{"stockfish/", {}, '5'}, {kProgram.name, QByteArray(3000, 'p')}, kLicense};
-    const QByteArray plain = tar(entries);
-    const QByteArray zipArchive = zip(entries);
-    const QByteArray packed = gzip(plain);
-    quint32 random = 12345;
-    const auto next = [&random](qsizetype limit) {
-        random = random * 1664525 + 1013904223;
-        return static_cast<qsizetype>((random >> 8) % static_cast<quint32>(limit));
-    };
-    for (int round = 0; round < 1500; ++round) {
-        QByteArray archive = round % 3 == 0 ? plain : round % 3 == 1 ? zipArchive : packed;
-        for (int change = 0; change < 1 + round % 4; ++change)
-            archive[next(archive.size())] = static_cast<char>(next(256));
-        if (round % 7 == 0)
-            archive.truncate(next(archive.size()));
-        init();
-        extract(round % 3 == 0 ? gzip(archive) : archive);
-        for (const QString &file : files())
-            QVERIFY(file == "program" || file == "license");
-    }
+    const QString folder = folder_->path();
+    QStringList foreign;
+    const bool ended = endsInTime([folder, &foreign] {
+        std::mt19937 random(12345); // the same numbers on every system
+        const auto next = [&random](qsizetype limit) { return static_cast<qsizetype>(random() % static_cast<quint32>(limit)); };
+        const auto change = [&](QByteArray &data) {
+            for (qsizetype left = 1 + next(4); left > 0 && !data.isEmpty(); --left) {
+                const qsizetype at = next(data.size());
+                switch (next(4)) {
+                case 0: data[at] = static_cast<char>(next(256)); break;
+                case 1: data.truncate(at); break;
+                case 2: data.remove(at, next(20)); break;
+                case 3: data.insert(at, data.sliced(next(data.size())).left(600)); break;
+                }
+            }
+        };
+        const QList<QByteArray> names{kProgram.name, kLicense.name, "stockfish/", "../x", "/x", "", "stockfish/../x", QByteArray(100, 'n')};
+        for (int round = 0; round < 4000; ++round) {
+            QList<ArchiveEntry> entries{{kProgram.name, QByteArray(3000, 'p')}, kLicense};
+            for (qsizetype left = next(4); left > 0; --left) {
+                ArchiveEntry extra{names[next(names.size())], QByteArray(next(2000), 'c'), "0125xgLK37"[next(10)], "target"};
+                if (extra.type == 'x' || extra.type == 'g') {
+                    extra.content = "18 path=stockfish\n12 key=text\n";
+                    change(extra.content);
+                } else if (extra.type == 'L') {
+                    extra.content = names[next(names.size())];
+                }
+                entries.insert(next(entries.size() + 1), extra);
+            }
+            QByteArray archive;
+            if (next(3) == 0) {
+                archive = zip(entries);
+                change(archive);
+            } else {
+                archive = tar(entries);
+                if (next(2) == 0) {
+                    change(archive);
+                    fixTarChecksums(archive); // Otherwise the reader would stop there.
+                }
+                archive = gzip(archive);
+                if (next(4) == 0)
+                    change(archive);
+            }
+            QBuffer buffer(&archive);
+            buffer.open(QIODevice::ReadOnly);
+            const std::atomic_bool cancelled = false;
+            extractFiles(buffer, {{kProgram.name, folder + "/program"}, {kLicense.name, folder + "/license"}}, {10'000, 200'000}, cancelled);
+            for (const QString &file : QDir(folder).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden)) {
+                if (file != "program" && file != "license")
+                    foreign << file;
+                QFile::remove(folder + '/' + file);
+            }
+        }
+    }, std::chrono::seconds(60));
+    if (!ended)
+        qFatal("An archive is read without end."); // The thread uses the variables of this function.
+    QCOMPARE(foreign, QStringList());
 }
 
 QTEST_GUILESS_MAIN(TestArchive)

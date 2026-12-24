@@ -55,7 +55,8 @@ std::optional<UpdateError> readRecords(const QByteArray &data, QString &path)
     for (qsizetype at = 0; at < data.size();) {
         const qsizetype space = data.indexOf(' ', at);
         const qsizetype length = space < 0 ? 0 : data.sliced(at, space - at).toLongLong();
-        if (length <= space - at + 1 || length > data.size() - at)
+        // At least the space and the end of the line follow, so every round gets further.
+        if (space < 0 || length <= space - at + 1 || length > data.size() - at)
             return damaged(QStringLiteral("Wrong length in an extended header"));
         const QByteArray record = data.sliced(space + 1, length - (space - at) - 2);
         const QByteArray key = record.first(qMax<qsizetype>(0, record.indexOf('=')));
@@ -81,6 +82,8 @@ std::optional<UpdateError> extractFromTarGz(QIODevice &archive, const QList<Want
 
     while (true) {
         Header header;
+        if (cancelled)
+            return damaged(QStringLiteral("Cancelled"));
         if (!reader.read(header.data(), kBlock))
             return damaged(QStringLiteral("The archive ends too early"));
         if (std::ranges::all_of(header, [](char byte) { return byte == 0; }))
@@ -88,7 +91,7 @@ std::optional<UpdateError> extractFromTarGz(QIODevice &archive, const QList<Want
         const qint64 size = number(header, 124, 12);
         if (!hasRightChecksum(header) || size < 0)
             return damaged(QStringLiteral("Not a header"));
-        total += size;
+        total += kBlock + size; // Empty entries take time as well.
         if (size > limits.totalBytes || total > limits.totalBytes)
             return UpdateError{UpdateError::Code::TooLarge, QStringLiteral("Contents of the archive")};
 
