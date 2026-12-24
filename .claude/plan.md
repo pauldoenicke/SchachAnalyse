@@ -166,11 +166,12 @@ The mockup marks three moves of the Opera Game as brilliant. In a position that 
 Decision of the user on 2026-12-24: two apps connect directly, whoever creates the room is the host. There is no server that knows the game, because the app is for private use among friends at first. This must not be built in firmly, so that it can be replaced later without touching the rest.
 
 - **Layers:** The room knows only an interface for the connection (send and receive messages, connected, lost). The host with the rules and the clock is an object without network and user interface. Today it lives in the app of the creator, later the same object can run in a server. A direct connection is the first implementation of the interface, a server that runs the host can become a second one.
-- **Invitation** (decision of the user on 2026-12-24): a short code of six characters without easily confused ones such as 0/O and 1/I. The guest only types it in and sends nothing back. A small mediator of our own holds the encrypted connection data under the code for a short time, so that the two apps find each other, also again after an interruption. The game itself never runs through it, and it stores nothing permanently.
-  - **Fallback:** If the mediator cannot be reached, invitation and answer can still be exchanged as longer texts.
-  - **Replaceable:** Exchanging the connection data is an interface of its own with two implementations, mediator and text. The address of the mediator is adjustable.
-  - **Safe:** Six characters can be guessed. So a code is valid once and only for a short time, the mediator limits attempts, and a method such as a PAKE keeps the mediator and guessers from reading or exchanging the connection data. The room ends with the app of the host.
-  - **Hosting:** The user creates the account at the hoster. No access data belongs in the repo.
+- **Invitation** (decision of the user on 2026-12-24): a short code instead of a long text if possible, built into the app, without a hoster and without an account. There is no mediator of our own.
+  - **Limit:** A short code cannot contain the connection data of WebRTC. Over the internet, both apps need a place where they find each other. Without one, invitation and answer are exchanged as longer texts.
+  - **Same network:** The apps can find each other by the code alone, without anybody else.
+  - **Open:** whether the app may use a public service of somebody else over the internet, see "Open".
+  - **Replaceable:** Exchanging the connection data is an interface of its own. Text is the first implementation.
+  - **Safe:** Short codes can be guessed. So a code is valid once and only for a short time, attempts are limited, and a method such as a PAKE keeps others from reading or exchanging the connection data. The room ends with the app of the host.
 - **Trust:** The host decides about moves and clock, and could cheat with a changed app. That is accepted among friends. The guest checks every move as well.
 - **Room:** two seats, nickname, no account. Nothing is stored permanently.
 - **Game:** The host checks moves and runs the clock. Resigning, draw, rematch and reconnecting are part of it.
@@ -289,6 +290,7 @@ Every work package already records its part in bullet points, so that nothing is
 
 - **Access for friends:** With a private repo, only whoever has read access to the repo sees the releases. This belongs to the decision whether it becomes public.
 - **Android developer verification:** Before the first Android release, the user chooses one of the three ways under "Phone".
+- **Short codes over the internet:** Proposal: public relays of the Nostr network, several at the same time. They need no account and are not run by us, the library Trystero uses the same way for WebRTC. The relays would only see encrypted connection data and the internet address of the app, never the game. Alternative: only texts over the internet, codes only in the same network. Decision of the user before it is built. Until then, texts are used.
 - **Location of the browser version:** GitHub Pages needs a public repo with GitHub Free. Until then, it lies as a ZIP on the release.
 
 ## CI and release
