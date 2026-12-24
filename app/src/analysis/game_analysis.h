@@ -33,6 +33,8 @@ class GameAnalysis : public QObject
     Q_PROPERTY(int evaluatedCount READ evaluatedCount NOTIFY progressChanged FINAL)
     // Share of the engine that has been downloaded, from 0 to 1. -1 if nothing is being downloaded
     Q_PROPERTY(double download READ download NOTIFY downloadChanged FINAL)
+    // The time that an analysis of this game takes in each level, judging by the last one on this device
+    Q_PROPERTY(QList<int> expectedSeconds READ expectedSeconds NOTIFY expectedSecondsChanged FINAL)
     Q_PROPERTY(Level level READ level WRITE setLevel NOTIFY levelChanged FINAL)
     // Level or engine have been changed, but the results are still those from before. start() replaces them.
     Q_PROPERTY(bool outdated READ isOutdated NOTIFY outdatedChanged FINAL)
@@ -85,8 +87,8 @@ public:
     Q_INVOKABLE void pause();
     // After an error, for the game or only for the position on the board.
     Q_INVOKABLE void retry();
-    // The time that an analysis of this game takes, judging by the last one on this device
-    Q_INVOKABLE int expectedSeconds(Level level) const;
+    int expectedSeconds(Level level) const;
+    QList<int> expectedSeconds() const { return {expectedSeconds(Fast), expectedSeconds(Normal), expectedSeconds(Thorough)}; }
 
     bool isLocked() const { return analyzers_->isLocked(); }
     // For games against a friend, where any help is forbidden. Ends all analysis immediately and hides its
@@ -98,6 +100,7 @@ signals:
     // For every result of the engine. Several results from the cache are announced together.
     void progressChanged();
     void downloadChanged();
+    void expectedSecondsChanged();
     void levelChanged();
     void outdatedChanged();
     void followsBoardChanged();
@@ -155,6 +158,7 @@ private:
     double download_ = -1;
     bool bundling_ = false; // progressChanged() has to wait
     bool progressPending_ = false;
+    bool moreRemembered_ = false; // The time was up before all known results were taken over.
 
     // Only from searches for the game
     QHash<NodeId, Analysis> results_;

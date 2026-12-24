@@ -68,6 +68,7 @@ private slots:
     void positionsGetNoClasses();
     void knowsEndOfGameWithoutEngine();
     void pausesAndContinues();
+    void pauseEndsTheSearch();
     void boardGoesFirst();
     void followsVariations();
     void newGameDropsEverything();
@@ -94,6 +95,7 @@ private slots:
     void newLevelWaitsForTheNextStart();
     void rememberedResultsArriveTogether();
     void reusesResults();
+    void remembersOnlyCompleteBoardSearches();
     void worksInQml();
 };
 
@@ -195,6 +197,25 @@ void TestGameAnalysis::pausesAndContinues()
     QVERIFY(setup.waitFor(GameAnalysis::Finished));
     QCOMPARE(setup.analysis.moves()->evaluatedCount(), 5);
     QCOMPARE(setup.starts, 1);
+}
+
+void TestGameAnalysis::pauseEndsTheSearch()
+{
+    QPointer<Engine> engine;
+    AnalysisSettings settings;
+    settings.setThreads(1);
+    GameSession session;
+    AnalyzerPool analyzers([&] {
+        auto created = std::make_unique<UciEngine>([](QObject *parent) { return new ProcessChannel(TEST_ENGINE, endless(), parent); });
+        engine = created.get();
+        return created;
+    }, AnalysisCache({}, 1000));
+    GameAnalysis analysis(&session, &settings, &analyzers);
+    session.setGame(gameFromPgn(kFinished));
+    analysis.start();
+    QVERIFY(QTest::qWaitFor([&] { return engine && engine->state() == Engine::State::Searching; }));
+    analysis.pause();
+    QVERIFY(QTest::qWaitFor([&] { return engine->state() == Engine::State::Ready; }));
 }
 
 void TestGameAnalysis::boardGoesFirst()
@@ -326,7 +347,7 @@ void TestGameAnalysis::countsForOldGameUntilChanged()
     tested.start();
     QVERIFY(QTest::qWaitFor([&] { return tested.state() == GameAnalysis::Finished; }));
 
-    session.setGame(gameFromPgn("1. e4 *"));
+    session.setGame(gameFromPgn("1. d4 *"));
     QCOMPARE(theory, 4);
     // A start in the same signal already belongs to the new game.
     QCOMPARE(tested.state(), GameAnalysis::Running);
@@ -836,6 +857,25 @@ void TestGameAnalysis::reusesResults()
     setup.analysis.setLevel(GameAnalysis::Thorough);
     setup.analysis.start();
     QVERIFY(!setup.waitFor(GameAnalysis::Finished, 100));
+}
+
+// With few threads left over, the time may be up long before the depth is reached. That is not worth keeping.
+void TestGameAnalysis::remembersOnlyCompleteBoardSearches()
+{
+    AnalysisCache cache({}, 100'000);
+    const SearchSettings settings{.limit = {.depth = 2, .time = std::chrono::seconds(1)}, .options = {}};
+    // The depth of the test engine is the number of the search.
+    PositionAnalyzer analyzer([] {
+        return std::make_unique<UciEngine>([](QObject *parent) { return new ProcessChannel(TEST_ENGINE, {}, parent); });
+    }, &cache);
+    QSignalSpy results(&analyzer, &PositionAnalyzer::finished);
+    for (const int depth : {1, 2}) {
+        QVERIFY(!analyzer.remembered({}, settings));
+        analyzer.analyze({}, settings);
+        QVERIFY(results.wait());
+        QCOMPARE(results.constLast().constFirst().value<Analysis>().depth, depth);
+    }
+    QVERIFY(analyzer.remembered({}, settings));
 }
 
 void TestGameAnalysis::worksInQml()

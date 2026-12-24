@@ -64,6 +64,7 @@ GameAnalysis::GameAnalysis(GameSession *session, AnalysisSettings *settings, Ana
         emit positionChanged();
         searchNext();
     });
+    connect(settings_, &AnalysisSettings::changed, this, &GameAnalysis::expectedSecondsChanged);
     connect(settings_, &AnalysisSettings::engineChanged, this, &GameAnalysis::adoptChoice);
     connect(analyzers_, &AnalyzerPool::proven, this, [this] {
         if (state_ != Running)
@@ -134,6 +135,8 @@ void GameAnalysis::start()
     failed_.reset();
     lostEngines_ = 0;
     setState(Running);
+    // If the first engine still runs, a known game does not need any others.
+    useRemembered();
     searchNext();
 }
 
@@ -190,6 +193,7 @@ void GameAnalysis::reset()
     details_.clear();
     accuracy_ = {};
     progressPending_ = false;
+    moreRemembered_ = false;
     const bool downloaded = std::exchange(download_, -1) >= 0;
     updatePosition();
     const bool stateChanges = state_ != Idle || !errorText_.isEmpty();
@@ -204,6 +208,7 @@ void GameAnalysis::reset()
     if (stateChanges)
         emit stateChanged();
     emit progressChanged();
+    emit expectedSecondsChanged();
     emit positionChanged();
     searchNext();
 }
@@ -216,7 +221,7 @@ void GameAnalysis::resetIfReplaced()
         reset();
 }
 
-// How many engines the analysis of the game uses. The first one shows whether there is any at all.
+// How many engines the analysis of the game uses at most
 int GameAnalysis::engineCount() const
 {
     return qMax(1, settings_->gameEngines() - lostEngines_);
@@ -226,11 +231,15 @@ int GameAnalysis::engineCount() const
 void GameAnalysis::searchNext()
 {
     while (!isLocked()) {
-        const int engines = state_ == Running && analyzers_->isProven() ? engineCount() : 1;
+        // The first one shows whether there is any at all. No others start as long as they may not be needed.
+        int engines = state_ == Running && analyzers_->isProven() ? engineCount() : 1;
+        if (moreRemembered_)
+            engines = std::clamp(static_cast<int>(searched_.size()), 1, engines);
         const std::vector<Search> next = nextSearches(engines);
         if (next.empty() && state_ == Running) {
             measureSpeed();
             setState(Finished);
+            emit expectedSecondsChanged();
             continue;
         }
         const auto ended = std::ranges::find_if(next, [this](const Search &search) {
@@ -249,6 +258,7 @@ void GameAnalysis::searchNext()
                 analyzers_->cancel(static_cast<int>(engine));
             }
         }
+        searched_.resize(engines);
         for (const Search &search : next) {
             if (std::ranges::find(searched_, std::optional(search)) != searched_.end())
                 continue;
@@ -296,17 +306,24 @@ void GameAnalysis::useRemembered()
     QElapsedTimer time;
     time.start();
     bundling_ = true;
-    while (state_ == Running && time.elapsed() < kBatchMs) {
+    moreRemembered_ = true;
+    std::optional<Search> board; // unknown, but the game may still be known
+    while (state_ == Running && moreRemembered_ && time.elapsed() < kBatchMs) {
         // All others are already being searched.
-        const std::vector<Search> next = nextSearches(static_cast<int>(searched_.size()) + 1);
-        const auto open = std::ranges::find_if(next, [this](const Search &search) {
-            return std::ranges::find(searched_, std::optional(search)) == searched_.end();
+        const std::vector<Search> next = nextSearches(static_cast<int>(searched_.size()) + 1 + (board ? 1 : 0));
+        const auto open = std::ranges::find_if(next, [&](const Search &search) {
+            return search != board && std::ranges::find(searched_, std::optional(search)) == searched_.end();
         });
         const std::optional<Analysis> analysis = open == next.end() ? std::nullopt : knownWithoutEngine(*open);
-        if (!analysis)
-            break;
-        storeResult(*open, *analysis);
+        if (analysis)
+            storeResult(*open, *analysis);
+        else if (open != next.end() && !open->forGame)
+            board = *open;
+        else
+            moreRemembered_ = false;
     }
+    if (state_ != Running)
+        moreRemembered_ = false;
     bundling_ = false;
     finishProgress();
 }

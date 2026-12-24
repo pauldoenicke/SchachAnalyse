@@ -33,6 +33,7 @@ public:
     ~UciEngine() override;
 
     void start() override;
+    void discard() override;
 
 protected:
     void beginSearch(SearchId search, const Position &position, const SearchLimit &limit) override;

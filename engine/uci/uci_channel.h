@@ -14,7 +14,8 @@ public:
 
     virtual void open() = 0;
     virtual void send(const QByteArray &line) = 0;
-    // Kills the engine without waiting. No signals follow, and the object deletes itself.
+    // Ends the engine without waiting. No signals follow, and the object deletes itself. If its parent is deleted
+    // before that, the destructor only waits for the rest of the time.
     virtual void discard() = 0;
 
 signals:

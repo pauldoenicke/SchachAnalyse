@@ -49,6 +49,15 @@ void UciEngine::start()
     setStarting();
 }
 
+void UciEngine::discard()
+{
+    close();
+    // Also those that have failed before and have not ended yet
+    for (UciChannel *channel : findChildren<UciChannel *>(Qt::FindDirectChildrenOnly))
+        channel->setParent(parent());
+    Engine::discard();
+}
+
 void UciEngine::beginSearch(SearchId search, const Position &position, const SearchLimit &limit)
 {
     m_pending = Request{search, position, limit};

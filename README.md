@@ -2,7 +2,17 @@
 
 A native chess analysis app built with Qt 6, C++20 and QML. One code base for Linux, Windows, macOS, Android, iOS and the browser.
 
-**Status:** early development. The app currently opens an empty window. Chess features follow module by module.
+**Status:** in development, no release yet. The user interface is in German, more languages will follow.
+
+## Features
+
+- Board with moves by click, drag and touch, variations, own marks and arrows
+- Analysis with Stockfish 19: move classes, accuracy, evaluation graph, engine lines and names of openings. The same game gets the same result with the same Stockfish network
+- Search for the games of a Chess.com player, with filters, or open a game link, PGN or FEN
+- Eight themes in light and dark, custom colors and imported piece sets
+- Layouts for desktop, tablet and phone
+
+So far, the app has only been built and tested on Linux. The build for the other platforms is prepared, but not tested with the current features yet.
 
 ## Quick start
 

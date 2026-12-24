@@ -17,6 +17,8 @@ class AnalyzerPool : public QObject
 
 public:
     AnalyzerPool(PositionAnalyzer::EngineFactory createEngine, AnalysisCache cache, QObject *parent = nullptr);
+    // Waits until all engines have ended, at most as long as for one of them.
+    ~AnalyzerPool() override;
 
     // Replaces a running search of this engine. Ends with exactly one finished() or failed(), unless it is
     // replaced, cancelled or locked. All signals arrive after returning.
@@ -28,7 +30,7 @@ public:
 
     // Whether an engine has ever started. Until then, more than one would only repeat the same failure.
     bool isProven() const { return proven_; }
-    // Ends all engines from this number on.
+    // Ends all engines from this number on. Like everything here, it does not wait for them.
     void keepOnly(int engines);
 
     bool isLocked() const { return locked_; }

@@ -130,7 +130,8 @@ void TestStableResults::interruptedByOtherSearches()
         setup.session.goTo(count / 2);
         if (count % 2 == 0)
             setup.session.exploreLine({"a2a3"});
-        if (count == 4 || count == 7) {
+        // Several results may have arrived since the signal.
+        if (setup.analysis.state() == GameAnalysis::Running && pauses < 2 && count >= (pauses == 0 ? 4 : 7)) {
             ++pauses;
             setup.analysis.pause();
         }
@@ -142,7 +143,7 @@ void TestStableResults::interruptedByOtherSearches()
         if (setup.analysis.state() == GameAnalysis::Paused)
             setup.analysis.start();
     }
-    QVERIFY(pauses >= 2);
+    QCOMPARE(pauses, 2);
     QCOMPARE(resultsOf(setup), expected_);
 }
 

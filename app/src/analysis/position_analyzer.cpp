@@ -70,8 +70,8 @@ void PositionAnalyzer::discardEngine()
     cancel();
     if (engine_) {
         engine_->disconnect(this);
-        // Its own signal may have led here.
-        engine_.release()->deleteLater();
+        engine_->setParent(this);
+        engine_.release()->discard();
     }
 }
 
@@ -133,7 +133,9 @@ void PositionAnalyzer::finish(const Analysis &analysis)
         return;
     }
     const Request request = *std::exchange(request_, std::nullopt);
-    cache_->store(cacheKey(request.position, request.settings), analysis);
+    // If the time was up before, the result depends on how many threads were left over.
+    if (analysis.depth >= request.settings.limit.depth.value_or(0))
+        cache_->store(cacheKey(request.position, request.settings), analysis);
     emit finished(analysis);
 }
 

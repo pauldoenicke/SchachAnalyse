@@ -2,6 +2,7 @@
 #include "engine/uci/process_channel.h"
 
 #include <QFileInfo>
+#include <QTimer>
 
 namespace {
 
@@ -35,9 +36,8 @@ ProcessChannel::~ProcessChannel()
     m_process.disconnect(this);
     if (m_process.state() == QProcess::NotRunning)
         return;
-    send("quit");
-    m_process.closeWriteChannel();
-    if (!m_process.waitForFinished(exitTimeoutMs)) {
+    askToExit();
+    if (!m_process.waitForFinished(static_cast<int>(m_exitDeadline.remainingTime()))) {
         m_process.kill();
         m_process.waitForFinished(exitTimeoutMs);
     }
@@ -70,7 +70,19 @@ void ProcessChannel::discard()
         return;
     }
     connect(&m_process, &QProcess::finished, this, &QObject::deleteLater);
-    m_process.kill();
+    askToExit();
+    QTimer::singleShot(exitTimeoutMs, &m_process, &QProcess::kill);
+}
+
+void ProcessChannel::askToExit()
+{
+    if (!m_exitDeadline.isForever())
+        return;
+    m_exitDeadline.setRemainingTime(exitTimeoutMs);
+    send("quit");
+    // Otherwise it would only be sent by the event loop, which may not run any more.
+    m_process.waitForBytesWritten(0);
+    m_process.closeWriteChannel();
 }
 
 void ProcessChannel::readLines()

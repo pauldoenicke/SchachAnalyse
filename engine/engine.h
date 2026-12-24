@@ -66,6 +66,10 @@ public:
     EngineIdentity identity() const { return m_identity; }
     EngineLimits limits() const { return m_limits; }
 
+    // Ends the engine without waiting for it, unlike the destructor. No signals follow, and the object deletes
+    // itself. The parent takes over what takes longer, and waits for it once it is deleted itself.
+    virtual void discard();
+
     // Applies from the next search on, clamped to limits().
     void setOptions(const EngineOptions &options) { m_options = options; }
     EngineOptions options() const { return m_options; }

@@ -8,6 +8,12 @@ AnalyzerPool::AnalyzerPool(PositionAnalyzer::EngineFactory createEngine, Analysi
 {
 }
 
+AnalyzerPool::~AnalyzerPool()
+{
+    // First all of them, then the destructors wait.
+    keepOnly(0);
+}
+
 void AnalyzerPool::analyze(const Position &position, const SearchSettings &settings, int engine)
 {
     if (locked_)

@@ -17,7 +17,7 @@ Flow {
 
         ChoiceButton {
             required property var modelData
-            readonly property int seconds: GameAnalysis.positionCount > 0 ? GameAnalysis.expectedSeconds(modelData.level) : 0
+            readonly property int seconds: GameAnalysis.expectedSeconds[modelData.level]
 
             //: Level and duration of the analysis
             text: seconds < 100 ? qsTr("%1, etwa %2 s").arg(modelData.text).arg(seconds)

@@ -143,15 +143,15 @@ A pawn that the opponent may promote is not an offered piece.
 
 - **Same game, same result:** Classes, scores and accuracy only depend on the game, the level and the version of Stockfish. They come from their own searches: always the same number of nodes, one thread, a hash of 16 MB, and Stockfish forgets everything before each of them (`ucinewgame`). Neither the device nor its load, the number of engines, the order or an interruption changes anything. See [below](#why-the-results-are-reproducible).
 - **Two kinds of searches:** All other positions on the board, such as moves that were tried out, more than two variations or a plain FEN, get all threads for a short time instead. Their results vary a little and are only used for the board, never for the game.
-- **Several engines:** The threads of the settings are the number of positions of the game that are searched at the same time, as long as the memory has 16 MB for each. On iOS and in the browser there is only one engine. The others start once the first one has shown that it works, and end with the analysis. While they are busy, a search for the board only gets the threads and the memory that they leave over.
+- **Several engines:** The threads of the settings are the number of positions of the game that are searched at the same time, as long as the memory has 16 MB for each. On iOS and in the browser there is only one engine. The others start once the first one has shown that it works and all results from the cache are taken over, and end with the analysis. While they are busy, a search for the board only gets the threads and the memory that they leave over.
 - **Order:** The position on the board always goes first, then the game follows backwards. Moves that were only tried out are evaluated during and after the analysis, or always if the variations are switched on. An interrupted position is searched again.
 - **Class of a move:** Needs the positions before and after it and the one before the opponent's move. As soon as these three are evaluated, the class appears, and it does not change any more.
 - **Finished games only:** Classes and accuracy exist only if `core::Game::isFinished()` is true. The functions in `core/` check that themselves.
-- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends all engines and removes all results. `AnalyzerPool` is the only place that creates engines, and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
+- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends all engines and removes all results. Nothing arrives from them any more, but the user interface does not wait until the processes are gone. Whoever does not exit within a second is killed. Only quitting the app waits, for all of them together. `AnalyzerPool` is the only place that creates engines, and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
 - **Failures:** After a crash the engine restarts and repeats its position, at most twice in a row. If another engine than the first one then still fails, the analysis goes on with fewer, for example because the memory is not enough for all. If the first one fails, the state is `Failed`, and `start()` tries again. A search that does not reach its number of nodes in a very generous time counts as a crash, and its result is dropped. If only a move that was tried out fails, the state stays, `errorText` explains it, and `retry()` tries again.
 - **Another level or engine:** A running analysis begins again. Results that are complete or paused stay, `outdated` is true, and only `start()` replaces them.
 - **Signals:** Whoever receives one may read and call everything, so all values are final before the first signal. Results from the cache are taken over in batches of a few milliseconds with one `progressChanged()` each, otherwise a long game that is opened again would take seconds.
-- **Cache:** Results are stored in one file of at most 8 MB in the cache folder of the system, separately for each engine version, limit and number of variations. Damaged parts are dropped. In the browser, results only stay in memory.
+- **Cache:** Results are stored in one file of at most 8 MB in the cache folder of the system, separately for each engine version, limit and number of variations. Searches for the board that ran out of time before they reached their depth are not stored. Damaged parts are dropped. In the browser, results only stay in memory.
 
 | Level | Position of the game | Other position on the board | On phones and in the browser |
 |---|---|---|---|
@@ -159,7 +159,7 @@ A pawn that the opponent may promote is not an offered piece.
 | Normal | 2,000,000 nodes | depth 16 or 1 s | depth 16 or 0.6 s |
 | Thorough | 6,000,000 nodes | depth 20 or 4 s | depth 20 or 2 s |
 
-By default, the analysis uses half of the processor cores, at most four, on phones two and in the browser one. `expectedSeconds()` says how long a game takes, judging by the speed of the last analysis on this device.
+By default, the analysis uses half of the processor cores, at most four, on phones two and in the browser one. `expectedSeconds` says how long a game takes, judging by the speed of the last analysis on this device.
 
 #### Why the results are reproducible
 

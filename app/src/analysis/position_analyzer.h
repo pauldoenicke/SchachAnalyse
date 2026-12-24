@@ -31,7 +31,7 @@ public:
     // decides whether the result still counts.
     std::optional<Analysis> remembered(const Position &position, const SearchSettings &settings) const;
 
-    // Ends the engine and the search. The next search asks for a new one, which may be a different one.
+    // Ends the engine and the search without waiting for it. The next search asks for a new one, which may be a different one.
     void discardEngine();
 
 signals:

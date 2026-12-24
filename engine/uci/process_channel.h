@@ -4,6 +4,7 @@
 #include "engine/uci/line_splitter.h"
 #include "engine/uci/uci_channel.h"
 
+#include <QDeadlineTimer>
 #include <QProcess>
 
 // Engine as a separate program. If the app dies, Stockfish sees the end of its input and exits
@@ -21,10 +22,13 @@ public:
     void discard() override;
 
 private:
+    void askToExit();
     void readLines();
     void reportEnd(int exitCode, QProcess::ExitStatus status);
 
     QProcess m_process{this};
     LineSplitter m_splitter;
     QString m_lastLine;
+    // Until then the engine may exit on its own, afterwards it is killed.
+    QDeadlineTimer m_exitDeadline{QDeadlineTimer::Forever};
 };

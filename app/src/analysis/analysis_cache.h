@@ -19,7 +19,8 @@ public:
     AnalysisCache(const QString &file, qint64 maxBytes);
 
     // Results of another version, limit or number of variations are different entries. Threads and hash are not
-    // part of it: they are always the same for a number of nodes, and otherwise only make the engine faster.
+    // part of it: they are always the same for a number of nodes, and otherwise only decide how soon the depth is
+    // reached. Results that did not reach it do not belong here.
     static QByteArray key(const EngineIdentity &engine, const SearchLimit &limit, int multiPv, const Position &position);
 
     std::optional<Analysis> find(const QByteArray &key);
