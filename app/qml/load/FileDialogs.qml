@@ -18,10 +18,22 @@ Item {
         openDialog.open();
     }
 
+    // Into the file that the game comes from, otherwise the user chooses one.
     function save() {
         if (Qt.platform.os === "wasm") {
             GameSaver.download();
             saved("");
+        } else if (GameSession.fileName) {
+            saved(GameSaver.save(GameSession.file));
+        } else {
+            saveAs();
+        }
+    }
+
+    function saveAs() {
+        if (GameSession.fileName) {
+            saveDialog.selectedFile = GameSession.file;
+            saveDialog.open();
             return;
         }
         const folder = saveDialog.currentFolder.toString();

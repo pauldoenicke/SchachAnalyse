@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-foreach(name IN ITEMS appearance board layout load moves search themes unsaved window)
+foreach(name IN ITEMS appearance board files layout load menu moves search themes unsaved window)
   set(test tst_${name})
   qt_add_executable(${test} ${test}.cpp app_window.h)
   target_link_libraries(${test} PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
@@ -11,7 +11,10 @@ foreach(name IN ITEMS appearance board layout load moves search themes unsaved w
   )
 endforeach()
 # Many windows
-set_tests_properties(app.search PROPERTIES TIMEOUT 180)
+set_tests_properties(app.files app.search PROPERTIES TIMEOUT 180)
+# Starts the program itself
+target_compile_definitions(tst_files PRIVATE APP_PROGRAM="$<TARGET_FILE:SchachAnalyse>")
+add_dependencies(tst_files SchachAnalyse)
 # For a file that behaves like one on Android
 set(QT_NO_PRIVATE_MODULE_WARNING ON)
 find_package(Qt6 6.12 REQUIRED COMPONENTS CorePrivate)
@@ -20,7 +23,7 @@ target_compile_definitions(tst_window PRIVATE EXPECTED_VERSION="${APP_VERSION}")
 
 # Pictures of the user interface for people, see docs/building.md. Not part of a normal build.
 qt_add_executable(screenshots EXCLUDE_FROM_ALL screenshots.cpp analysis_screenshots.cpp analysis_screenshots.h
-  coach_screenshots.cpp coach_screenshots.h search_screenshots.cpp search_screenshots.h
+  coach_screenshots.cpp coach_screenshots.h desktop_screenshots.cpp desktop_screenshots.h dropped.h search_screenshots.cpp search_screenshots.h
   stockfish_screenshots.cpp stockfish_screenshots.h album.h app_window.h engine_program.h fake_chesscom.h)
 target_link_libraries(screenshots PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
 target_compile_definitions(screenshots PRIVATE TEST_ENGINE="$<TARGET_FILE:test_engine>")

@@ -37,6 +37,14 @@ ApplicationWindow {
             returnsToResults = false;
     }
 
+    // An open question, menu or choice of a piece comes first.
+    readonly property bool shortcutsApply: !actions.blocked && !menu.open && GameSession.promotionSquare < 0
+
+    readonly property bool typing: activeFocusItem instanceof TextInput || activeFocusItem instanceof TextEdit
+    // Otherwise a text field of another view would still take the keys.
+    readonly property bool focusIsHidden: activeFocusItem !== null && !activeFocusItem.visible
+    onFocusIsHiddenChanged: if (focusIsHidden) Qt.callLater(contentItem.forceActiveFocus)
+
     // Unsaved moves are only at risk when leaving if the user has not decided about them yet.
     property bool leaving: false
     property bool mayLeave: false
@@ -79,7 +87,9 @@ ApplicationWindow {
         view = "load";
     }
 
-    title: "SchachAnalyse"
+    // Several windows can be open, and saving may replace the file. So it says which one this is.
+    title: !GameSession.fileName ? "SchachAnalyse"
+        : (GameSession.modified ? qsTr("%1 (geändert) – SchachAnalyse") : qsTr("%1 – SchachAnalyse")).arg(GameSession.fileName)
     width: 1360
     height: 860
     minimumWidth: desktop ? 480 : 0
@@ -108,7 +118,8 @@ ApplicationWindow {
         id: menu
 
         commands: actions
-        visible: Qt.platform.os === "osx" || !(root.phone || root.stacked || root.lyingPhone)
+        // Some functions are only here, so on the desktop it never disappears. Phones and narrow browsers have none.
+        visible: root.desktop ? root.width >= 480 && !root.lyingPhone : !(root.phone || root.stacked || root.lyingPhone)
     }
 
     Component.onCompleted: if (desktop) WindowPlacement.restore(root)
@@ -141,11 +152,12 @@ ApplicationWindow {
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave
         blocked: question.visible || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
-        canAddEngines: root.desktop
+        desktop: root.desktop
         bottomSide: board.flipped ? 1 : 0
-        listening: !blocked && !menu.open && GameSession.promotionSquare < 0
+        listening: root.shortcutsApply && !root.typing
         onOpenRequested: dialogs.open()
         onSaveRequested: dialogs.save()
+        onSaveAsRequested: dialogs.saveAs()
         onInputRequested: {
             root.view = "load";
             loadPage.focusInput();
@@ -158,14 +170,19 @@ ApplicationWindow {
         onAppearanceRequested: root.view = "appearance"
         onAnalysisSettingsRequested: root.view = "analysisSettings"
         onStockfishRequested: root.view = "stockfish"
+        onTabRequested: name => {
+            root.view = "analysis";
+            root.wantsOverview = content.tight && name !== "moves";
+            analysisPage.show(name);
+        }
         onFlipRequested: board.flip()
-        onFullScreenRequested: root.visibility = root.visibility === Window.FullScreen ? Window.AutomaticVisibility : Window.FullScreen
+        onFullScreenRequested: WindowPlacement.toggleFullScreen(root)
         onQuitRequested: root.close()
     }
     Shortcut {
         sequences: ["Escape", "Back"]
         // Otherwise the back gesture has to reach the system, which leaves the app.
-        enabled: actions.listening && root.canGoBack
+        enabled: root.shortcutsApply && root.canGoBack
         onActivated: root.goBack()
     }
 
@@ -178,6 +195,9 @@ ApplicationWindow {
         function onSearchStarted() {
             root.showResults();
         }
+        function onRefused(reason) {
+            problem.text = reason;
+        }
         function onGameShown(bottomSide) {
             root.returnsToResults = GameLoader.fromSearch;
             board.showFrom(bottomSide);
@@ -189,7 +209,7 @@ ApplicationWindow {
         function onGameChanged() {
             root.view = "analysis";
             root.wantsOverview = false;
-            saveProblem.text = "";
+            problem.text = "";
         }
         // The move that was chosen has to be visible. While dragging through the graph, it has to stay, though.
         function onPositionChanged() {
@@ -210,7 +230,7 @@ ApplicationWindow {
         target: GameAnalysis
 
         function onLockedChanged() {
-            if (GameAnalysis.locked && ["analysisSettings", "stockfish"].includes(root.view))
+            if (GameAnalysis.locked && ["load", "analysisSettings", "stockfish"].includes(root.view))
                 root.view = "analysis";
         }
     }
@@ -244,16 +264,16 @@ ApplicationWindow {
     FileDialogs {
         id: dialogs
 
-        onSaved: problem => {
-            saveProblem.text = problem;
-            if (question.visible && !problem)
+        onSaved: reason => {
+            problem.text = reason;
+            if (question.visible && !reason)
                 root.proceed();
             else if (question.visible)
                 question.cancelChosen();
         }
-        onPiecesImported: problem => {
-            appearancePage.importProblem = problem;
-            if (!problem)
+        onPiecesImported: reason => {
+            appearancePage.importProblem = reason;
+            if (!reason)
                 Appearance.pieceSet = "imported";
         }
     }
@@ -450,7 +470,7 @@ ApplicationWindow {
         z: 1
     }
     MessageBox {
-        id: saveProblem
+        id: problem
 
         anchors { left: parent.left; right: parent.right; bottom: content.bottom; margins: 12 }
         visible: text
@@ -458,7 +478,7 @@ ApplicationWindow {
     }
     // Another Stockfish than the chosen one is used.
     MessageBox {
-        anchors { left: parent.left; right: parent.right; bottom: saveProblem.visible ? saveProblem.top : content.bottom; margins: 12 }
+        anchors { left: parent.left; right: parent.right; bottom: problem.visible ? problem.top : content.bottom; margins: 12 }
         height: Math.min(implicitHeight, content.height / 2)
         visible: text && !GameAnalysis.locked
         text: AnalysisSettings.notice
@@ -466,5 +486,6 @@ ApplicationWindow {
     }
     DropTarget {
         anchors.fill: parent
+        enabled: !actions.blocked
     }
 }

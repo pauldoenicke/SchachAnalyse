@@ -60,6 +60,8 @@ set(qml_files
   qml/menu/AppMenuItem.qml
   qml/menu/Command.qml
   qml/menu/Commands.qml
+  qml/menu/MenuLine.qml
+  qml/menu/RecentGamesMenu.qml
   qml/navigation/NavigationBar.qml
   qml/navigation/NavigationButton.qml
   qml/preview/MoveLink.qml
@@ -167,6 +169,10 @@ qt_add_qml_module(SchachAnalyseUi
     src/game/move_text.h
     src/game/player.cpp
     src/game/player.h
+    src/game/running_game.cpp
+    src/game/running_game.h
+    src/load/file_open_listener.cpp
+    src/load/file_open_listener.h
     src/load/game_choice_model.cpp
     src/load/game_choice_model.h
     src/load/game_loader.cpp
@@ -175,12 +181,16 @@ qt_add_qml_module(SchachAnalyseUi
     src/load/game_saver.h
     src/load/problem_text.cpp
     src/load/problem_text.h
+    src/load/recent_games.cpp
+    src/load/recent_games.h
     src/load/source_error_text.cpp
     src/load/source_error_text.h
     src/load/text_encoding.cpp
     src/load/text_encoding.h
     src/menu/key_names.cpp
     src/menu/key_names.h
+    src/menu/mac_menu_names.cpp
+    src/menu/mac_menu_names.h
     src/pieces/drawing_effort.cpp
     src/pieces/drawing_effort.h
     src/pieces/piece_image_provider.cpp

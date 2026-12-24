@@ -6,13 +6,14 @@ Menu {
     id: menu
 
     padding: 6
-    // As wide as the longest entry, which grows with the text size
+    // As wide as the longest entry, which grows with the text size. Names of files may be of any length.
     implicitWidth: {
         let widest = 240;
         for (let i = 0; i < count; ++i)
             widest = Math.max(widest, itemAt(i).implicitWidth);
-        return widest + 2 * padding;
+        return Math.min(widest, Theme.px(460)) + 2 * padding;
     }
+    delegate: MenuLine {}
 
     background: Rectangle {
         color: Theme.panel

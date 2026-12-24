@@ -40,7 +40,7 @@ If CMake does not find Qt, add `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<kit>`.
 
 The first configuration downloads the official Stockfish for the target, about 80 MB, and for the browser variants the npm package, about 160 MB. `cmake/StockfishVersion.cmake` defines version and SHA-256 checksums. The build stops if a checksum is wrong.
 
-Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search`, `analysis`, `coach` or `stockfish` as a second argument, only that part is included. Analysis and coach use the real Stockfish and need about a minute each:
+Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search`, `analysis`, `coach`, `desktop` or `stockfish` as a second argument, only that part is included. Analysis and coach use the real Stockfish and need about a minute each:
 
 ```bash
 cmake --build build --target screenshots
@@ -104,6 +104,8 @@ cpack --config build/CPackConfig.cmake -C Release -B dist
 ```
 
 On Linux CPack also needs `appimagetool` and `patchelf`. For a universal macOS app, configure with `-DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"`.
+
+A package only offers the app for PGN files, it never makes it the default. To try the Linux entry without changing your own desktop, install into a folder of its own and point `XDG_DATA_HOME`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to it before calling `update-desktop-database` and `gio launch`.
 
 A Qt from the Linux distribution (prefix `/usr`) is not bundled. Use the Qt from qt.io for packages that should run elsewhere.
 

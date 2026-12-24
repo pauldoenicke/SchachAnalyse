@@ -5,11 +5,12 @@
 | File | Purpose |
 |---|---|
 | `src/main.cpp` | Starts the application and exits with code 1 if the window cannot be created |
-| `src/application.h`, `src/application.cpp` | `setApplicationInfo()` sets name, version and ID, `loadWindow()` loads the main window |
+| `src/application.h`, `src/application.cpp` | `setApplicationInfo()` sets name, version and ID, `loadWindow()` loads the main window, `openArguments()` opens the file from the command line |
 | `src/game/game_session.*` | `GameSession`: the game on the board, navigation, moves by the user, promotion |
 | `src/game/move_list_model.*` | `MoveListModel`: moves, variations, comments and result as rows |
 | `src/game/move_path.*` | `MovePath`: way from a position of the game along a line, to show or play it |
 | `src/game/move_text.*` | Moves with German piece letters, comments without embedded commands |
+| `src/game/running_game.*` | `RunningGame`: lets all windows know that one of them plays against a friend |
 | `src/game/player.*` | `Player`: name, rating, clock and captured pieces at one position |
 | `src/analysis/game_analysis.*` | `GameAnalysis`: order of the searches, progress, lock, results for QML |
 | `src/analysis/move_evaluation_model.*` | `MoveEvaluationModel`: score, class, loss and best move for each position of the game |
@@ -39,6 +40,8 @@
 | `src/board/board_drawing.*` | `BoardDrawing`: marked squares and arrows with their outline |
 | `src/board/piece_name.*` | File name and full name of a piece |
 | `src/load/game_loader.*` | `GameLoader`: the one place for loading, from text, file, clipboard, link and results of the search |
+| `src/load/recent_games.*` | `RecentGames`: what was opened last, for the menu |
+| `src/load/file_open_listener.*` | `FileOpenListener`: files that macOS hands to the running app |
 | `src/load/text_encoding.*` | Reads UTF-8, UTF-16 and Windows-1252 |
 | `src/load/game_choice_model.*` | `GameChoiceModel`: the games of a file with more than one |
 | `src/load/problem_text.*` | Explains the errors of the chess logic in German |
@@ -57,8 +60,9 @@
 | `src/settings/app_theme.*` | `AppTheme`, `ThemeSurfaces` and the colors calculated from them |
 | `src/settings/tinted_image_provider.*` | Draws icons and motifs in a color: `image://tinted/<color>/<file in assets>` |
 | `src/settings/contrast.*` | Contrast according to WCAG 2, readable text colors |
-| `src/settings/window_placement.*` | Size and position of the window |
-| `src/menu/key_names.*` | Shortcuts as they are printed on a German keyboard |
+| `src/settings/window_placement.*` | Size, position and state of the window, also after a screen is gone |
+| `src/menu/key_names.*` | Shortcuts as they are printed on a German keyboard, names of menus without the mark for Alt |
+| `src/menu/mac_menu_names.*` | `MacMenuNames`: names in the menu of the app on macOS, by which Qt also recognizes our entries for it |
 | `qml/Main.qml` | Main window with the layout for desktop, tablet and phone |
 | `qml/theme/` | `Theme.qml` with colors, sizes and durations, `Backdrop.qml` for the background |
 | `qml/board/` | Evaluation bar and board with input by mouse, touch and keyboard, pieces, arrows of the user and automatic ones, promotion, rows of the players |
@@ -87,6 +91,20 @@ session->setGame(game); // core::Game, shows its start, asks first if unsaved mo
 | `GameLoader::searchStarted()` | Shows the results of the search |
 | `GameSession::gameChanged()` | Shows the board |
 | `GameLoader::gameShown(side)` | Turns the board to the side of the player whose game was opened |
+| `GameLoader::refused(reason)` | Shows why nothing is loaded during a game against a friend |
+
+A new command needs a property in `Commands.qml` with text and `keys`, and an entry in `AppMenuBar.qml`. Set `available` if only some platforms have it:
+
+```qml
+readonly property Command saveAs: Command {
+    text: qsTr("Speichern unter …")
+    keys: StandardKey.SaveAs // or text such as "Ctrl+L" or "A"
+    listening: !root.blocked // root.listening for keys without Ctrl
+    available: root.desktop
+    enabled: available
+    onTriggered: root.saveAsRequested()
+}
+```
 
 `loadWindow(engine, sources, engines)` accepts other servers for Chess.com and another engine. The tests use that to talk to a local server and to `tests/engine/test_engine.cpp`.
 

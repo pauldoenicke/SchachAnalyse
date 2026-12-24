@@ -12,13 +12,13 @@ AppButton {
 
     primary: analyzes
     enabled: analyzes || returns || BestMove.kind === BestMove.Instead
-    text: analyzes ? commands.analyze.text : returns ? qsTr("Zurück zur Partie") : brief ? qsTr("Besserer Zug") : qsTr("Besseren Zug zeigen")
+    text: analyzes ? commands.analyze.text : returns ? commands.backToGame.text : brief ? qsTr("Besserer Zug") : commands.betterMove.text
     onClicked: {
         if (analyzes)
             commands.analyze.trigger();
         else if (returns)
-            GameSession.returnToGame();
+            commands.backToGame.trigger();
         else
-            GameSession.follow(BestMove.path);
+            commands.betterMove.trigger();
     }
 }

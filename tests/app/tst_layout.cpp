@@ -17,6 +17,7 @@ private slots:
 
     void arrangement_data();
     void arrangement();
+    void everySizeInBetweenWorks();
     void nothingIsTooWide_data();
     void nothingIsTooWide();
     void choicesShowTheirState_data();
@@ -99,6 +100,27 @@ void TestLayout::arrangement()
         QVERIFY(board.width() > size.width() - 24);
     // At least one move is always in view.
     QVERIFY(moves.height() >= 44);
+}
+
+// D2: dragging the edge of the window
+void TestLayout::everySizeInBetweenWorks()
+{
+    for (const int textSize : {100, 200}) {
+        app_.appearance()->setTextSize(textSize);
+        for (int width = 480; width <= 1440; width += 32) {
+            const QSize size(width, width % 64 == 0 ? 640 : 900);
+            app_.resize(size);
+            const QByteArray where = QByteArray::number(width) + 'x' + QByteArray::number(size.height()) + ' ' + QByteArray::number(textSize);
+            const QRectF window(QPointF(0, 0), QSizeF(size));
+            const QRectF board = AppWindow::area(app_.item("Board"));
+            QVERIFY2(board.width() >= 200 && board.width() == board.height(), where);
+            QVERIFY2(window.contains(AppWindow::area(app_.item("BoardView"))), where);
+            QVERIFY2(window.contains(AppWindow::area(app_.item("MoveControls"))), where);
+            QVERIFY2(window.contains(AppWindow::area(app_.item("AppMenuBar"))), where);
+            QVERIFY2(AppWindow::area(app_.item("AppMenuBar")).bottom() <= AppWindow::area(app_.item("BoardView")).top(), where);
+        }
+    }
+    app_.appearance()->setTextSize(100);
 }
 
 void TestLayout::nothingIsTooWide_data()

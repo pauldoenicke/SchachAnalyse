@@ -146,6 +146,7 @@ Item {
             Layout.fillWidth: true
             Layout.topMargin: 10
             text: qsTr("PGN-Datei öffnen")
+            enabled: root.commands.open.enabled
             onClicked: root.commands.open.trigger()
         }
         AppButton {
@@ -171,7 +172,7 @@ Item {
         AppButton {
             Layout.fillWidth: true
             visible: root.canSave
-            text: qsTr("Als PGN speichern")
+            text: GameSession.fileName ? qsTr("In „%1“ speichern").arg(GameSession.fileName) : qsTr("Als PGN speichern")
             onClicked: root.commands.save.trigger()
         }
         AppButton {
@@ -182,6 +183,7 @@ Item {
         AppButton {
             Layout.fillWidth: true
             text: qsTr("Neue Partie")
+            enabled: root.commands.newGame.enabled
             onClicked: root.commands.newGame.trigger()
         }
     }

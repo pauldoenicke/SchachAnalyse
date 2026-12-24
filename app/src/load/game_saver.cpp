@@ -53,8 +53,10 @@ QString GameSaver::save(const QUrl &url) const
         QFile file(url.toString());
         saved = write(file, text) && file.flush();
     }
-    if (saved)
+    if (saved) {
         session_->markSaved();
+        session_->setFile(url.isLocalFile() ? url : QUrl());
+    }
     return saved ? QString() : tr("Die Datei lässt sich nicht speichern. Prüfe den freien Speicher oder wähle einen anderen Ordner.");
 }
 

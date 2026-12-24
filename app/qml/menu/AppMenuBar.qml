@@ -14,10 +14,11 @@ MenuBar {
     leftPadding: 8
 
     readonly property AppMenu analysisMenu: AppMenu {
-        title: qsTr("Analyse")
+        title: qsTr("A&nalyse")
 
         AppMenuItem { command: root.commands.analyze }
         AppMenuItem { command: root.commands.keyMove }
+        AppMenuItem { command: root.commands.betterMove }
 
         MenuSeparator {}
         AppMenuItem { command: root.commands.bestMove }
@@ -25,12 +26,13 @@ MenuBar {
         AppMenuItem { command: root.commands.bar }
 
         MenuSeparator {}
+        AppMenuItem { command: root.commands.coach }
+        AppMenuItem { command: root.commands.moves }
+        AppMenuItem { command: root.commands.overview }
+
+        MenuSeparator {}
         AppMenuItem { command: root.commands.analysisSettings }
-        AppMenuItem {
-            command: root.commands.stockfish
-            visible: root.commands.canAddEngines
-            height: visible ? implicitHeight : 0
-        }
+        AppMenuItem { command: root.commands.stockfish }
     }
 
     // During a game against a friend there is no such menu.
@@ -42,7 +44,17 @@ MenuBar {
             insertMenu(2, analysisMenu);
     }
 
-    Component.onCompleted: updateAnalysisMenu()
+    Component {
+        id: recentGames
+
+        RecentGamesMenu { commands: root.commands }
+    }
+
+    Component.onCompleted: {
+        updateAnalysisMenu();
+        if (commands.desktop)
+            fileMenu.insertMenu(2, recentGames.createObject(root) as RecentGamesMenu);
+    }
 
     Connections {
         target: GameAnalysis
@@ -70,8 +82,9 @@ MenuBar {
         contentItem: AppText {
             id: label
 
-            text: item.text
-            font.pixelSize: Theme.px(14)
+            text: KeyNames.withoutMark(item.text)
+            // All menus fit into the narrowest window, also with large text.
+            font.pixelSize: Math.min(Theme.px(14), root.width / 26)
             leftPadding: 12
             rightPadding: 12
             verticalAlignment: Text.AlignVCenter
@@ -84,12 +97,16 @@ MenuBar {
     }
 
     AppMenu {
-        title: qsTr("Datei")
+        id: fileMenu
+
+        title: qsTr("&Datei")
+        onAboutToShow: if (root.commands.desktop) RecentGames.refresh()
 
         AppMenuItem { command: root.commands.newGame }
         AppMenuItem { command: root.commands.open }
         AppMenuItem { command: root.commands.input }
         AppMenuItem { command: root.commands.paste }
+        AppMenuItem { command: root.commands.example }
 
         MenuSeparator {}
         AppMenuItem { command: root.commands.results }
@@ -97,24 +114,29 @@ MenuBar {
 
         MenuSeparator {}
         AppMenuItem { command: root.commands.save }
+        AppMenuItem { command: root.commands.saveAs }
         AppMenuItem { command: root.commands.copy }
 
         MenuSeparator {}
         AppMenuItem { command: root.commands.quit }
     }
     AppMenu {
-        title: qsTr("Partie")
+        title: qsTr("&Partie")
 
         AppMenuItem { command: root.commands.toStart }
         AppMenuItem { command: root.commands.back }
         AppMenuItem { command: root.commands.forward }
         AppMenuItem { command: root.commands.toEnd }
+
+        MenuSeparator {}
+        AppMenuItem { command: root.commands.backToGame }
     }
     AppMenu {
-        title: qsTr("Ansicht")
+        title: qsTr("&Ansicht")
 
         AppMenuItem { command: root.commands.flip }
         AppMenuItem { command: root.commands.draw }
+        AppMenuItem { command: root.commands.clearDrawing }
         AppMenuItem { command: root.commands.fullScreen }
 
         MenuSeparator {}

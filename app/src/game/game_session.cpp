@@ -48,9 +48,18 @@ void GameSession::setModified(bool modified)
     emit modifiedChanged();
 }
 
+void GameSession::setFile(const QUrl &file)
+{
+    if (file == file_)
+        return;
+    file_ = file;
+    emit fileChanged();
+}
+
 void GameSession::replaceGame(core::Game game)
 {
     setModified(false);
+    setFile({});
     game_ = std::move(game);
     current_ = core::Game::kStart;
     lastPlayed_ = core::Game::kStart;

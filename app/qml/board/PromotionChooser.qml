@@ -42,8 +42,12 @@ Popup {
                 width: Math.max(Theme.touchSize, root.squareSize)
                 height: width
                 text: modelData.name
-                contentItem: BoardPiece {
-                    code: (GameSession.whiteToMove ? "w" : "b") + choice.modelData.letter
+                // Not the picture itself, because its natural size depends on the size it is drawn in.
+                contentItem: Item {
+                    BoardPiece {
+                        anchors.fill: parent
+                        code: (GameSession.whiteToMove ? "w" : "b") + choice.modelData.letter
+                    }
                 }
                 Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.TabFocusReason)
                 Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)

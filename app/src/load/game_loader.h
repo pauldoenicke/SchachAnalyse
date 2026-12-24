@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "game/running_game.h"
 #include "load/game_choice_model.h"
 #include "sources/game_source.h"
 
@@ -11,10 +12,12 @@
 
 #include <memory>
 
+class GameAnalysis;
 class GameSession;
 
 // The one place where games get into the app: passes text, files, the clipboard and results of the
-// search to the GameSource and hands the loaded game to the GameSession.
+// search to the GameSource and hands the loaded game to the GameSession. During a game against a friend, in this
+// or another window of the app, it loads nothing.
 class GameLoader : public QObject
 {
     Q_OBJECT
@@ -40,7 +43,7 @@ public:
     enum BottomSide { UnknownSide, WhiteSide, BlackSide };
     Q_ENUM(BottomSide)
 
-    explicit GameLoader(GameSession *session, QObject *parent = nullptr);
+    GameLoader(GameSession *session, const GameAnalysis *analysis, QObject *parent = nullptr);
     ~GameLoader() override;
     static GameLoader *create(QQmlEngine *engine, QJSEngine *);
 
@@ -56,10 +59,15 @@ public:
     QString waitText() const;
     bool isFromSearch() const { return fromSearch_; }
 
+    // Shows an error instead of a game.
+    void fail(const QString &error);
+
     // Describes what the text seems to be, for display while typing.
     Q_INVOKABLE QString describe(const QString &text) const;
     // PGN has several lines, everything else is complete at the first line break.
     Q_INVOKABLE bool isSingleLine(const QString &text) const;
+    // Why this cannot be dropped on the window. Empty if it may contain a game
+    Q_INVOKABLE QString dropProblem(const QList<QUrl> &addresses, const QString &text) const;
     Q_INVOKABLE void loadText(const QString &text);
     Q_INVOKABLE void loadFile(const QUrl &url);
     Q_INVOKABLE void loadClipboard();
@@ -80,6 +88,11 @@ signals:
     // The text was a username. PlayerSearch has the results.
     void searchStarted();
     void gameShown(GameLoader::BottomSide bottomSide);
+    // Something readable was opened, even if the user still has to choose or to decide about unsaved moves.
+    void fileRead(const QUrl &file);
+    void onlineGameRead(const GameSummary &game);
+    // Nothing was loaded because of a game against a friend.
+    void refused(const QString &reason);
 
 private:
     // Belongs to a game that the session may still ask about before it shows it.
@@ -87,17 +100,24 @@ private:
         QString notice;
         BottomSide bottomSide = UnknownSide;
         bool fromSearch = false;
+        QUrl file = {}; // holds nothing but this game
     };
+
+    static QString refusal();
+    // Tells the user about it.
+    bool refuses();
+    void useLock();
 
     void open(const QString &text);
     void useResult(const LoadResult &result);
     void useError(const SourceError &error);
     void useState();
     void show(core::Game game, NextGame next);
-    void fail(const QString &error);
     void setMessages(const QString &error, const QString &notice);
 
     GameSession *session_;
+    const GameAnalysis *analysis_; // knows whether this window plays against a friend
+    RunningGame runningGame_;
     std::unique_ptr<GameSource> source_;
     GameChoiceModel choices_;
     QTimer waitTimer_; // counts down the seconds in waitText
@@ -111,6 +131,7 @@ private:
     bool fromNetwork_ = false;
     bool rowOpened_ = false;
     bool usernameGiven_ = false;
+    QUrl file_; // on this device
     QString link_; // text with the last link, to try again with another name
     QString nextUsername_; // for the moment when the source asks for it
     bool usernameWasWrong_ = false;

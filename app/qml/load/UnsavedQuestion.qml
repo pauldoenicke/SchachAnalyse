@@ -65,7 +65,8 @@ Popup {
 
                 Layout.fillWidth: true
                 primary: true
-                text: root.canSave ? qsTr("Speichern") : qsTr("PGN kopieren und weiter")
+                text: !root.canSave ? qsTr("PGN kopieren und weiter")
+                    : GameSession.fileName ? qsTr("In „%1“ speichern").arg(GameSession.fileName) : qsTr("Speichern")
                 onClicked: root.saveChosen()
             }
             AppButton {

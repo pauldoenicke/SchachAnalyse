@@ -43,6 +43,12 @@ GridLayout {
     signal coverRequested
     signal back
 
+    // coach, moves or overview. Does nothing if it is in view anyway.
+    function show(tab: string) {
+        if (tabs.some(entry => entry.name === tab))
+            chosenTab = tab;
+    }
+
     columns: 1
     rowSpacing: roomy ? 10 : 6
 

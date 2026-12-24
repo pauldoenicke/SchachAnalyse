@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "load/game_loader.h"
 
+#include "analysis/game_analysis.h"
 #include "game/game_session.h"
 #include "load/problem_text.h"
 #include "load/source_error_text.h"
@@ -9,10 +10,12 @@
 #include <QClipboard>
 #include <QFile>
 #include <QGuiApplication>
+#include <QMimeDatabase>
 
 #include <utility>
 
-GameLoader::GameLoader(GameSession *session, QObject *parent) : QObject(parent), session_(session)
+GameLoader::GameLoader(GameSession *session, const GameAnalysis *analysis, QObject *parent)
+    : QObject(parent), session_(session), analysis_(analysis)
 {
     waitTimer_.setInterval(1000);
     connect(&waitTimer_, &QTimer::timeout, this, &GameLoader::waitTextChanged);
@@ -22,6 +25,7 @@ GameLoader::GameLoader(GameSession *session, QObject *parent) : QObject(parent),
         choices_.setGames({});
         const NextGame shown = std::exchange(next_, {});
         fromSearch_ = shown.fromSearch;
+        session_->setFile(shown.file);
         setMessages({}, shown.notice);
         emit gameShown(shown.bottomSide);
     });
@@ -31,6 +35,7 @@ GameLoader::GameLoader(GameSession *session, QObject *parent) : QObject(parent),
             cancel();
     });
     connect(session, &GameSession::replacementCancelled, this, [this] { next_ = {}; });
+    connect(analysis, &GameAnalysis::lockedChanged, this, &GameLoader::useLock);
 }
 
 GameLoader::~GameLoader()
@@ -42,7 +47,8 @@ GameLoader::~GameLoader()
 
 GameLoader *GameLoader::create(QQmlEngine *engine, QJSEngine *)
 {
-    return new GameLoader(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"));
+    return new GameLoader(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"),
+                          engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"));
 }
 
 void GameLoader::start(const GameSourceSettings &settings)
@@ -101,11 +107,56 @@ bool GameLoader::isSingleLine(const QString &text) const
     return kind != Input::Kind::Empty && kind != Input::Kind::Pgn && kind != Input::Kind::Unknown;
 }
 
+QString GameLoader::refusal()
+{
+    return tr("Während einer Partie gegen einen Freund lässt sich keine andere Partie laden. Spiele sie zuerst zu Ende.");
+}
+
+bool GameLoader::refuses()
+{
+    if (!analysis_->isLocked() && !RunningGame::exists())
+        return false;
+    emit refused(refusal());
+    return true;
+}
+
+void GameLoader::useLock()
+{
+    runningGame_.setRunning(analysis_->isLocked());
+    if (!analysis_->isLocked())
+        return;
+    cancel();
+    dismissChoices();
+    session_->cancelReplacement();
+}
+
+QString GameLoader::dropProblem(const QList<QUrl> &addresses, const QString &text) const
+{
+    if (analysis_->isLocked())
+        return refusal();
+    if (addresses.size() > 1)
+        return tr("Bitte nur eine Datei ablegen");
+    const QUrl address = addresses.value(0);
+    if (address.isLocalFile()) {
+        const QMimeType type = QMimeDatabase().mimeTypeForFile(address.toLocalFile());
+        // Loading explains what is wrong with an empty file.
+        const bool readable = type.inherits(QStringLiteral("text/plain")) || type.name() == QStringLiteral("application/x-zerosize");
+        return readable ? QString() : tr("Diese Datei enthält keine Schachpartie");
+    }
+    // A link from the browser is an address as well.
+    const Input::Kind kind = readInput(address.isEmpty() ? text : address.toString()).kind;
+    const bool known = kind != Input::Kind::Empty && kind != Input::Kind::Unknown && kind != Input::Kind::UnsupportedLink;
+    return known ? QString() : tr("Hier lassen sich nur PGN, FEN und Partie-Links ablegen");
+}
+
 void GameLoader::loadText(const QString &text)
 {
+    if (refuses())
+        return;
     const Input::Kind kind = readInput(text).kind;
     fromNetwork_ = kind == Input::Kind::GameLink; // A search shows its own progress.
     link_ = kind == Input::Kind::GameLink ? text : QString();
+    file_.clear();
     usernameGiven_ = false;
     nextUsername_.clear();
     open(text);
@@ -123,6 +174,8 @@ void GameLoader::open(const QString &text)
 
 void GameLoader::loadFile(const QUrl &url)
 {
+    if (refuses())
+        return;
     // Phones and browsers use addresses of their own, which QFile understands as they are.
     QFile file(url.isLocalFile() ? url.toLocalFile() : url.toString());
     if (!file.open(QIODevice::ReadOnly)) {
@@ -138,10 +191,14 @@ void GameLoader::loadFile(const QUrl &url)
     const QString text = decodeText(bytes);
     // Opening a file must not send anything to the internet.
     const Input::Kind kind = readInput(text).kind;
-    if (kind == Input::Kind::Pgn || kind == Input::Kind::Fen)
+    if (kind == Input::Kind::Pgn || kind == Input::Kind::Fen) {
         loadText(text);
-    else
+        // The result arrives later. Phones and browsers lend a file only for a moment.
+        if (url.isLocalFile())
+            file_ = url;
+    } else {
         fail(tr("In dieser Datei steht weder PGN noch FEN. Wähle eine andere Datei."));
+    }
 }
 
 void GameLoader::loadClipboard()
@@ -162,9 +219,10 @@ void GameLoader::loadExample()
 
 void GameLoader::loadSearchResult(int row)
 {
-    if (row < 0 || row >= source_->search()->rowCount())
+    if (row < 0 || row >= source_->search()->rowCount() || refuses())
         return;
     fromNetwork_ = true;
+    file_.clear();
     rowOpened_ = true;
     usernameGiven_ = false;
     usernameWasWrong_ = false;
@@ -175,7 +233,7 @@ void GameLoader::loadSearchResult(int row)
 
 void GameLoader::submitUsername(const QString &username)
 {
-    if (!isUsernameNeeded())
+    if (!isUsernameNeeded() || refuses())
         return;
     usernameGiven_ = true;
     if (source_->state() == GameSource::State::WaitingForUsername) {
@@ -198,7 +256,8 @@ void GameLoader::cancel()
 
 void GameLoader::choose(int row)
 {
-    show(choices_.game(row), {.notice = notice_});
+    if (!refuses())
+        show(choices_.game(row), {.notice = notice_});
 }
 
 void GameLoader::dismissChoices()
@@ -219,6 +278,8 @@ void GameLoader::useResult(const LoadResult &result)
     if (result.runningGames > 0)
         notices << tr("Laufende Partien von Chess.com fehlen, bis sie beendet sind: %1").arg(result.runningGames);
     const QString notice = notices.join(u'\n');
+    if (!file_.isEmpty())
+        emit fileRead(file_);
 
     if (result.games.size() > 1) {
         std::vector<core::Game> games;
@@ -232,9 +293,19 @@ void GameLoader::useResult(const LoadResult &result)
     }
     const LoadedGame &loaded = result.games.constFirst();
     NextGame next{.notice = notice, .fromSearch = rowOpened_};
-    // Without a name from the user, a linked game does not tell which of the players is meant.
+    // Without a name, a linked game does not tell which of the players is meant.
+    const QString named = readInput(link_).link.username;
     if (loaded.summary && (rowOpened_ || usernameGiven_))
         next.bottomSide = loaded.summary->color == GameSummary::Black ? BlackSide : WhiteSide;
+    else if (loaded.summary && named.compare(loaded.summary->black.name, Qt::CaseInsensitive) == 0)
+        next.bottomSide = BlackSide;
+    else if (loaded.summary && named.compare(loaded.summary->white.name, Qt::CaseInsensitive) == 0)
+        next.bottomSide = WhiteSide;
+    if (loaded.summary)
+        emit onlineGameRead(*loaded.summary);
+    // Saving must not remove what was not readable, nor write a PGN into another kind of file.
+    if (notice.isEmpty() && file_.fileName().endsWith(QStringLiteral(".pgn"), Qt::CaseInsensitive))
+        next.file = file_;
     show(loaded.game, std::move(next));
 }
 

@@ -10,6 +10,7 @@
 
 #include <QObject>
 #include <QQmlEngine>
+#include <QUrl>
 
 #include <optional>
 
@@ -34,6 +35,9 @@ class GameSession : public QObject
     Q_PROPERTY(bool modified READ isModified NOTIFY modifiedChanged FINAL)
     // A new game waits because the user has to decide about those moves.
     Q_PROPERTY(bool replacementPending READ isReplacementPending NOTIFY replacementPendingChanged FINAL)
+    // The file that holds exactly this game, empty if there is none. Saving may replace its content.
+    Q_PROPERTY(QUrl file READ file NOTIFY fileChanged FINAL)
+    Q_PROPERTY(QString fileName READ fileName NOTIFY fileChanged FINAL)
     Q_PROPERTY(BoardModel *board READ board CONSTANT FINAL)
     Q_PROPERTY(BoardDrawing *drawing READ drawing CONSTANT FINAL)
     Q_PROPERTY(MoveListModel *moves READ moves CONSTANT FINAL)
@@ -48,6 +52,11 @@ public:
 
     bool isModified() const { return modified_; }
     bool isReplacementPending() const { return pending_.has_value(); }
+
+    QUrl file() const { return file_; }
+    QString fileName() const { return file_.fileName(); }
+    // Another game takes this back.
+    void setFile(const QUrl &file);
 
     int currentNode() const { return static_cast<int>(current_); }
     int lastPlayedNode() const { return static_cast<int>(lastPlayed_); }
@@ -90,6 +99,7 @@ signals:
     void replacementCancelled();
     void modifiedChanged();
     void replacementPendingChanged();
+    void fileChanged();
     void positionChanged();
     void promotionSquareChanged();
 
@@ -104,6 +114,7 @@ private:
     core::Game game_;
     std::optional<core::Game> pending_;
     bool modified_ = false;
+    QUrl file_;
     core::Game::NodeId current_ = core::Game::kStart;
     core::Game::NodeId lastPlayed_ = core::Game::kStart;
     std::optional<core::Move> promotion_;

@@ -31,6 +31,9 @@ set(CPACK_INNOSETUP_RUN_EXECUTABLES SchachAnalyse)
 set(CPACK_INNOSETUP_LANGUAGES german)
 set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
 set(CPACK_INNOSETUP_ICON_FILE "${CMAKE_CURRENT_LIST_DIR}/app.ico")
+# The app can open PGN files. Explorer has to be told that the types of files have changed.
+set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${CMAKE_CURRENT_LIST_DIR}/file-types.iss")
+set(CPACK_INNOSETUP_SETUP_ChangesAssociations yes)
 # The GPL does not require users to accept it.
 set(CPACK_INNOSETUP_IGNORE_LICENSE_PAGE ON)
 include(Installer)
