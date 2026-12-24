@@ -76,6 +76,7 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 
 - **Stable results:** Positions of a game are searched with a fixed number of nodes, one thread and an empty hash, several engines side by side. The same game gets the same classes with the same Stockfish network. The variant "lite" in the browser has another network and can differ. Even two searches with 20 million nodes agree on only 78 % of the classes, so "Normal" with 73 % is close to what is possible.
 - **Coach texts:** An independent reading of 120 sentences found 84 % correct. The coach only claims what `core/coach` has verified on the board, so prefer silence to a doubtful sentence. A check by a script of the same author is not enough, it had claimed 89 % when 64 % were correct.
+- **Fonts:** The GitHub machine has other fonts than the computer of the user. Run the tests of `app` with Liberation Sans, DejaVu Sans and a font with high lines such as Adwaita Sans before a push, each alone in its own `FONTCONFIG_FILE`.
 - **Never end processes by name** (`pkill stockfish`), the user runs the app at the same time.
 
 ## Decisions by the user

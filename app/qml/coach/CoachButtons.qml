@@ -50,7 +50,7 @@ GridLayout {
         implicitHeight: Math.max(Theme.touchSize, implicitContentHeight + (explains ? 8 : 16))
         visible: root.keyMove.available
         action: root.keyMove
-        text: explains ? root.keyMove.problem : root.keyMove.text
+        text: !explains ? root.keyMove.text : root.compact ? root.keyMove.briefProblem : root.keyMove.problem
         singleLine: root.compact && !explains
         verticalPadding: explains ? 4 : 8
         horizontalPadding: root.compact ? 8 : 14

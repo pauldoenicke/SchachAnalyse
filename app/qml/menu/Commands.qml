@@ -166,6 +166,18 @@ QtObject {
             return own ? qsTr("%1 hat keinen schwachen Zug gemacht.").arg(sideName)
                        : qsTr("Diese Partie hat keinen Schlüsselzug.");
         }
+        // The same for a button on a phone, where two lines have to be enough
+        readonly property string briefProblem: {
+            if (!problem)
+                return "";
+            if (GameAnalysis.state === GameAnalysis.Idle)
+                return qsTr("Erst nach der Analyse");
+            if (GameAnalysis.evaluatedCount < GameAnalysis.positionCount)
+                return own ? qsTr("Bisher kein schwacher Zug") : qsTr("Bisher kein Schlüsselzug");
+            if (node >= 0)
+                return own ? qsTr("Einziger schwacher Zug") : qsTr("Einziger Schlüsselzug");
+            return own ? qsTr("Kein schwacher Zug von %1").arg(sideName) : qsTr("Kein Schlüsselzug");
+        }
 
         text: qsTr("Nächster Schlüsselzug")
         keys: "N"

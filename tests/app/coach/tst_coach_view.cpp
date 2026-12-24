@@ -182,6 +182,7 @@ private:
             found += allIn(child, type);
         return found;
     }
+    QPoint nextTo(QQuickItem *link);
     QList<QQuickItem *> links() { return allIn(app_->item("CoachBubble"), "MoveLink"); }
     // The moves of the engine that are in view
     QList<QQuickItem *> lineMoves() { return allIn(allIn(app_->item("EngineLines"), "EngineLine").value(0), "PreviewButton"); }
@@ -366,30 +367,52 @@ void TestCoachView::textStaysWhileTheEngineThinks()
     QCOMPARE(preview()->source(), before.constFirst());
 }
 
+// A point outside of the move with no other one as close, wherever the font wraps the lines. Null if there is none.
+QPoint TestCoachView::nextTo(QQuickItem *link)
+{
+    const auto width = [](QQuickItem *item) { return item->width() - 2 * item->property("fingerMargin").toDouble(); };
+    const auto distance = [&](QQuickItem *item, const QPointF &point) {
+        const QPointF way = AppWindow::area(item).center() - point;
+        return qMax(qAbs(way.y()), qAbs(way.x()) - width(item) / 2);
+    };
+    const int side = qCeil(width(link) / 2) + 6;
+    const QRectF text = AppWindow::area(allIn(app_->item("CoachBubble"), "CoachText").constFirst());
+    for (const QPoint offset : {QPoint(0, 14), QPoint(0, -14), QPoint(side, 0), QPoint(-side, 0)}) {
+        const QPoint point = AppWindow::area(link).center().toPoint() + offset;
+        const auto closer = [&](QQuickItem *other) { return other != link && distance(other, point) < distance(link, point) + 2; };
+        if (text.contains(point) && std::ranges::none_of(links(), closer))
+            return point;
+    }
+    return {};
+}
+
 void TestCoachView::touchingNextToALinkCounts()
 {
     showOpera(kWeakMove);
     QQuickItem *link = links().constFirst();
     const QString board = app_->board();
     const QString expected = after(pathOf(link));
-    const QPoint below = AppWindow::area(link).center().toPoint() + QPoint(0, 14);
+    const QPoint beside = nextTo(link);
+    QVERIFY(!beside.isNull());
     // A finger that rests there shows the move and chooses among the others, as it does on the move itself.
-    touch().press(0, below);
+    touch().press(0, beside);
     QTRY_COMPARE(preview()->source(), link);
-    touch().move(0, AppWindow::center(links().at(1)) + QPoint(0, 14));
+    const QPoint besideSecond = nextTo(links().at(1));
+    QVERIFY(!besideSecond.isNull());
+    touch().move(0, besideSecond);
     QCOMPARE(preview()->source(), links().at(1));
-    touch().move(0, below);
-    touch().release(0, below);
+    touch().move(0, beside);
+    touch().release(0, beside);
     QVERIFY(!preview()->source());
     QCOMPARE(app_->board(), board);
     // The mouse has to be on the move.
-    moveMouse(below);
+    moveMouse(beside);
     app_->window()->requestActivate();
-    QTest::mouseClick(app_->window(), Qt::LeftButton, {}, below);
+    QTest::mouseClick(app_->window(), Qt::LeftButton, {}, beside);
     QCOMPARE(app_->board(), board);
 
-    touch().press(0, below);
-    touch().release(0, below);
+    touch().press(0, beside);
+    touch().release(0, beside);
     QCOMPARE(QString::fromStdString(app_->session()->board()->position().fen()), expected);
 }
 
@@ -540,7 +563,7 @@ void TestCoachView::saysWhyThereIsNoKeyMove()
     useScript(quiet);
     app_->session()->setGame(game);
     draw();
-    const auto check = [this](const QString &problem) {
+    const auto check = [this](const QString &problem, const QString &brief) {
         QCOMPARE(keyMoveProblem(), problem);
         const int before = app_->session()->currentNode();
         press(Qt::Key_N);
@@ -552,26 +575,26 @@ void TestCoachView::saysWhyThereIsNoKeyMove()
         QCOMPARE(QAccessible::queryAccessibleInterface(button)->text(QAccessible::Description), problem);
         QVERIFY(!disabledButton(problem));
         app_->resize({375, 812});
-        button = disabledButton(problem);
+        button = disabledButton(brief);
         QVERIFY(button);
         QCOMPARE(QAccessible::queryAccessibleInterface(button)->text(QAccessible::Name), "Nächster Schlüsselzug");
         QCOMPARE(QAccessible::queryAccessibleInterface(button)->text(QAccessible::Description), problem);
         app_->resize({1360, 860});
     };
     const QString first = "Schlüsselzüge gibt es erst nach der Analyse.";
-    check(first);
+    check(first, "Erst nach der Analyse");
     moveMouse(AppWindow::center(disabledButton("Nächster Schlüsselzug")));
     QTRY_COMPARE(tooltip(), first);
     moveMouse({5, 850});
     QTRY_VERIFY(tooltip().isEmpty());
     analyze(game);
-    check("Diese Partie hat keinen Schlüsselzug.");
+    check("Diese Partie hat keinen Schlüsselzug.", "Kein Schlüsselzug");
     useScript(single);
     analyze(game);
     press(Qt::Key_N);
     QCOMPARE(shownPly(), 2);
     draw();
-    check("Das ist der einzige Schlüsselzug dieser Partie.");
+    check("Das ist der einzige Schlüsselzug dieser Partie.", "Einziger Schlüsselzug");
 }
 
 void TestCoachView::keyMovesDuringTheAnalysis()
@@ -1430,6 +1453,9 @@ void TestCoachView::checkButtons(const QByteArray &where)
             QVERIFY2(!AppWindow::area(button).intersects(AppWindow::area(controls)), where);
         const auto *label = button->property("contentItem").value<QQuickItem *>();
         QVERIFY2(label->property("contentHeight").toDouble() <= label->height() + 1, where + ' ' + textOf(button).toUtf8());
+        // More would take the space from the text, above all with a font with high lines.
+        if (buttons->property("compact").toBool() && app_->appearance()->textSize() == 100)
+            QVERIFY2(label->property("lineCount").toInt() <= 2, where + ' ' + textOf(button).toUtf8());
         QVERIFY2(label->property("contentWidth").toDouble() <= label->width() + 1, where + ' ' + textOf(button).toUtf8());
     }
     QVERIFY2(count == 2, where);
