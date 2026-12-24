@@ -1,6 +1,6 @@
 # Handover
 
-For a new session that does not know the previous chat. Rules are in [CLAUDE.md](CLAUDE.md), architecture and work packages in the [plan](plan.md), the checklist in the [UI rules](ui-rules.md). This file holds what does not belong there. Status: 2026-12-24.
+For a new session that does not know the previous chat. Rules are in [CLAUDE.md](CLAUDE.md), architecture and work packages in the [plan](plan.md), the checklist in the [UI rules](ui-rules.md). This file holds what does not belong there. Status: end of 2026-12-24.
 
 ## Where we stand
 
@@ -84,8 +84,18 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Rooms:** libdatachannel with Mbed TLS lets a guest in without a certificate, also in its newest version. `isRightPeer()` refuses that, and `tst_missing_certificate` proves it. The user does not want a report to its developers. Keep both when updating the library.
 - **Games against a friend:** Tested on one computer, between two windows and over real WebRTC on 127.0.0.1. Open: two computers in different networks, phones, browser, Windows and macOS.
 - **The lock** held in an independent review, also with several windows, crashes and restarts. Known limit: whoever deletes the file with the stored seat by hand after a crash gets rid of the lock.
-- **Way into a room:** `RoomWay` brings its own steps, texts and settings, so work package 21 needs no change of the views. `tests/app/friend/memory_rooms.h` proves it with a short code and no answer.
+- **Way into a room:** `RoomWay` brings its own steps, texts and settings, so another connection needs no change of the views. A server as host needs more: `FriendGame::resume()` and some texts still assume that the room ends with the app of its creator. `tests/app/friend/memory_rooms.h` proves it with a short code and no answer.
 - **Never end processes by name** (`pkill stockfish`), the user runs the app at the same time.
+
+## Working routine
+
+- **Updates:** The user wants short interim updates in German during longer work. No scheduled continuation and no autostart without being asked.
+- **Work package:** one worktree and branch per package, one subagent implements, the main session reads the diff and runs the tests, a second subagent reviews, then one push and one pull request.
+- **Limits for every subagent:** at most 5 or 6 parallel compiler jobs, because 74 at once once filled 16 GB of memory. Build folders on the disk, own XDG folders, never the real settings of the user, no processes ended by name.
+- **Before a push:** `scripts/check.sh`, all tests on two cores, tests of `app` with three fonts, view the images, search the diff for private addresses and paths.
+- **Merge, only after the OK of the user:** `gh pr merge <no.> --squash --match-head-commit <sha> --author-email <noreply address> --subject "<title> (#<no.>)" --body ""`, then check the addresses as CLAUDE.md says and remove the worktree. Move a branch that builds on it with `git rebase --onto origin/main <old base>`, a merge would give false conflicts.
+- **CI:** look at the result when it is there, do not poll, no auto-merge.
+- **What an agent claims about quality** needs an independent check, see the coach texts above.
 
 ## Decisions by the user
 
@@ -99,8 +109,24 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - The user chooses which Stockfish calculates, in the browser "lite" is the default
 - For testing there is an iPhone, but no Android device. The `.apk` is checked in the emulator
 
+**Made on 2026-12-22 and 2026-12-23, later on those days**
+
+- Games are also found by the Chess.com username, with history and filters. The filter stays when the player changes
+- The old German commits on `main` stay as they are
+- Mate in one counts as the best move, not more. Variations get no classes
+- Arrow for the best move is on by default, a preview board shows variations on hover. The button "Nächster Schlüsselzug" (next key move) was approved after its explanation
+- Performance review, code reduction and changes after the check against Chess.com: first a report, changes only after confirmation
+
+**Made on 2026-12-24**
+
+- **Rooms:** two apps connect directly, the creator is the host. No hoster and no account of our own. The structure stays replaceable. Fair play checks run over the same data channel. Long texts for now, the short code is work package 21
+- **Saving games against a friend:** a question before the first room and a switch in the settings
+- **No report** to the developers of libdatachannel about the missing check of the certificate
+- **Going public:** the user said to wait. Do not raise it unasked, never change the visibility without an explicit yes. Before the switch, scan the whole history again, and tell the user that this file, `docs/architecture.md` and `native_link.cpp` describe the hole in libdatachannel, which everybody can read then
+
 **Open**
 
+- Screenshots of about ten to twenty own games reviewed on Chess.com, from the user, for work package 19
 - Way for the Android developer verification and signing key (before the first Android release)
 - Location of the browser version, postponed to later
 

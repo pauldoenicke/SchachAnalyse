@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Implementation approved on 2026-12-22, work package 1 is in progress. Everything else about the status is in the [handover](handover.md).
+**Status:** Implementation approved on 2026-12-22. Work packages 1 to 9 and 11 are implemented, next is work package 10. Everything else about the status is in the [handover](handover.md).
 
 ## Goal
 
