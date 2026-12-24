@@ -155,7 +155,7 @@ QtObject {
             if (enabled)
                 return "";
             if (GameAnalysis.state === GameAnalysis.Idle)
-                return qsTr("Dafür muss die Partie zuerst analysiert werden.");
+                return qsTr("Schlüsselzüge gibt es erst nach der Analyse.");
             if (GameAnalysis.evaluatedCount < GameAnalysis.positionCount)
                 return own ? qsTr("Noch ist kein weiterer schwacher Zug von %1 bekannt.").arg(sideName)
                            : qsTr("Noch ist kein weiterer Schlüsselzug bekannt.");

@@ -80,32 +80,22 @@ void saveCoach(Album &album)
         setTab("coach");
     }
 
-    // Both buttons on a phone, below the text, and where the coach covers the board
-    const auto scrollToButtons = [&](const QSize &size) {
-        app.window()->setProperty("view", QStringLiteral("analysis"));
-        app.window()->setProperty("wantsOverview", true);
-        app.resize(size);
-        QQuickItem *bubble = app.item(QStringLiteral("CoachBubble"));
-        bubble->setProperty("contentY", qMax(0.0, bubble->property("contentHeight").toDouble() - bubble->height()));
-    };
-    for (const int textSize : {100, 200}) {
-        album.setLook(Appearance::Light, textSize);
-        for (const QSize &size : {kSizes[3], kSizes[4], kSizes[5]}) {
-            scrollToButtons(size);
-            album.save(sized(QStringLiteral("coach-buttons-text%1").arg(textSize), size), size);
+    // Both buttons on a phone, also where the coach covers the board
+    const auto everyText = [&](const QString &name) {
+        for (const int textSize : {100, 200}) {
+            album.setLook(textSize == 100 ? Appearance::Light : Appearance::Dark, textSize);
+            for (const QSize &size : {kSizes[0], kSizes[3], QSize(360, 800), kSizes[4], kSizes[5]}) {
+                app.window()->setProperty("wantsOverview", true);
+                album.save(sized(QStringLiteral("%1-text%2").arg(name).arg(textSize), size), size);
+            }
         }
-    }
-    // No key move, and why
-    album.setLook(Appearance::Dark);
-    auto *settings = app.singleton<AnalysisSettings>("AnalysisSettings");
-    settings->setOnlyOwnMistakes(true);
-    for (const QSize &size : {kSizes[0], kSizes[3]}) {
-        scrollToButtons(size);
-        album.save(sized(QStringLiteral("coach-no-key-move"), size), size);
+        album.setLook(Appearance::Dark);
+        app.window()->setProperty("wantsOverview", false);
+    };
+    everyText(QStringLiteral("coach-buttons"));
+    for (const QSize &size : {kSizes[0], kSizes[3]})
         album.save(sized(QStringLiteral("analysis-settings"), size), size, QStringLiteral("analysisSettings"));
-    }
-    settings->setOnlyOwnMistakes(false);
-    app.window()->setProperty("wantsOverview", false);
+    app.window()->setProperty("view", QStringLiteral("analysis"));
 
     app.session()->goToStart();
     album.save(QStringLiteral("coach-start-1360x860"), kSizes[0]);
@@ -154,6 +144,13 @@ void saveCoach(Album &album)
     app.appearance()->reset();
     app.session()->markSaved();
     album.setLook(Appearance::Dark);
+    // Only theory, so there is no key move
+    app.load(QStringLiteral("1. e4 e5 2. Nf3 Nc6 1/2-1/2"));
+    analysis->start();
+    if (!QTest::qWaitFor([&] { return analysis->state() == GameAnalysis::Finished; }, 60'000))
+        qFatal("The analysis does not finish.");
+    app.session()->goToEnd();
+    everyText(QStringLiteral("coach-no-key-move"));
     app.load(QStringLiteral("1. e4 e5 2. Nf3 Nc6 *"));
     app.session()->goToEnd();
     for (const QSize &size : {kSizes[0], kSizes[3]})

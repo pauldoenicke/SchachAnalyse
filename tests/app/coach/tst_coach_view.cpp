@@ -22,7 +22,7 @@ constexpr int kWeakMove = 18; // 9... b5 in the Opera Game
 constexpr int kGoodMove = 19; // 10. Nxb5
 // Every arrangement in its smallest size and in the usual ones. tst_layout and tst_analysis_view check more of them.
 const QList<QSize> kSizes{{1360, 860}, {1121, 768}, {1024, 768}, {981, 700}, {768, 1024}, {480, 640}, {375, 812},
-                          {360, 640}, {812, 375}, {800, 360}};
+                          {360, 800}, {360, 640}, {812, 375}, {800, 360}};
 
 } // namespace
 
@@ -215,6 +215,7 @@ private:
 
     // Do all texts and controls fit, no matter what the coach says?
     void checkSpace(const QSize &size, int textSize);
+    void checkButtons(const QByteArray &where);
 
     AnalyzedGame opera_ = readAnalyzedGame("opera");
     EngineScript operaScript_;
@@ -462,16 +463,35 @@ void TestCoachView::onlyOwnMistakes()
     QVERIFY(!restarted.singleton<AnalysisSettings>("AnalysisSettings")->onlyOwnMistakes());
 }
 
+// The move of the game that a variation replaces counts as the current one.
 void TestCoachView::keyMoveFromAVariation()
 {
-    showOpera(kWeakMove - 1);
-    app_->session()->exploreLine({"a7a6"});
+    showOpera(kWeakMove);
+    app_->click(app_->itemWithText("Besseren Zug zeigen"));
+    QCOMPARE(shownPly(), -1);
+    press(Qt::Key_N);
+    QCOMPARE(shownPly(), kGoodMove); // and not the mistake again
+    // Deeper in the same variation
+    goToPly(kWeakMove);
+    app_->click(app_->itemWithText("Besseren Zug zeigen"));
+    press(Qt::Key_Right);
+    press(Qt::Key_Right);
+    press(Qt::Key_N);
+    QCOMPARE(shownPly(), kGoodMove);
+    // Two moves before the mistake, it is still ahead.
+    goToPly(kWeakMove - 2);
     app_->session()->exploreLine({"a2a3"});
     press(Qt::Key_N);
     QCOMPARE(shownPly(), kWeakMove);
+    // Instead of the last move, which is not a key move, the search starts again at the beginning.
+    const int last = static_cast<int>(opera_.evaluations.size()) - 1;
+    goToPly(0);
+    press(Qt::Key_N);
+    const int first = shownPly();
+    goToPly(last - 1);
     app_->session()->exploreLine({"a2a3"});
     press(Qt::Key_N);
-    QCOMPARE(shownPly(), kGoodMove);
+    QCOMPARE(shownPly(), first);
 }
 
 void TestCoachView::keyMoveByMouseTouchAndKeyboard()
@@ -480,11 +500,8 @@ void TestCoachView::keyMoveByMouseTouchAndKeyboard()
         app_->resize(size);
         showOpera(kWeakMove);
         const auto button = [this] {
-            QQuickItem *found = app_->itemWithText("Nächster Schlüsselzug");
-            found->setFocus(false);
-            found->forceActiveFocus(Qt::TabFocusReason); // scrolls there
             draw();
-            return found;
+            return app_->itemWithText("Nächster Schlüsselzug");
         };
         app_->click(button());
         QCOMPARE(shownPly(), kGoodMove);
@@ -494,7 +511,7 @@ void TestCoachView::keyMoveByMouseTouchAndKeyboard()
         touch().release(0, point);
         QCOMPARE(shownPly(), kGoodMove);
         goToPly(kWeakMove);
-        button();
+        button()->forceActiveFocus(Qt::TabFocusReason);
         press(Qt::Key_Space);
         QCOMPARE(shownPly(), kGoodMove);
     }
@@ -522,17 +539,20 @@ void TestCoachView::saysWhyThereIsNoKeyMove()
         const int before = app_->session()->currentNode();
         press(Qt::Key_N);
         QCOMPARE(app_->session()->currentNode(), before);
-        // For a finger as text, for the mouse only as a tooltip
+        // For a finger on the button, for the mouse only as a tooltip
         app_->resize({1360, 860});
         QQuickItem *button = disabledButton("Nächster Schlüsselzug");
         QVERIFY(button);
         QCOMPARE(QAccessible::queryAccessibleInterface(button)->text(QAccessible::Description), problem);
-        QVERIFY(!app_->itemWithText(problem));
+        QVERIFY(!disabledButton(problem));
         app_->resize({375, 812});
-        QVERIFY(app_->itemWithText(problem));
+        button = disabledButton(problem);
+        QVERIFY(button);
+        QCOMPARE(QAccessible::queryAccessibleInterface(button)->text(QAccessible::Name), "Nächster Schlüsselzug");
+        QCOMPARE(QAccessible::queryAccessibleInterface(button)->text(QAccessible::Description), problem);
         app_->resize({1360, 860});
     };
-    const QString first = "Dafür muss die Partie zuerst analysiert werden.";
+    const QString first = "Schlüsselzüge gibt es erst nach der Analyse.";
     check(first);
     moveMouse(AppWindow::center(disabledButton("Nächster Schlüsselzug")));
     QTRY_COMPARE(tooltip(), first);
@@ -553,6 +573,7 @@ void TestCoachView::keyMovesDuringTheAnalysis()
     EngineScript script;
     script.add(opera_);
     script.add(core::readPgn("1. h3 1-0").games.front(), 1, 0, "h7h5"); // another script, so that nothing is remembered
+    singleton<AnalysisSettings>("AnalysisSettings")->setThreads(1); // one engine and a known order
     useScript(script);
     app_->session()->setGame(opera_.game);
     const auto stop = connect(analysis(), &GameAnalysis::progressChanged, this, [this] {
@@ -685,6 +706,7 @@ void TestCoachView::noArrowBeforeTheClassIsKnown()
     EngineScript script;
     script.add(opera_);
     script.add(core::readPgn("1. h4 1-0").games.front(), 1, 0, "h7h5"); // another script, so that nothing is remembered
+    singleton<AnalysisSettings>("AnalysisSettings")->setThreads(1); // one engine and a known order
     useScript(script);
     app_->session()->setGame(opera_.game);
     goToPly(kWeakMove);
@@ -1366,10 +1388,45 @@ void TestCoachView::checkSpace(const QSize &size, int textSize)
             const QRectF area = AppWindow::area(item).adjusted(margin, margin, -margin, -margin);
             QVERIFY2(area.left() >= -1 && area.right() <= size.width() + 1, what);
             const QVariant contentWidth = item->property("contentWidth");
-            QVERIFY2(!contentWidth.isValid() || contentWidth.toDouble() <= item->width() + 1, what);
+            QVERIFY2(!contentWidth.isValid() || contentWidth.toDouble() <= item->width() + 1,
+                     what + ' ' + QByteArray::number(contentWidth.toDouble()) + " > " + QByteArray::number(item->width()));
             QVERIFY2(!item->property("truncated").toBool() || text == analysis()->openingName(), what);
         }
+        for (const bool explains : {false, true}) {
+            // White made no weak move, so the button for the next one says that.
+            singleton<AnalysisSettings>("AnalysisSettings")->setOnlyOwnMistakes(explains);
+            draw();
+            draw(); // Its text wraps once its width is known.
+            checkButtons(where + (explains ? "with a reason" : "with buttons"));
+        }
+        singleton<AnalysisSettings>("AnalysisSettings")->setOnlyOwnMistakes(false);
     }
+}
+
+// Only the text of the coach scrolls. His buttons are completely in view.
+void TestCoachView::checkButtons(const QByteArray &where)
+{
+    QQuickItem *bubble = app_->item("CoachBubble");
+    QQuickItem *buttons = app_->item("CoachButtons");
+    QVERIFY2(buttons && !bubble->isAncestorOf(buttons), where);
+    QVERIFY2(bubble->height() >= 2 * 17, // lines
+             where + ' ' + QByteArray::number(bubble->height()));
+    const QRectF page = AppWindow::area(app_->item("AnalysisPage"));
+    int count = 0;
+    for (QQuickItem *button : buttons->childItems()) {
+        if (!button->isVisible() || textOf(button).isEmpty())
+            continue;
+        ++count;
+        QVERIFY2(page.contains(AppWindow::area(button)), where);
+        QVERIFY2(button->height() >= 44, where);
+        QVERIFY2(!AppWindow::area(button).intersects(AppWindow::area(bubble)), where);
+        if (QQuickItem *controls = app_->item("MoveControls"))
+            QVERIFY2(!AppWindow::area(button).intersects(AppWindow::area(controls)), where);
+        const auto *label = button->property("contentItem").value<QQuickItem *>();
+        QVERIFY2(label->property("contentHeight").toDouble() <= label->height() + 1, where + ' ' + textOf(button).toUtf8());
+        QVERIFY2(label->property("contentWidth").toDouble() <= label->width() + 1, where + ' ' + textOf(button).toUtf8());
+    }
+    QVERIFY2(count == 2, where);
 }
 
 int main(int argc, char **argv)

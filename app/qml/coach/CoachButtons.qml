@@ -8,49 +8,61 @@ GridLayout {
     id: root
 
     required property Commands commands
-    // Shows the button of the coach even while it is disabled, so that nothing moves from one move to the next.
-    property bool steady: false
+    // As low as possible, for a small panel
+    property bool compact: false
     readonly property bool needed: coachButton.wanted || keyMove.available
     readonly property Command keyMove: commands.keyMove
+    // Of the first button if both are side by side. Does not depend on what they say.
+    readonly property real sharedWidth: Math.floor((width - columnSpacing) * (compact ? 0.4 : 0.5))
 
-    // Long words need half of the width at least.
-    columns: width >= Theme.px(300) ? 2 : 1
+    // Not its own width, because that is unknown as long as it is not visible.
+    columns: parent.width >= Theme.px(300) ? 2 : 1
     columnSpacing: 8
-    rowSpacing: 8
+    rowSpacing: compact ? 6 : 8
 
     CoachButton {
         id: coachButton
 
-        readonly property bool wanted: root.steady ? enabled || Coach.state !== Coach.NotFinished : enabled && !analyzes
+        // Stays while it is disabled, so that nothing moves from one move to the next. A small panel already has a
+        // button for the analysis.
+        readonly property bool wanted: !(root.compact && analyzes) && (enabled || Coach.state !== Coach.NotFinished)
 
-        // Both have the same size, no matter what they say.
-        Layout.preferredWidth: 1
+        Layout.preferredWidth: root.columns === 1 ? root.width : root.sharedWidth
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: wanted
         commands: root.commands
+        brief: root.compact
+        singleLine: root.compact
+        horizontalPadding: root.compact ? 8 : 14
+        font.pixelSize: Theme.px(root.compact ? 14 : 16)
     }
     AppButton {
+        id: keyButton
+
+        // A finger gets no tooltip, so the button itself says why it is disabled.
+        readonly property bool explains: Theme.touchLayout && root.keyMove.problem
+
         Layout.columnSpan: coachButton.visible ? 1 : root.columns
-        Layout.preferredWidth: 1
+        Layout.preferredWidth: root.columns === 1 || !coachButton.visible ? root.width : root.width - root.columnSpacing - root.sharedWidth
         Layout.fillWidth: true
         Layout.fillHeight: true
+        implicitHeight: Math.max(Theme.touchSize, implicitContentHeight + (explains ? 8 : 16))
         visible: root.keyMove.available
         action: root.keyMove
+        text: explains ? root.keyMove.problem : root.keyMove.text
+        singleLine: root.compact && !explains
+        verticalPadding: explains ? 4 : 8
+        horizontalPadding: root.compact ? 8 : 14
+        font.pixelSize: Theme.px(root.compact || explains ? 14 : 16)
+        font.weight: explains ? Font.Normal : Font.DemiBold
+        ink: explains ? Theme.dim : Theme.ink
+        opacity: enabled || explains ? 1 : 0.45
+        Accessible.name: root.keyMove.text
         Accessible.description: root.keyMove.problem || root.keyMove.explanation
-        ToolTip.visible: hover.hovered && ToolTip.text && contains(mapFromItem(root, hover.point.position))
+        ToolTip.visible: hover.hovered && !explains && ToolTip.text && contains(mapFromItem(root, hover.point.position))
         ToolTip.delay: 600
         ToolTip.text: root.keyMove.problem
-    }
-    AppText {
-        Layout.columnSpan: root.columns
-        Layout.fillWidth: true
-        // A finger gets no tooltip.
-        visible: root.keyMove.available && Theme.touchLayout && text
-        text: root.keyMove.problem
-        color: Theme.dim
-        font.pixelSize: Theme.px(14)
-        Accessible.ignored: true
     }
 
     // Not in the button, because it does not notice the mouse while it is disabled.

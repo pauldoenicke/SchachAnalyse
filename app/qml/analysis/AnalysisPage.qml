@@ -112,7 +112,6 @@ GridLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: false
                 visible: root.spacious && needed
-                steady: true
                 commands: root.commands
             }
             MoveVerdict {
@@ -209,13 +208,14 @@ GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: root.tab === "coach" && !root.locked
-
-            CoachButtons {
-                Layout.fillWidth: true
-                Layout.fillHeight: false
-                visible: needed
-                commands: root.commands
-            }
+        }
+        CoachButtons {
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            // Always in view, while the text scrolls. Only the tools for drawing need the space more.
+            visible: root.tab === "coach" && !root.locked && needed && (root.roomy || !tools.visible)
+            compact: true
+            commands: root.commands
         }
         MoveList {
             Layout.fillWidth: true

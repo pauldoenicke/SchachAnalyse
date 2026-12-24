@@ -32,9 +32,9 @@ struct Setup
 
     std::vector<std::optional<core::Evaluation>> evaluations;
     GameSession session;
-    PositionAnalyzer analyzer{[]() -> std::unique_ptr<Engine> { return nullptr; }, AnalysisCache({}, 0)};
     AnalysisSettings settings;
-    GameAnalysis analysis{&session, &settings, &analyzer};
+    AnalyzerPool analyzers{[]() -> std::unique_ptr<Engine> { return nullptr; }, AnalysisCache({}, 0)};
+    GameAnalysis analysis{&session, &settings, &analyzers};
     Coach coach{&session, &analysis, [this] { return core::Evaluations(evaluations); }};
 };
 
