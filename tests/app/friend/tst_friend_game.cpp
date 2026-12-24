@@ -2,7 +2,7 @@
 #include "dropped.h"
 #include "friend_window.h"
 
-#include "core/notation/pgn_reader.h"
+#include "friend/friend_game_archive.h"
 #include "load/game_saver.h"
 
 #include <QClipboard>
@@ -45,6 +45,9 @@ private slots:
     void interruption();
     void hostIsGoneForGood();
     void leavingAnInterruptedGame();
+    void resigningWhileInterrupted();
+    void endWithoutMoves();
+    void codeInsteadOfTexts();
     void fullRoomIsTriedAgain();
     void roomStaysFull();
     void guestLeavesAndComesBackAfterTheGame();
@@ -84,7 +87,7 @@ void TestFriendGame::wholeGameThroughTheWindows()
     pass();
     QCOMPARE(anna().game()->state(), FriendGame::Inviting);
     QVERIFY(anna().shows("Dein Raum ist offen"));
-    anna().press("Einladung kopieren");
+    anna().press("Code kopieren");
     QVERIFY(anna().shows("Kopiert"));
     QCOMPARE(QGuiApplication::clipboard()->text(), anna().game()->outgoing());
 
@@ -259,7 +262,7 @@ void TestFriendGame::clocks()
     for (FriendWindow *app : {&anna(), &ben()}) {
         QTRY_COMPARE(text(*app, false), "0:45");
         QTRY_COMPARE(text(*app, true), "1:00");
-        QVERIFY(app->game()->blackClock().running);
+        QTRY_VERIFY(app->game()->blackClock().running);
         QVERIFY(!app->game()->whiteClock().running);
         QVERIFY(!app->game()->blackClock().low);
         QTRY_VERIFY(app->shows("0:45"));
@@ -425,7 +428,7 @@ void TestFriendGame::friendIsAway()
     QTRY_VERIFY(anna().shows("Ben ist nicht erreichbar. Die Partie wartet noch 3:19."));
     anna().press("Neu verbinden …");
     QVERIFY(anna().shows("Neu verbinden"));
-    QVERIFY(anna().game()->outgoing().startsWith("Raum:"));
+    QVERIFY(anna().game()->outgoing() == friends_->rooms.newestCode());
     anna().key(Qt::Key_Escape);
     QVERIFY(anna().item("PlayPage"));
     QCOMPARE(anna().view(), "friend");
@@ -532,6 +535,113 @@ void TestFriendGame::leavingAnInterruptedGame()
     QCOMPARE(ben().moves(), 2);
 }
 
+// The question was open when the connection broke. Resigning counts, and the friend gets to know it later.
+void TestFriendGame::resigningWhileInterrupted()
+{
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}, {"g1", "f3"}});
+    ben().press("Aufgeben …");
+    QTRY_VERIFY(ben().shows("Partie aufgeben?"));
+    friends_->rooms.reachable = false;
+    friends_->rooms.cut();
+    pass(1s);
+    ben().press("Aufgeben");
+    QTRY_VERIFY(ben().shows("Du hast aufgegeben. Anna erfährt es, sobald die Verbindung wieder da ist, spätestens in 4:59 endet die Partie."));
+    QVERIFY(ben().game()->isResigning());
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    QVERIFY(ben().analysis()->isLocked()); // It is not over yet.
+    ben().clickMove("b8", "c6"); // but no more moves
+    QCOMPARE(ben().moves(), 3);
+    pass(20s);
+    // Even if the connection only lasts for a moment, it is sent again.
+    friends_->rooms.reachable = true;
+    pass(10s);
+    QCOMPARE(ben().game()->state(), FriendGame::Over);
+    QCOMPARE(anna().game()->state(), FriendGame::Over);
+    QVERIFY(anna().shows("Ben hat aufgegeben."));
+    QVERIFY(!ben().analysis()->isLocked());
+    // It does not count for the next game.
+    anna().game()->agreeToRematch();
+    ben().game()->agreeToRematch();
+    pass(1s);
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    QVERIFY(!ben().game()->isResigning());
+}
+
+// The board is an ordinary one again.
+void TestFriendGame::endWithoutMoves()
+{
+    friends_->begin();
+    ben().game()->resign();
+    pass();
+    ben().press("Analyse");
+    QCOMPARE(ben().view(), "analysis");
+    QVERIFY(!ben().session()->isLive());
+    ben().clickMove("e2", "e4");
+    ben().clickMove("e7", "e5");
+    QCOMPARE(ben().session()->currentNode(), 2);
+}
+
+// Another way into a room fits the same pages: a code to enter, nothing to send back, and nothing to set.
+void TestFriendGame::codeInsteadOfTexts()
+{
+    const auto fields = [](FriendWindow &app) {
+        app.window()->grabWindow();
+        return app.item("FriendText");
+    };
+    anna().game()->setName("Anna");
+    anna().window()->setProperty("view", "friend");
+    anna().press("Weiß");
+    anna().press("Raum erstellen");
+    pass();
+    QVERIFY(anna().shows("Nenne deinem Freund diesen Code."));
+    QVERIFY(anna().shows(friends_->rooms.newestCode()));
+    QVERIFY(!fields(anna())); // No answer is asked for.
+    QCOMPARE(anna().game()->copyAction(), "Code kopieren");
+
+    ben().game()->setName("Ben");
+    ben().window()->setProperty("view", "friend");
+    QQuickItem *field = fields(ben());
+    QVERIFY(field && field->property("label").toString() == "Code deines Freundes");
+    ben().activate();
+    for (QQuickItem *item = field; item; ) {
+        QQuickItem *next = nullptr;
+        for (QQuickItem *child : item->childItems()) {
+            if (child->inherits("QQuickTextArea"))
+                child->forceActiveFocus();
+            else if (child->inherits("QQuickScrollView") || child->inherits("QQuickFlickable") || item->inherits("QQuickFlickable"))
+                next = child;
+        }
+        item = next;
+    }
+    for (const QChar letter : friends_->rooms.newestCode())
+        QTest::keyClick(ben().window(), letter.toLatin1());
+    ben().press("Weiter");
+    pass();
+    QCOMPARE(ben().game()->state(), FriendGame::Invited);
+    ben().press("Beitreten");
+    pass();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+
+    // Coming back works in its own way as well.
+    friends_->rooms.reachable = false;
+    friends_->rooms.cut();
+    pass(1s);
+    ben().press("Neu verbinden …");
+    QVERIFY(ben().shows("Gib den Code noch einmal ein."));
+    friends_->rooms.reachable = true;
+    pass(10s);
+    friends_->play({{"g1", "f3"}});
+
+    ben().game()->resign();
+    pass();
+    ben().window()->setProperty("view", "friendSettings");
+    ben().window()->grabWindow();
+    QVERIFY(ben().shows("Partien automatisch sichern"));
+    QVERIFY(!ben().item("DirectSettings"));
+    QVERIFY(!ben().shows("STUN-Server"));
+}
+
 // The room has not noticed yet that the connection of the last guest is gone, as after a restart of his app.
 void TestFriendGame::fullRoomIsTriedAgain()
 {
@@ -542,7 +652,7 @@ void TestFriendGame::fullRoomIsTriedAgain()
     const auto again = FriendWindow::create(DataFolder(), friends_->rooms.ways());
     QVERIFY(again->open());
     again->game()->setName("Ben");
-    again->game()->enter("Raum:" + friends_->rooms.newestSecret());
+    again->game()->enter(friends_->rooms.newestCode());
     pass();
     QCOMPARE(again->game()->state(), FriendGame::Invited);
     again->game()->join();
@@ -568,7 +678,7 @@ void TestFriendGame::roomStaysFull()
     const auto clara = FriendWindow::create(DataFolder(), friends_->rooms.ways());
     QVERIFY(clara->open());
     clara->game()->setName("Clara");
-    clara->game()->enter("Raum:" + friends_->rooms.newestSecret());
+    clara->game()->enter(friends_->rooms.newestCode());
     pass();
     clara->game()->join();
     pass(16s);
@@ -596,7 +706,7 @@ void TestFriendGame::guestLeavesAndComesBackAfterTheGame()
     QTRY_VERIFY(!ben().game()->isClosing());
     pass();
     anna().press("Neu einladen …");
-    QVERIFY(anna().shows("Einladung kopieren"));
+    QVERIFY(anna().shows("Code kopieren"));
     ben().game()->enter(anna().game()->outgoing());
     pass();
     ben().game()->join();
@@ -644,14 +754,15 @@ void TestFriendGame::unsavedMovesComeBack()
     QCOMPARE(ben().session()->currentNode(), 3);
     ben().press("Abbrechen");
     QTRY_VERIFY(!ben().shows("Eigene Züge speichern?"));
-    QCOMPARE(ben().moves(), 2);
-    QVERIFY(ben().session()->isModified());
-    ben().window()->setProperty("view", "friend");
+    // Back to the finished game, so that neither of the two gets lost
+    QCOMPARE(ben().view(), "friend");
+    QCOMPARE(ben().session()->game().result(), core::Result::BlackWins);
+    QVERIFY(ben().session()->coversMoves());
     ben().press("Partie analysieren");
     QTRY_VERIFY(ben().shows("Verwerfen"));
     ben().press("Verwerfen");
     QTRY_COMPARE(ben().session()->game().result(), core::Result::BlackWins);
-    QVERIFY(!ben().session()->isModified());
+    QVERIFY(ben().session()->isOnlyHere()); // Nobody has saved it yet.
 }
 
 void TestFriendGame::otherGameEndsTheView()
@@ -662,6 +773,8 @@ void TestFriendGame::otherGameEndsTheView()
     pass();
     QVERIFY(ben().session()->isLive());
     ben().load("1. d4 d5 2. c4 *");
+    QTRY_VERIFY(ben().shows("Partie speichern?"));
+    ben().press("Verwerfen");
     QVERIFY(!ben().session()->isLive());
     QCOMPARE(ben().moves(), 3);
     QCOMPARE(ben().view(), "analysis");
@@ -722,6 +835,18 @@ void TestFriendGame::closingAsks()
 {
     QFETCH(bool, host);
     friends_->begin();
+    // As long as not both have moved, nobody gives up anything.
+    {
+        FriendWindow &app = host ? anna() : ben();
+        app.window()->close();
+        QTRY_VERIFY(app.shows("Während der Partie schließen?"));
+        QVERIFY(app.shows(host ? "Ihr habt noch nicht beide gezogen, deshalb endet die Partie gegen Ben ohne Ergebnis. Dein Raum wird geschlossen."
+                               : "Ihr habt noch nicht beide gezogen, deshalb endet die Partie gegen Anna ohne Ergebnis. Du verlässt den Raum."));
+        QVERIFY(FriendWindow::findButton(app.window()->contentItem(), "Weiterspielen"));
+        QVERIFY(app.shows("Partie beenden und schließen"));
+        app.press("Weiterspielen");
+        QTRY_VERIFY(!app.shows("Während der Partie schließen?"));
+    }
     friends_->play({{"e2", "e4"}, {"e7", "e5"}});
     FriendWindow &closing = host ? anna() : ben();
     FriendWindow &other = host ? ben() : anna();
@@ -737,6 +862,8 @@ void TestFriendGame::closingAsks()
     closing.key(Qt::Key_Q, Qt::ControlModifier);
     QTRY_VERIFY(closing.shows("Aufgeben und schließen"));
     closing.press("Aufgeben und schließen");
+    QTRY_VERIFY(closing.shows("Verwerfen")); // It is not saved.
+    closing.press("Verwerfen");
     pass();
     QTRY_VERIFY(!closing.window()->isVisible());
     pass();

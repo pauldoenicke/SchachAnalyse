@@ -18,7 +18,7 @@ ApplicationWindow {
     readonly property bool iconsOnly: lyingPhone || textWidth <= 1120
 
     // Name of the view next to or below the board: analysis, load, friend, appearance, analysisSettings, stockfish or
-    // connection
+    // friendSettings
     property string view: "analysis"
     // Where every way back ends. A running game against a friend is never out of reach.
     readonly property string home: FriendGame.playing ? "friend" : "analysis"
@@ -61,11 +61,16 @@ ApplicationWindow {
     property bool mayLeave: false
     // The window closes as soon as the friend knows that the room is closed.
     property bool sayingGoodbye: false
+    // Leaves the room once the user has decided about the finished game.
+    property bool leavingRoom: false
 
     // Continues with what the question about unsaved moves interrupted.
     function proceed() {
         question.close();
-        if (leaving) {
+        if (leavingRoom) {
+            leavingRoom = false;
+            FriendGame.leave();
+        } else if (leaving) {
             mayLeave = true;
             close();
         } else {
@@ -85,7 +90,7 @@ ApplicationWindow {
             loadPage.leaveResults();
         else if (view === "stockfish")
             view = "analysisSettings";
-        else if (view === "connection")
+        else if (view === "friendSettings")
             view = "friend";
         else if (view !== home)
             view = home;
@@ -165,15 +170,19 @@ ApplicationWindow {
             close.accepted = false;
             return;
         }
-        if ((FriendGame.roomOpen && !FriendGame.takenOver) || FriendGame.closing) {
-            sayingGoodbye = true;
-            FriendGame.close();
+        // A game that goes on at another place is saved there.
+        if (GameSession.modified && !mayLeave && !FriendGame.takenOver) {
+            leaving = true;
+            question.open();
             close.accepted = false;
             return;
         }
-        if (GameSession.modified && !mayLeave) {
-            leaving = true;
-            question.open();
+        if ((!FriendGame.takenOver && (GameSession.coversMoves || FriendGame.roomOpen)) || FriendGame.closing) {
+            // An earlier game with unsaved moves comes back, and the user has not decided about that one.
+            if (GameSession.coversMoves)
+                mayLeave = false;
+            sayingGoodbye = true;
+            FriendGame.leave();
             close.accepted = false;
             return;
         }
@@ -192,7 +201,7 @@ ApplicationWindow {
 
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave && !blocked
-        blocked: question.visible || overwriteQuestion.visible || friendQuestion.visible || dialogs.choosing || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
+        blocked: question.visible || overwriteQuestion.visible || friendQuestion.visible || FriendGame.decisionNeeded || dialogs.choosing || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
         desktop: root.desktop
         bottomSide: board.flipped ? 1 : 0
         listening: root.shortcutsApply && !root.typing
@@ -204,7 +213,11 @@ ApplicationWindow {
             loadPage.focusInput();
         }
         onFriendRequested: root.view = "friend"
-        onConnectionRequested: root.view = "connection"
+        onFriendSettingsRequested: root.view = "friendSettings"
+        onLeavingRequested: {
+            root.leavingRoom = true;
+            question.open();
+        }
         onGivingUpRequested: what => friendQuestion.ask(what)
         onResultsRequested: root.showResults()
         onFilterRequested: {
@@ -267,7 +280,7 @@ ApplicationWindow {
         function onReplacementPendingChanged() {
             if (GameSession.replacementPending)
                 question.open();
-            else if (!root.leaving)
+            else if (!root.leaving && !root.leavingRoom)
                 question.close();
         }
     }
@@ -286,6 +299,7 @@ ApplicationWindow {
         function onGameBegun() {
             // They would be about another game now.
             root.leaving = false;
+            root.leavingRoom = false;
             question.close();
             overwriteQuestion.close();
             actions.draw.checked = false;
@@ -308,7 +322,8 @@ ApplicationWindow {
             if (!root.sayingGoodbye || FriendGame.closing)
                 return;
             root.sayingGoodbye = false;
-            root.close();
+            // This may come from within onClosing.
+            Qt.callLater(root.close);
         }
     }
     Connections {
@@ -374,6 +389,7 @@ ApplicationWindow {
         onCancelChosen: {
             close();
             root.leaving = false;
+            root.leavingRoom = false;
             GameSession.cancelReplacement();
         }
     }
@@ -386,15 +402,13 @@ ApplicationWindow {
                 FriendGame.resign();
             else if (about === "leave")
                 FriendGame.leave();
-            else
-                giveUpAndClose();
-        }
-
-        function giveUpAndClose() {
-            root.sayingGoodbye = true;
-            FriendGame.close();
+            else {
+                FriendGame.leave();
+                root.close();
+            }
         }
     }
+    KeepQuestion {}
 
     // Above the question about unsaved moves, which stays open if this one is cancelled.
     OverwriteQuestion {
@@ -423,7 +437,7 @@ ApplicationWindow {
         visible: !(root.stacked && root.keyboardHeight > 0)
         atBottom: root.stacked
         iconsOnly: root.iconsOnly && !root.stacked
-        current: ["analysisSettings", "stockfish"].includes(root.view) ? "analysis" : root.view === "connection" ? "friend" : root.view
+        current: ["analysisSettings", "stockfish"].includes(root.view) ? "analysis" : root.view === "friendSettings" ? "friend" : root.view
         showsResults: loadPage.showsResults
         onChosen: view => root.view = view
     }
@@ -438,7 +452,7 @@ ApplicationWindow {
         // With little space, controls and one move are enough, so that the board stays usable.
         readonly property real panelSmallest: root.view === "analysis" ? Theme.px(40) + 72
             : !root.showsGame ? panelMinimum
-            : FriendGame.state === FriendGame.Playing ? friendPage.smallestHeight + 2 * panel.inset : Math.max(140, height * 0.28)
+            : FriendGame.state === FriendGame.Playing ? friendPage.smallestHeight + 2 * panel.inset + 2 * gap : Math.max(140, height * 0.28)
         readonly property real boardUsable: Math.min(280, width - 2 * gap)
         readonly property bool dense: height - (root.stacked ? panelSmallest : gap) - 2 * Theme.px(root.lyingPhone ? 36 : 44) < boardUsable
 
@@ -465,7 +479,7 @@ ApplicationWindow {
                                                      Math.min(content.boardUsable + 2 * rowHeight, content.height - content.panelSmallest)))
                                  : content.height - content.gap
             // Loading a game needs the space for text and keyboard. The settings only show a board that is large enough.
-            visible: !root.coversBoard && (!root.stacked || root.showsGame || (!["load", "friend", "connection"].includes(root.view) && boardSize >= 200))
+            visible: !root.coversBoard && (!root.stacked || root.showsGame || (!["load", "friend", "friendSettings"].includes(root.view) && boardSize >= 200))
             dense: content.dense
             barMayLie: root.stacked
             compact: root.lyingPhone
@@ -537,9 +551,9 @@ ApplicationWindow {
                 onBack: root.goBack()
                 onLeaveRequested: actions.leaveRoom.trigger()
             }
-            ConnectionPage {
+            FriendSettingsPage {
                 anchors { fill: parent; bottomMargin: panel.reserved }
-                visible: root.view === "connection"
+                visible: root.view === "friendSettings"
                 canGoBack: true
                 backText: qsTr("Zurück zu „Mit Freund“")
                 onBack: root.goBack()
@@ -555,6 +569,7 @@ ApplicationWindow {
                 onImportRequested: dialogs.importPieces()
                 onResetRequested: {
                     Appearance.reset();
+                    FriendGameArchive.reset();
                     importProblem = "";
                     if (root.desktop)
                         WindowPlacement.reset(root);

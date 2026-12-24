@@ -34,8 +34,10 @@ class GameSession : public QObject
     Q_PROPERTY(Player white READ white NOTIFY positionChanged FINAL)
     Q_PROPERTY(Player black READ black NOTIFY positionChanged FINAL)
     Q_PROPERTY(int promotionSquare READ promotionSquare NOTIFY promotionSquareChanged FINAL)
-    // Moves by the user that are not saved yet
+    // Moves by the user, or a game against a friend, that are not saved yet
     Q_PROPERTY(bool modified READ isModified NOTIFY modifiedChanged FINAL)
+    // The game on the board was played against a friend with this app and is in no file.
+    Q_PROPERTY(bool onlyHere READ isOnlyHere NOTIFY modifiedChanged FINAL)
     // A new game waits because the user has to decide about those moves.
     Q_PROPERTY(bool replacementPending READ isReplacementPending NOTIFY replacementPendingChanged FINAL)
     // Where the game comes from or was saved to, empty if there is no such file
@@ -44,6 +46,8 @@ class GameSession : public QObject
     Q_PROPERTY(bool ownsFile READ ownsFile NOTIFY fileChanged FINAL)
     // A game against a friend is on the board, or was until its end.
     Q_PROPERTY(bool live READ isLive NOTIFY liveChanged FINAL)
+    // It covers another one with unsaved moves, which comes back afterwards.
+    Q_PROPERTY(bool coversMoves READ coversMoves NOTIFY liveChanged FINAL)
     Q_PROPERTY(BoardModel *board READ board CONSTANT FINAL)
     Q_PROPERTY(BoardDrawing *drawing READ drawing CONSTANT FINAL)
     Q_PROPERTY(MoveListModel *moves READ moves CONSTANT FINAL)
@@ -55,10 +59,13 @@ public:
     // Replaces the game and shows its start. Every way to load a game ends here. The file belongs to the game: both
     // wait together, and both change together.
     // If unsaved moves would be lost, this waits for confirmReplacement() or cancelReplacement().
-    void setGame(core::Game game, GameFile file = {});
+    // isFriendGame means that it was played with this app, so without a file it is unsaved.
+    void setGame(core::Game game, GameFile file = {}, bool isFriendGame = false);
 
     bool isLive() const { return live_; }
+    bool coversMoves() const { return covered_.has_value(); }
     // Puts an empty game against a friend on the board. If there are unsaved moves, their game is kept until endLive().
+    // An earlier game against a friend that is still live is replaced without a question.
     void beginLive(std::function<void(const core::Move &)> play);
     // Its state after every change. Whoever has paged back stays there. side may move at the end of the game, empty
     // for nobody.
@@ -69,6 +76,7 @@ public:
     void setLocked(bool locked);
 
     bool isModified() const { return modified_; }
+    bool isOnlyHere() const { return modified_ && isFriendGame_ && file_.url.isEmpty(); }
     bool isReplacementPending() const { return pending_.has_value(); }
     GameFile pendingFile() const { return pending_ ? pending_->file : GameFile(); }
 
@@ -128,6 +136,7 @@ private:
     struct Replacement {
         core::Game game;
         GameFile file;
+        bool isFriendGame = false;
     };
 
     // The game that a game against a friend covers
@@ -136,6 +145,7 @@ private:
         GameFile file;
         core::Game::NodeId current;
         core::Game::NodeId lastPlayed;
+        bool isFriendGame;
     };
 
     void replaceGame(Replacement replacement);
@@ -153,6 +163,7 @@ private:
     std::optional<Replacement> pending_;
     bool modified_ = false;
     GameFile file_;
+    bool isFriendGame_ = false;
     core::Game::NodeId current_ = core::Game::kStart;
     core::Game::NodeId lastPlayed_ = core::Game::kStart;
     std::optional<core::Move> promotion_;

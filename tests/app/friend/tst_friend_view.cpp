@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "friend/direct/direct_rooms.h"
 #include "friend/direct/stun_setting.h"
+#include "friend/friend_game_archive.h"
 #include "friend_window.h"
+#include "link_network.h"
 
 #include <QFontMetricsF>
 #include <QQmlContext>
@@ -35,6 +38,7 @@ private slots:
     void keyboardReachesEverything();
     void ownTimeControl();
     void connectionSettings();
+    void settingsOfAnotherWay();
     void navigationDuringAGame();
     void backGestureLeavesAsLittleAsPossible();
     void drawingDuringAGame();
@@ -45,7 +49,10 @@ private:
     void pass(room::milliseconds duration = {}) { friends_->pass(duration); }
     // Brings one of the windows into this state and returns it.
     FriendWindow &enter(const QString &state);
+    // The same with the texts that the app really uses, which are longer
+    FriendWindow &enterDirectly(const QString &state);
 
+    LinkNetwork network_;
     std::unique_ptr<TwoFriends> friends_;
 };
 
@@ -91,17 +98,65 @@ QString accessibleName(QQuickItem *item)
 
 } // namespace
 
+FriendWindow &TestFriendView::enterDirectly(const QString &state)
+{
+    friends_ = std::make_unique<TwoFriends>(AppWindow::withoutEngine(), [this](MemoryRooms &rooms) {
+        RoomWays ways = directRooms({.createLink = [this](connections::Side) { return network_.createLink(); }});
+        ways.time = std::shared_ptr<room::TimeSource>(&rooms.time, [](room::TimeSource *) { });
+        return ways;
+    });
+    const auto until = [this](const auto &condition) {
+        if (!AppWindow::waitUntil([&] { pass(); return condition(); }))
+            qFatal("It does not come this far.");
+    };
+    if (state == "direct settings") {
+        ben().window()->setProperty("view", "friendSettings");
+        return ben();
+    }
+    friends_->createRoom(300, 3);
+    until([this] { return !anna().game()->outgoing().isEmpty(); });
+    anna().window()->setProperty("view", "friend");
+    if (state == "direct inviting") {
+        anna().game()->enter("falsch");
+        return anna();
+    }
+    ben().game()->setName(QString(20, 'W'));
+    ben().game()->enter(anna().game()->outgoing());
+    until([this] { return !ben().game()->outgoing().isEmpty(); });
+    if (state == "direct answering")
+        return ben();
+    anna().game()->enter(ben().game()->outgoing());
+    until([this] { return ben().game()->state() == FriendGame::Invited; });
+    ben().game()->join();
+    until([this] { return ben().game()->state() == FriendGame::Playing && anna().game()->state() == FriendGame::Playing; });
+    network_.hasWay = false;
+    network_.cut();
+    until([this] { return ben().game()->canReconnect() && !anna().game()->outgoing().isEmpty(); });
+    FriendWindow &app = state == "direct inviting again" ? anna() : ben();
+    app.press("Neu verbinden …");
+    return app;
+}
+
 FriendWindow &TestFriendView::enter(const QString &state)
 {
+    network_.hasWay = true;
+    if (state.startsWith("direct"))
+        return enterDirectly(state);
+    if (state == "question") {
+        QSettings().remove("friend/keepsGames");
+        ben().game()->setName("Ben");
+        ben().game()->createRoom(0, 0, FriendGame::White, true);
+        return ben();
+    }
     if (state == "lobby") {
         ben().window()->setProperty("view", "friend");
         ben().press("Eigene");
         ben().game()->setName(QString(21, 'W'));
-        ben().game()->enter("Raum: falsch");
+        ben().game()->enter("falsch");
         return ben();
     }
-    if (state == "connection") {
-        ben().window()->setProperty("view", "connection");
+    if (state == "friendSettings") {
+        ben().window()->setProperty("view", "friendSettings");
         return ben();
     }
     friends_->createRoom(300, 3);
@@ -157,8 +212,9 @@ FriendWindow &TestFriendView::enter(const QString &state)
 void TestFriendView::everyStateInEverySize_data()
 {
     QTest::addColumn<QString>("state");
-    for (const char *state : {"lobby", "connection", "inviting", "answering", "invited", "waiting", "playing", "offer", "paged back", "away",
-                              "inviting again", "interrupted", "answering again", "low time", "over"})
+    for (const char *state : {"lobby", "friendSettings", "inviting", "answering", "invited", "waiting", "playing", "offer", "paged back", "away",
+                              "inviting again", "interrupted", "answering again", "low time", "over", "question", "direct settings",
+                              "direct inviting", "direct answering", "direct inviting again", "direct answering again"})
         QTest::newRow(state) << QString::fromLatin1(state);
 }
 
@@ -178,7 +234,9 @@ void TestFriendView::everyStateInEverySize()
                 app.resize(size);
                 app.window()->grabWindow();
                 const QRectF window(QPointF(0, 0), QSizeF(size));
-                QQuickItem *page = app.item(state == "connection" ? "ConnectionPage" : "FriendPage");
+                QQuickItem *page = app.item(state.endsWith("ettings") ? "FriendSettingsPage" : "FriendPage");
+                if (state == "question") // It covers the page.
+                    page = app.item("QQuickPopupItem");
                 QVERIFY(page);
                 const QByteArray where = QStringLiteral("%1x%2, %3 %%4").arg(size.width()).arg(size.height()).arg(textSize)
                                              .arg(wide ? ", wide" : "").toUtf8();
@@ -195,6 +253,21 @@ void TestFriendView::everyStateInEverySize()
                         QVERIFY2(contentWidth.toDouble() <= item->width() + 1, what);
                     if (item->property("contentHeight").isValid() && item->inherits("QQuickText"))
                         QVERIFY2(item->property("contentHeight").toDouble() <= item->height() + 1 || !page->isAncestorOf(item), what);
+                }
+                // The time that is left is never out of sight.
+                if (QQuickItem *notice = app.item("GameNotice")) {
+                    QVERIFY2(AppWindow::area(app.item("PlayPage")).adjusted(-1, -1, 1, 1).contains(AppWindow::area(notice)),
+                             where + ": " + QByteArray::number(AppWindow::area(notice).bottom() - AppWindow::area(app.item("PlayPage")).bottom()));
+                    const QString waitsFor = app.game()->waitsFor();
+                    const bool warns = notice->property("warns").toBool();
+                    bool seen = false;
+                    for (QQuickItem *text : visibleItems(notice)) {
+                        if (!text->inherits("QQuickText") || text->opacity() == 0 || text->property("text").toString().isEmpty())
+                            continue;
+                        QVERIFY2(AppWindow::area(notice).adjusted(-1, -1, 1, 1).contains(AppWindow::area(text)), where);
+                        seen = seen || text->property("text").toString().contains(waitsFor);
+                    }
+                    QVERIFY2(seen || !warns, where);
                 }
                 // B3 and I5: large enough, with a name, and not below the edge of the window
                 for (QQuickItem *item : visibleItems(page)) {
@@ -303,7 +376,7 @@ void TestFriendView::keyboardReachesEverything()
     QTest::keyClick(anna().window(), Qt::Key_Space);
     pass();
     QCOMPARE(anna().game()->state(), FriendGame::Inviting);
-    tabTo(anna(), "Einladung kopieren");
+    tabTo(anna(), "Code kopieren");
     QTest::keyClick(anna().window(), Qt::Key_Space);
 
     ben().game()->setName("Ben");
@@ -357,13 +430,18 @@ void TestFriendView::ownTimeControl()
     QCOMPARE(ben().game()->timeControl(), "7 min + 12 s");
 }
 
+// The settings of the direct connection, which the app uses
 void TestFriendView::connectionSettings()
 {
-    ben().window()->setProperty("view", "friend");
-    ben().press("Verbindung einstellen …");
-    QCOMPARE(ben().view(), "connection");
-    auto *setting = ben().singleton<StunSetting>("StunSetting");
-    QQuickItem *field = ben().item("ConnectionPage");
+    const auto app = FriendWindow::create(DataFolder(), directRooms());
+    QVERIFY(app->open());
+    app->window()->setProperty("view", "friend");
+    app->press("Mit Freund einstellen …");
+    QCOMPARE(app->view(), "friendSettings");
+    auto *setting = app->singleton<StunSetting>("StunSetting");
+    app->window()->grabWindow();
+    QQuickItem *field = app->item("DirectSettings");
+    QVERIFY(field);
     for (QQuickItem *item : visibleItems(field)) {
         if (item->inherits("QQuickTextField"))
             field = item;
@@ -371,19 +449,49 @@ void TestFriendView::connectionSettings()
     QCOMPARE(field->property("text").toString(), setting->standard());
     field->forceActiveFocus();
     field->setProperty("text", "nicht gut");
-    QVERIFY(!FriendWindow::findButton(ben().window()->contentItem(), "Übernehmen"));
+    QVERIFY(!FriendWindow::findButton(app->window()->contentItem(), "Übernehmen"));
     field->setProperty("text", "stun.example.org");
-    ben().press("Übernehmen");
+    app->press("Übernehmen");
     QCOMPARE(setting->server(), "stun.example.org");
     field->setProperty("text", "");
-    QVERIFY(ben().shows("Ohne Server klappt die Verbindung fast nur im selben WLAN."));
-    ben().press("Übernehmen");
+    QVERIFY(app->shows("Ohne Server klappt die Verbindung fast nur im selben WLAN."));
+    app->press("Übernehmen");
     QCOMPARE(setting->server(), "");
-    ben().press("Zurücksetzen auf " + setting->standard());
+    app->press("Zurücksetzen auf " + setting->standard());
     QCOMPARE(setting->server(), setting->standard());
     QCOMPARE(field->property("text").toString(), setting->standard());
-    ben().key(Qt::Key_Escape);
-    QCOMPARE(ben().view(), "friend");
+
+    // Everything on the page at once
+    auto *archive = app->singleton<FriendGameArchive>("FriendGameArchive");
+    setting->setServer("stun.example.org");
+    archive->setEnabled(true);
+    app->press("Alles auf dieser Seite zurücksetzen");
+    QCOMPARE(setting->server(), setting->standard());
+    QCOMPARE(field->property("text").toString(), setting->standard());
+    QVERIFY(!archive->isDecided());
+    app->key(Qt::Key_Escape);
+    QCOMPARE(app->view(), "friend");
+    QCOMPARE(app->errors(), QStringList());
+}
+
+// The page shows whatever belongs to the way that the app uses.
+void TestFriendView::settingsOfAnotherWay()
+{
+    const QTemporaryDir folder;
+    QFile component(folder.filePath("OtherSettings.qml"));
+    QVERIFY(component.open(QIODevice::WriteOnly));
+    component.write("import QtQuick\nText { text: 'Einstellung eines anderen Weges'; function reset() { text = 'Zurückgesetzt'; } }");
+    component.close();
+    RoomWays ways = friends_->rooms.ways();
+    ways.settings = QUrl::fromLocalFile(component.fileName());
+    const auto app = FriendWindow::create(DataFolder(), ways);
+    QVERIFY(app->open());
+    app->window()->setProperty("view", "friendSettings");
+    QVERIFY(app->shows("Einstellung eines anderen Weges"));
+    QVERIFY(!app->shows("STUN-Server"));
+    app->press("Alles auf dieser Seite zurücksetzen");
+    QVERIFY(app->shows("Zurückgesetzt"));
+    QCOMPARE(app->errors(), QStringList());
 }
 
 void TestFriendView::navigationDuringAGame()

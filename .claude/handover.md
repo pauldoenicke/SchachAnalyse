@@ -4,7 +4,7 @@ For a new session that does not know the previous chat. Rules are in [CLAUDE.md]
 
 ## Where we stand
 
-- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 8 and 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Of work package 9, `room/` (rules, clock, fair play checks) and `connections/` (WebRTC, invitation and answer as texts) are implemented, the views are in work on `feature/room-view`. The app of the creator is the host, without a hoster or an account of our own. Short codes and the place of the host are work package 21, to be planned with the user at the end. Next: work package 10.
+- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 9 and 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Work package 9 brought games against a friend: `room/` (rules, clock, fair play checks), `connections/` (WebRTC, invitation and answer as texts) and the views with the lock of the analysis. The app of the creator is the host, without a hoster or an account of our own. Short codes and the place of the host are work package 21, to be planned with the user at the end. Next: work package 10.
 - The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
 - The repo is still private. The user will make it public themselves later. Until then, we work as if it already were.
 - "Keep my email addresses private" is on, according to the user. The check at every merge is in CLAUDE.md.
@@ -82,6 +82,9 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Fonts:** The GitHub machine has other fonts than the computer of the user. Run the tests of `app` with Liberation Sans, DejaVu Sans and a font with high lines such as Adwaita Sans before a push, each alone in its own `FONTCONFIG_FILE`.
 - **Slow machine:** GitHub is much slower than the computer of the user. Before a push, also run all tests once on two cores: `taskset -c 0,1 ctest --test-dir <build> --parallel 4`. Wait for the state that a test needs, never for a rounded text or a fixed time.
 - **Rooms:** libdatachannel with Mbed TLS lets a guest in without a certificate, also in its newest version. `isRightPeer()` refuses that, and `tst_missing_certificate` proves it. The user does not want a report to its developers. Keep both when updating the library.
+- **Games against a friend:** Tested on one computer, between two windows and over real WebRTC on 127.0.0.1. Open: two computers in different networks, phones, browser, Windows and macOS.
+- **The lock** held in an independent review, also with several windows, crashes and restarts. Known limit: whoever deletes the file with the stored seat by hand after a crash gets rid of the lock.
+- **Way into a room:** `RoomWay` brings its own steps, texts and settings, so work package 21 needs no change of the views. `tests/app/friend/memory_rooms.h` proves it with a short code and no answer.
 - **Never end processes by name** (`pkill stockfish`), the user runs the app at the same time.
 
 ## Decisions by the user

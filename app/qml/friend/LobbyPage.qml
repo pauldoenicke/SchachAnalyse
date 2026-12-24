@@ -38,7 +38,7 @@ ScrollPage {
     }
     FriendText {
         Layout.fillWidth: true
-        label: qsTr("Nachricht mit der Einladung hier einfügen")
+        label: FriendGame.invitationLabel
         primary: false
     }
 
@@ -64,6 +64,6 @@ ScrollPage {
     }
     AppButton {
         Layout.fillWidth: true
-        action: root.commands.connection
+        action: root.commands.friendSettings
     }
 }

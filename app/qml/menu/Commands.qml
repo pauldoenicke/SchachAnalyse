@@ -20,7 +20,9 @@ QtObject {
     signal saveAsRequested
     signal inputRequested
     signal friendRequested
-    signal connectionRequested
+    signal friendSettingsRequested
+    // The finished game would be lost, because an earlier one with unsaved moves comes back.
+    signal leavingRequested
     // resign or leave
     signal givingUpRequested(what: string)
     signal resultsRequested
@@ -172,13 +174,13 @@ QtObject {
         onTriggered: root.friendRequested()
     }
     readonly property Command copyInvitation: Command {
-        text: FriendGame.host ? qsTr("Einladung kopieren") : qsTr("Antwort kopieren")
+        text: FriendGame.copyAction || qsTr("Einladung kopieren")
         keys: "Ctrl+Shift+E"
         listening: !root.blocked
         enabled: FriendGame.outgoing && !root.blocked
         onTriggered: FriendGame.copyOutgoing()
     }
-    readonly property bool canPlay: FriendGame.state === FriendGame.Playing && FriendGame.connected && !blocked
+    readonly property bool canPlay: FriendGame.state === FriendGame.Playing && FriendGame.connected && !FriendGame.resigning && !blocked
     // Accepts one as well
     readonly property Command offerDraw: Command {
         text: FriendGame.friendOffersDraw ? qsTr("Remis annehmen") : qsTr("Remis anbieten")
@@ -228,16 +230,18 @@ QtObject {
         onTriggered: {
             if (FriendGame.playing)
                 root.givingUpRequested("leave");
+            else if (GameSession.coversMoves && GameSession.modified)
+                root.leavingRequested();
             else
                 FriendGame.leave();
         }
     }
-    readonly property Command connection: Command {
-        text: qsTr("Verbindung einstellen …")
+    readonly property Command friendSettings: Command {
+        text: qsTr("Mit Freund einstellen …")
         keys: "Ctrl+Shift+N"
         listening: !root.blocked
         enabled: !root.blocked
-        onTriggered: root.connectionRequested()
+        onTriggered: root.friendSettingsRequested()
     }
 
     // Nothing about the evaluation works while it is locked.

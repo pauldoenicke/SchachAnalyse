@@ -2,6 +2,7 @@
 #pragma once
 
 #include "friend/foreground_watch.h"
+#include "friend/friend_game_archive.h"
 #include "friend/friend_game_lock.h"
 #include "friend/live_clock.h"
 #include "friend/room_way.h"
@@ -45,6 +46,16 @@ class FriendGame : public QObject
     // Unknown friends are called "Dein Freund".
     Q_PROPERTY(QString friendName READ friendName NOTIFY changed FINAL)
 
+    // What the players have to do to get connected. Empty while the apps look for each other by themselves.
+    Q_PROPERTY(QList<RoomStep> steps READ steps NOTIFY stepsChanged FINAL)
+    // Something to know about these steps
+    Q_PROPERTY(QString stepsHint READ stepsHint NOTIFY stepsChanged FINAL)
+    // What the button for copying outgoing is called
+    Q_PROPERTY(QString copyAction READ copyAction NOTIFY stepsChanged FINAL)
+    // What to enter in the lobby
+    Q_PROPERTY(QString invitationLabel READ invitationLabel CONSTANT FINAL)
+    // Component with the settings of the connection, with a function reset(). Empty if it has none
+    Q_PROPERTY(QUrl connectionSettings READ connectionSettings CONSTANT FINAL)
     // What to pass on to the friend, and whether something has to come back
     Q_PROPERTY(QString outgoing READ outgoing NOTIFY changed FINAL)
     Q_PROPERTY(bool expectsText READ expectsText NOTIFY changed FINAL)
@@ -73,6 +84,8 @@ class FriendGame : public QObject
     Q_PROPERTY(bool canClaimDraw READ canClaimDraw NOTIFY changed FINAL)
     // Both have moved, so whoever resigns loses.
     Q_PROPERTY(bool counts READ counts NOTIFY changed FINAL)
+    // The player has resigned, but the friend does not know it yet.
+    Q_PROPERTY(bool resigning READ isResigning NOTIFY changed FINAL)
     // The friend did not accept the last offer.
     Q_PROPERTY(bool drawDeclined READ isDrawDeclined NOTIFY changed FINAL)
 
@@ -80,6 +93,9 @@ class FriendGame : public QObject
     Q_PROPERTY(QString resultText READ resultText NOTIFY changed FINAL)
     Q_PROPERTY(QString endText READ endText NOTIFY changed FINAL)
     Q_PROPERTY(bool hasMoves READ hasMoves NOTIFY changed FINAL)
+    // Name of the file if the app has kept the last game, and why it could not
+    Q_PROPERTY(QString keptAs READ keptAs NOTIFY changed FINAL)
+    Q_PROPERTY(QString keepProblem READ keepProblem NOTIFY changed FINAL)
     Q_PROPERTY(bool fairPlayReported READ isFairPlayReported NOTIFY changed FINAL)
     Q_PROPERTY(QStringList fairPlayHints READ fairPlayHints NOTIFY changed FINAL)
     Q_PROPERTY(bool friendPresent READ isFriendPresent NOTIFY changed FINAL)
@@ -93,6 +109,9 @@ class FriendGame : public QObject
     Q_PROPERTY(QString validFor READ validFor NOTIFY timesChanged FINAL)
     // How long the game waits for whoever has lost the connection
     Q_PROPERTY(QString waitsFor READ waitsFor NOTIFY timesChanged FINAL)
+
+    // Before the first room, the user has to decide whether the app keeps the games: decide() or cancelDecision().
+    Q_PROPERTY(bool decisionNeeded READ isDecisionNeeded NOTIFY changed FINAL)
 
     // The connection still sends the last messages. The window waits for that before it closes.
     Q_PROPERTY(bool closing READ isClosing NOTIFY changed FINAL)
@@ -116,8 +135,8 @@ public:
     enum Color { AnyColor, White, Black };
     Q_ENUM(Color)
 
-    // session and analysis have to live longer than this object.
-    FriendGame(GameSession *session, GameAnalysis *analysis, QObject *parent = nullptr);
+    // All of them have to live longer than this object.
+    FriendGame(GameSession *session, GameAnalysis *analysis, FriendGameArchive *archive, QObject *parent = nullptr);
     static FriendGame *create(QQmlEngine *engine, QJSEngine *);
 
     // Call it once before anything else. The app is locked afterwards if a game was running when it was closed.
@@ -132,6 +151,11 @@ public:
     void setName(const QString &name);
     QString nameProblem() const;
     QString friendName() const;
+    const QList<RoomStep> &steps() const { return steps_; }
+    QString stepsHint() const { return way_ ? way_->hint() : QString(); }
+    QString copyAction() const;
+    QString invitationLabel() const { return ways_.invitationLabel(); }
+    QUrl connectionSettings() const { return ways_.settings; }
     QString outgoing() const { return way_ ? way_->outgoing() : QString(); }
     bool expectsText() const { return way_ && way_->expectsText(); }
     QString notice() const { return way_ ? way_->notice() : QString(); }
@@ -148,11 +172,15 @@ public:
     bool isDrawOffered() const;
     bool offersFriendDraw() const;
     bool canClaimDraw() const;
-    bool counts() const { return game() && room::haveBothMoved(game()->game()); }
+    bool counts() const { return room::haveBothMoved(shownGame()); }
+    bool isResigning() const { return resigns_; }
     bool isDrawDeclined() const { return declinedAt_.has_value(); }
     QString resultText() const;
     QString endText() const;
     bool hasMoves() const;
+    QString keptAs() const { return keptAs_; }
+    QString keepProblem() const { return keepProblem_; }
+    bool isDecisionNeeded() const { return static_cast<bool>(undecided_); }
     bool isFairPlayReported() const { return participant_ && participant_->fairPlayReport(); }
     QStringList fairPlayHints() const;
     bool isFriendPresent() const;
@@ -169,6 +197,10 @@ public:
     // Whether the text is an invitation or an answer. enter() takes it.
     bool recognizes(const QString &text) const { return ways_.recognizes(text); }
 
+    // Goes on with what the question has interrupted.
+    Q_INVOKABLE void decide(bool keepsGames);
+    Q_INVOKABLE void cancelDecision();
+
     // Without a clock if seconds is 0.
     Q_INVOKABLE void createRoom(int seconds, int increment, FriendGame::Color color, bool fairPlayChecks);
     // What the friend has sent: an invitation or an answer
@@ -177,16 +209,16 @@ public:
     Q_INVOKABLE void copyOutgoing() const;
     Q_INVOKABLE void renewInvitation();
     Q_INVOKABLE void join();
+    // Without a connection, the friend gets to know it as soon as there is one again.
     Q_INVOKABLE void resign();
     Q_INVOKABLE void agreeToDraw(); // offers one or accepts the offer of the friend
     Q_INVOKABLE void declineDraw();
     Q_INVOKABLE void claimDraw();
     Q_INVOKABLE void agreeToRematch();
     Q_INVOKABLE void takeOver();
-    // Gives up a running game, but still shows how it ended. Otherwise leads back to the lobby.
+    // Gives up a running game, but still shows how it ended. Otherwise leads back to the lobby. The user interface asks
+    // first if GameSession.coversMoves, because then an unsaved finished game would be lost.
     Q_INVOKABLE void leave();
-    // Ends the game and the room, as before closing the window.
-    Q_INVOKABLE void close();
     // Shows the finished game as one like any other. Asks first if unsaved moves would be lost.
     Q_INVOKABLE void openInAnalysis();
     Q_INVOKABLE void dismissProblem();
@@ -194,12 +226,15 @@ public:
 signals:
     void changed();
     void nameChanged();
+    void stepsChanged();
     void timesChanged();
     // The user has pasted or dropped an invitation or an answer somewhere.
     void textEntered();
     // A new game is on the board.
     void gameBegun();
     void openedInAnalysis();
+    // The finished game is in this file now.
+    void gameKept(const QUrl &file);
 
 private:
     struct Times {
@@ -214,13 +249,20 @@ private:
     void resume();
     bool begin(std::unique_ptr<RoomWay> way, bool isHost);
     void enterAnotherRoom(const QString &text);
+    // Asks once whether the app keeps the games. Returns true if it has to wait for the answer.
+    bool asksFirst(std::function<void()> next);
     void createParticipant(const room::Access &access);
     void useSecret(const QByteArray &secret);
     void update();
+    void sendResignation();
     void handleEnd();
+    void keepGame();
+    // The question about the moves below the finished game was cancelled, so it is shown again.
+    void coverAgain();
     bool triesAgain();
     void showGame();
     void followDrawOffer();
+    void updateSteps();
     void updateTimes();
     void dropParticipant();
     void dropWay();
@@ -233,6 +275,7 @@ private:
 
     GameSession *const session_;
     GameAnalysis *const analysis_;
+    FriendGameArchive *const archive_;
     RoomWays ways_;
     std::unique_ptr<FriendGameLock> lock_;
     std::unique_ptr<ForegroundWatch> foreground_;
@@ -252,13 +295,25 @@ private:
     std::unique_ptr<room::Alarm> nextTry_;
     std::optional<room::milliseconds> interruptedSince_;
 
+    std::function<void()> undecided_; // waits for decide()
+    bool resigns_ = false;
+    bool resignationSent_ = false; // through the current connection
+
     QString name_;
     QString friendName_; // last known
     QString problem_;
     QString textProblem_;
     QString endText_; // if the game has no end that the host has told
     int shownNumber_ = 0; // of the game on the board
-    QString date_; // of its beginning, as in PGN
+    // Of its beginning, as in PGN. Both also survive a restart of the app.
+    QString date_;
+    QString time_;
+    bool isResumed_ = false;
+    GameFile file_; // in which it is
+    QString keptAs_;
+    QString keepProblem_;
+    bool isAdopting_ = false; // openInAnalysis() waits for the decision about unsaved moves.
+    QList<RoomStep> steps_;
     bool offered_ = false;
     std::optional<int> declinedAt_; // number of moves
     Times times_;

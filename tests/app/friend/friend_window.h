@@ -120,8 +120,15 @@ class TwoFriends
 {
 public:
     explicit TwoFriends(const EngineProvider &engines = AppWindow::withoutEngine())
-        : anna(FriendWindow::create(annasFolder, rooms.ways(), engines)), ben(FriendWindow::create(bensFolder, rooms.ways(), engines))
+        : TwoFriends(engines, [](MemoryRooms &rooms) { return rooms.ways(); })
     {
+    }
+    // With another way into a room. It may use the simulated time.
+    TwoFriends(const EngineProvider &engines, const std::function<RoomWays(MemoryRooms &)> &ways)
+        : anna(FriendWindow::create(annasFolder, ways(rooms), engines)), ben(FriendWindow::create(bensFolder, ways(rooms), engines))
+    {
+        // Most tests are about something else than the question before the first room.
+        QSettings().setValue(QStringLiteral("friend/keepsGames"), false);
         if (!anna->open() || !ben->open())
             qFatal("The windows do not open");
     }

@@ -17,6 +17,8 @@ public:
     ~DirectGuest() override;
 
     void start() override;
+    QList<RoomStep> steps(bool returns) const override;
+    QString hint() const override;
     QString outgoing() const override { return answer_; }
     QDateTime expires() const override { return expires_; }
     QString notice() const override { return notice_; }

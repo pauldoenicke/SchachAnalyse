@@ -49,15 +49,16 @@ set(qml_files
   qml/controls/ScrollPage.qml
   qml/controls/SectionHeading.qml
   qml/controls/SwitchRow.qml
-  qml/friend/AnswerPage.qml
   qml/friend/CheckTexts.qml
-  qml/friend/ConnectionPage.qml
+  qml/friend/ConnectPage.qml
+  qml/friend/DirectSettings.qml
   qml/friend/FriendPage.qml
   qml/friend/FriendQuestion.qml
+  qml/friend/FriendSettingsPage.qml
   qml/friend/FriendText.qml
   qml/friend/GameNotice.qml
-  qml/friend/InvitePage.qml
   qml/friend/JoinPage.qml
+  qml/friend/KeepQuestion.qml
   qml/friend/LobbyPage.qml
   qml/friend/NameField.qml
   qml/friend/NoticePage.qml
@@ -189,16 +190,21 @@ qt_add_qml_module(SchachAnalyseUi
     src/friend/direct/direct_host.h
     src/friend/direct/direct_rooms.cpp
     src/friend/direct/direct_rooms.h
+    src/friend/direct/privacy_text.cpp
+    src/friend/direct/privacy_text.h
     src/friend/direct/stun_setting.cpp
     src/friend/direct/stun_setting.h
     src/friend/foreground_watch.cpp
     src/friend/foreground_watch.h
     src/friend/friend_game.cpp
     src/friend/friend_game.h
+    src/friend/friend_game_archive.cpp
+    src/friend/friend_game_archive.h
     src/friend/friend_game_lock.cpp
     src/friend/friend_game_lock.h
     src/friend/live_clock.cpp
     src/friend/live_clock.h
+    src/friend/room_step.h
     src/friend/room_text.cpp
     src/friend/room_text.h
     src/friend/room_way.h
@@ -227,6 +233,8 @@ qt_add_qml_module(SchachAnalyseUi
     src/load/game_loader.h
     src/load/game_saver.cpp
     src/load/game_saver.h
+    src/load/pgn_file_name.cpp
+    src/load/pgn_file_name.h
     src/load/problem_text.cpp
     src/load/problem_text.h
     src/load/recent_games.cpp

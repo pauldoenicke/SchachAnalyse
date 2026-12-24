@@ -26,6 +26,10 @@ ScrollColumn {
         Accessible.name: text
     }
     HintText { text: FriendGame.problem }
+    HintText {
+        warns: true
+        text: FriendGame.keepProblem
+    }
     AppButton {
         Layout.fillWidth: true
         visible: FriendGame.hasMoves
@@ -56,12 +60,17 @@ ScrollColumn {
     AppButton {
         Layout.fillWidth: true
         // Later the board may show something else.
-        visible: GameSession.live && FriendGame.hasMoves && root.commands.save.enabled
+        visible: GameSession.live && GameSession.modified && root.commands.save.enabled
         action: root.commands.save
     }
     AppButton {
         Layout.fillWidth: true
         action: root.commands.leaveRoom
+    }
+    HintText {
+        visible: FriendGame.keptAs
+        text: qsTr("Automatisch gesichert als „%1“. Du findest die Partie unter „Zuletzt geöffnet“.").arg(FriendGame.keptAs)
+        wrapMode: Text.Wrap
     }
 
     SectionHeading {

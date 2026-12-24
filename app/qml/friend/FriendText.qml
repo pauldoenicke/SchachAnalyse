@@ -68,7 +68,7 @@ ColumnLayout {
 
         // It was taken, wherever it came from. A useless text stays, so that it can be corrected.
         function onTextEntered() {
-            if (!FriendGame.textProblem && !FriendGame.problem)
+            if (!FriendGame.textProblem && !FriendGame.problem && !FriendGame.decisionNeeded)
                 input.clear();
         }
     }

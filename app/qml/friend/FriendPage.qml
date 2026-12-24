@@ -19,7 +19,8 @@ Item {
     // The board is part of the view. Everything else needs the space for texts and the keyboard.
     readonly property bool showsBoard: hasGame && !reconnecting
     // There is a field for an invitation or an answer, and next to it what is wrong with it.
-    readonly property bool takesText: reconnecting || [FriendGame.Lobby, FriendGame.Inviting, FriendGame.Answering, FriendGame.Returning].includes(FriendGame.state)
+    readonly property bool takesText: FriendGame.state === FriendGame.Lobby
+        || (connect.visible && FriendGame.steps.some(step => step.kind === RoomStep.Enter))
     // What the page next to the board needs at least
     readonly property real smallestHeight: play.smallestHeight
 
@@ -43,20 +44,13 @@ Item {
         commands: root.commands
         onBack: root.back()
     }
-    InvitePage {
+    ConnectPage {
+        id: connect
+
         anchors.fill: parent
-        visible: [FriendGame.Inviting, FriendGame.Connecting].includes(FriendGame.state) || (root.reconnecting && FriendGame.host)
-        returns: root.reconnecting
-        canGoBack: root.canGoBack || root.reconnecting
-        backText: root.reconnecting ? qsTr("Zurück zur Partie") : qsTr("Zurück zum Brett")
-        onBack: root.back()
-        onLeaveRequested: root.leaveRequested()
-    }
-    AnswerPage {
-        anchors.fill: parent
-        visible: [FriendGame.Answering, FriendGame.Returning].includes(FriendGame.state) || (root.reconnecting && !FriendGame.host)
+        visible: [FriendGame.Inviting, FriendGame.Connecting, FriendGame.Answering, FriendGame.Returning].includes(FriendGame.state) || root.reconnecting
         returns: root.reconnecting || FriendGame.state === FriendGame.Returning
-        canGoBack: root.reconnecting || (root.canGoBack && FriendGame.state === FriendGame.Answering)
+        canGoBack: root.reconnecting || (root.canGoBack && FriendGame.state !== FriendGame.Returning)
         backText: root.reconnecting ? qsTr("Zurück zur Partie") : qsTr("Zurück zum Brett")
         onBack: root.back()
         onLeaveRequested: root.leaveRequested()

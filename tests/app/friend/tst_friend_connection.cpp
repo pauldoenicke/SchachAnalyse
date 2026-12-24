@@ -44,6 +44,8 @@ private:
         App app = FriendWindow::create(folder, ways);
         if (!app->open())
             qFatal("The window does not open");
+        // Most tests are about something else than the question before the first room.
+        QSettings().setValue(QStringLiteral("friend/keepsGames"), true);
         app->window()->setProperty("view", QStringLiteral("friend"));
         return app;
     }
@@ -129,6 +131,7 @@ void TestFriendConnection::wholeGameWithWebRtc()
     QTRY_COMPARE(ben->game()->state(), FriendGame::Playing);
     QTRY_COMPARE(anna->game()->state(), FriendGame::Playing);
     move(*ben, *anna, "d2", "d4");
+    move(*anna, *ben, "d7", "d5");
     QVERIFY(ben->analysis()->isLocked() && anna->analysis()->isLocked());
 
     // Whoever closes the window says so first.
@@ -362,9 +365,11 @@ void TestFriendConnection::comesBackWithNewTexts()
     QTRY_VERIFY(!anna->game()->outgoing().isEmpty());
     anna->press("Neu verbinden …");
     QVERIFY(anna->shows("Neu verbinden"));
+    // All three steps: pass on, wait, enter
+    QCOMPARE(anna->game()->steps().size(), 3);
     anna->press("Einladung kopieren");
     ben->press("Neu verbinden …");
-    QVERIFY(ben->shows("Nachricht mit der neuen Einladung hier einfügen") || ben->shows("Füge sie hier ein."));
+    QVERIFY(ben->shows("Füge sie hier ein."));
     ben->press("Aus Zwischenablage einfügen");
     QCOMPARE(ben->game()->textProblem(), "");
     QTRY_VERIFY(!ben->game()->outgoing().isEmpty());

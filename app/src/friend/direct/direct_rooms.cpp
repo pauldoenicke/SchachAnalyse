@@ -8,6 +8,8 @@
 #include "friend/direct/stun_setting.h"
 #include "room/time/system_time.h"
 
+#include <QCoreApplication>
+
 RoomWays directRooms(const DirectRoomSettings &settings)
 {
     return {
@@ -17,6 +19,8 @@ RoomWays directRooms(const DirectRoomSettings &settings)
         .join = [settings](const QByteArray &secret, room::TimeSource &) {
             return std::make_unique<DirectGuest>(settings, secret);
         },
+        .invitationLabel = [] { return QCoreApplication::translate("DirectRooms", "Nachricht mit der Einladung hier einfügen"); },
+        .settings = QUrl(QStringLiteral("qrc:/qt/qml/SchachAnalyse/qml/friend/DirectSettings.qml")),
         .recognizes = [](const QString &text) {
             const auto offer = connections::readOfferText(text);
             const auto *problem = std::get_if<connections::TextProblem>(&offer);

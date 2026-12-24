@@ -140,7 +140,7 @@ MenuBar {
         AppMenuItem { command: root.commands.resign }
         AppMenuItem { command: root.commands.rematch }
         AppMenuItem { command: root.commands.leaveRoom }
-        AppMenuItem { command: root.commands.connection }
+        AppMenuItem { command: root.commands.friendSettings }
     }
     AppMenu {
         title: qsTr("&Ansicht")

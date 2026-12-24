@@ -25,7 +25,7 @@ class SeatStore
 public:
     explicit SeatStore(const QString &folder) : folder_(folder) { }
 
-    // Whatever is incomplete or damaged counts as nothing.
+    // Whatever is incomplete or damaged counts as nothing and is removed.
     std::optional<StoredSeat> load() const;
     void save(const StoredSeat &seat) const;
     void remove() const;

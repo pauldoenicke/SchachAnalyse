@@ -2,12 +2,16 @@
 import QtQuick
 import QtQuick.Layouts
 
-// The server that helps two apps to find each other
-ScrollPage {
+// Setting of the direct connection: the server that helps two apps to find each other. Only directRooms() names it.
+ColumnLayout {
     id: root
 
-    title: qsTr("Verbindung einstellen")
-    onVisibleChanged: if (visible) server.text = StunSetting.server
+    function reset() {
+        StunSetting.reset();
+        server.text = StunSetting.server;
+    }
+
+    spacing: 12
 
     SectionHeading { text: qsTr("STUN-Server") }
     HintText { text: qsTr("Er sagt der App, unter welcher Adresse sie im Internet erreichbar ist. Dabei sieht er diese Adresse und die Uhrzeit, aber weder den Raum noch deinen Freund oder eure Züge.") }
@@ -41,10 +45,7 @@ ScrollPage {
         Layout.fillWidth: true
         enabled: StunSetting.server !== StunSetting.standard
         text: qsTr("Zurücksetzen auf %1").arg(StunSetting.standard)
-        onClicked: {
-            StunSetting.reset();
-            server.text = StunSetting.server;
-        }
+        onClicked: root.reset()
     }
     HintText { text: qsTr("Die Einstellung gilt ab dem nächsten Raum.") }
 }

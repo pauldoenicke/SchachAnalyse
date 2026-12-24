@@ -6,6 +6,7 @@
 #include "tests/app/friend/link_network.h"
 
 #include <QDir>
+#include <QSettings>
 
 using namespace std::chrono_literals;
 
@@ -123,8 +124,15 @@ void saveFriend(const QString &folder)
     anna.press(QStringLiteral("Eigene"));
     anna.press(QStringLiteral("Raum erstellen"));
     album.save(anna, QStringLiteral("02-lobby-name-missing"), false);
-    anna.window()->setProperty("view", QStringLiteral("connection"));
-    album.save(anna, QStringLiteral("03-connection"));
+    anna.game()->setName(QStringLiteral("Anna Beispiel"));
+    anna.press(QStringLiteral("Raum erstellen"));
+    QTest::qWait(250);
+    album.save(anna, QStringLiteral("02-question-about-saving"));
+    anna.press(QStringLiteral("Abbrechen"));
+    QTest::qWait(250);
+    QSettings().setValue(QStringLiteral("friend/keepsGames"), true);
+    anna.window()->setProperty("view", QStringLiteral("friendSettings"));
+    album.save(anna, QStringLiteral("03-settings"));
     anna.window()->setProperty("view", QStringLiteral("friend"));
 
     album.createRoom(60, 0);
@@ -179,6 +187,18 @@ void saveFriend(const QString &folder)
     album.pass(2s);
     album.save(anna, QStringLiteral("20-friend-away"));
     album.save(*album.ben, QStringLiteral("21-interrupted"));
+    album.ben->game()->resign();
+    album.save(*album.ben, QStringLiteral("21-resigned-while-interrupted"));
+    album.restartBen(); // The game has to go on for the other pictures.
+    album.ben->game()->enter(anna.game()->outgoing());
+    album.until([&] { return !album.ben->game()->outgoing().isEmpty(); });
+    anna.game()->enter(album.ben->game()->outgoing());
+    album.network.hasWay = true;
+    album.network.connectAll();
+    album.until([&] { return album.ben->game()->state() == FriendGame::Playing; });
+    album.network.hasWay = false;
+    album.network.cut();
+    album.pass(1s);
     anna.press(QStringLiteral("Neu verbinden …"));
     album.save(anna, QStringLiteral("22-inviting-again"), false);
     album.ben->press(QStringLiteral("Neu verbinden …"));
@@ -208,5 +228,20 @@ void saveFriend(const QString &folder)
     QTest::qWait(700);
     album.pass();
     album.save(anna, QStringLiteral("30-friend-left"), false);
+    anna.game()->leave();
+    QTest::qWait(700);
+
+    QSettings().setValue(QStringLiteral("friend/keepsGames"), false);
+    album.createRoom(0, 0);
+    album.connectApps();
+    album.ben->game()->join();
+    album.until([&] { return anna.game()->state() == FriendGame::Playing; });
+    album.play({{"e2", "e4"}, {"e7", "e5"}});
+    anna.game()->resign();
+    album.pass();
+    album.save(anna, QStringLiteral("31-not-saved"), false);
+    anna.window()->close();
+    QTest::qWait(250);
+    album.save(anna, QStringLiteral("32-question-about-unsaved-game"));
     qWarning().noquote() << (anna.errors() + album.ben->errors()).join(u'\n');
 }

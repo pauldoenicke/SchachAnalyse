@@ -12,17 +12,17 @@ GameSession::GameSession(QObject *parent) : QObject(parent)
     moves_.show(game_);
 }
 
-void GameSession::setGame(core::Game game, GameFile file)
+void GameSession::setGame(core::Game game, GameFile file, bool isFriendGame)
 {
     if (live_ && locked_)
         return; // Nothing takes the place of a running game against a friend.
-    if (live_)
-        endLive();
+    if (live_ && !modified_)
+        endLive(); // A game that it has covered may have unsaved moves.
     if (!modified_) {
-        replaceGame({std::move(game), std::move(file)});
+        replaceGame({std::move(game), std::move(file), isFriendGame});
         return;
     }
-    pending_ = {std::move(game), std::move(file)};
+    pending_ = {std::move(game), std::move(file), isFriendGame};
     emit replacementPendingChanged();
 }
 
@@ -32,6 +32,11 @@ void GameSession::confirmReplacement()
         return;
     Replacement replacement = *std::exchange(pending_, std::nullopt);
     emit replacementPendingChanged();
+    if (live_ && !endLive()) {
+        // The user has decided about the game against a friend, but not about the one below it.
+        setGame(std::move(replacement.game), std::move(replacement.file), replacement.isFriendGame);
+        return;
+    }
     replaceGame(std::move(replacement));
 }
 
@@ -46,12 +51,12 @@ void GameSession::cancelReplacement()
 
 void GameSession::beginLive(std::function<void(const core::Move &)> play)
 {
-    if (modified_)
-        covered_ = {std::move(game_), std::move(file_), current_, lastPlayed_};
+    if (modified_ && !live_)
+        covered_ = {std::move(game_), std::move(file_), current_, lastPlayed_, isFriendGame_};
     playLive_ = std::move(play);
     liveSide_.reset();
     const bool wasLive = std::exchange(live_, true);
-    replaceGame({core::Game(), {}});
+    replaceGame({core::Game(), {}, true});
     if (!wasLive)
         emit liveChanged();
 }
@@ -62,12 +67,15 @@ void GameSession::showLive(core::Game game, std::optional<core::Color> side)
         return;
     const auto &before = game_.mainLine();
     const auto &after = game.mainLine();
-    const bool isSame = before.size() == after.size() && side == liveSide_ && game.result() == game_.result()
-        && game.node(after.back()).move == game_.node(before.back()).move;
+    const bool ends = game.isFinished() != game_.isFinished() || game.result() != game_.result();
+    const bool hasNews = ends || before.size() != after.size()
+        || game.node(after.back()).move != game_.node(before.back()).move;
+    const bool isSame = !hasNews && side == liveSide_;
     const bool follows = current_ == before.back();
-    const bool ends = game.isFinished() != game_.isFinished();
     game_ = std::move(game);
     liveSide_ = side;
+    if (hasNews)
+        setModified(game_.mainLine().size() > 1); // Whatever was saved before is only a part of it.
     if (isSame)
         return; // A piece may be selected right now.
     moves_.show(game_);
@@ -85,7 +93,7 @@ bool GameSession::endLive()
     liveSide_.reset();
     std::optional<Covered> covered = std::exchange(covered_, std::nullopt);
     if (covered) {
-        replaceGame({std::move(covered->game), std::move(covered->file)});
+        replaceGame({std::move(covered->game), std::move(covered->file), covered->isFriendGame});
         show(covered->lastPlayed);
         show(covered->current);
         setModified(true);
@@ -143,12 +151,13 @@ void GameSession::setFile(const GameFile &file)
 
 void GameSession::replaceGame(Replacement replacement)
 {
-    setModified(false);
     game_ = std::move(replacement.game);
     current_ = core::Game::kStart;
     lastPlayed_ = core::Game::kStart;
     moves_.show(game_);
+    isFriendGame_ = replacement.isFriendGame;
     setFile(replacement.file);
+    setModified(isFriendGame_ && file_.url.isEmpty() && game_.mainLine().size() > 1);
     show(current_);
     emit gameChanged();
 }

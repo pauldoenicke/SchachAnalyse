@@ -6,10 +6,13 @@
 #include "room/host/room_host.h"
 #include "tests/room/memory_connection.h"
 
+#include <QHash>
+#include <QRegularExpression>
+
 #include <map>
 
-// Rooms within the process, with simulated time and failures. The friend only needs a short text from the host, and
-// nothing has to come back, so this is also an example of another way into a room.
+// Rooms within the process, with simulated time and failures. A second way into a room, which is quite different from
+// the one of the app: the friend enters a short code, nothing has to come back, and there is nothing to set.
 class MemoryRooms
 {
 public:
@@ -21,7 +24,9 @@ public:
         return {
             .create = [this](const room::RoomTerms &terms, room::TimeSource &) { return std::make_unique<Host>(*this, terms); },
             .join = [this](const QByteArray &secret, room::TimeSource &) { return std::make_unique<Guest>(*this, secret); },
-            .recognizes = [](const QString &text) { return text.contains(kMark); },
+            .invitationLabel = [] { return QStringLiteral("Code deines Freundes"); },
+            .settings = {},
+            .recognizes = [](const QString &text) { return !codeIn(text).isEmpty(); },
             .time = std::shared_ptr<room::TimeSource>(&time, [](room::TimeSource *) { }),
         };
     }
@@ -34,13 +39,20 @@ public:
     }
 
     QString newestSecret() const { return QString::fromLatin1(newest_); }
+    QString newestCode() const { return codes_.key(newest_); }
+    // Leads nowhere
+    static QString unknownCode() { return QStringLiteral("XXX-XXX"); }
 
     SimulatedTime time;
     bool reachable = true;
     std::shared_ptr<MemoryLine> guestLine; // the newest one
 
 private:
-    static constexpr QLatin1StringView kMark{"Raum:"};
+    static QString codeIn(const QString &text)
+    {
+        static const QRegularExpression code(QStringLiteral(R"(\b[A-Z0-9]{3}-[A-Z0-9]{3}\b)"));
+        return code.match(text).captured();
+    }
 
     class Host : public RoomWay
     {
@@ -50,6 +62,8 @@ private:
         {
             rooms.hosts_[secret_] = this;
             rooms.newest_ = secret_;
+            code_ = QStringLiteral("K7P-%1").arg(++rooms.created_, 3, 10, QChar(u'0'));
+            rooms.codes_.insert(code_, secret_);
         }
         ~Host() override
         {
@@ -62,7 +76,13 @@ private:
         {
             QMetaObject::invokeMethod(this, [this] { emit found(secret_); }, Qt::QueuedConnection);
         }
-        QString outgoing() const override { return isConnected() ? QString() : kMark + QString::fromLatin1(secret_); }
+        QList<RoomStep> steps(bool) const override
+        {
+            if (isConnected())
+                return {};
+            return {{RoomStep::PassOn, QStringLiteral("Nenne deinem Freund diesen Code."), QStringLiteral("Code"), QStringLiteral("Code kopieren")}};
+        }
+        QString outgoing() const override { return isConnected() ? QString() : code_; }
         QDateTime expires() const override { return {}; }
         bool expectsText() const override { return false; }
         QString enter(const QString &) override { return QStringLiteral("Hier wird nichts gebraucht."); }
@@ -87,6 +107,7 @@ private:
 
     private:
         MemoryRooms &rooms_;
+        QString code_;
         const QByteArray secret_;
         room::RoomHost host_;
         QPointer<room::Connection> friend_;
@@ -103,14 +124,21 @@ private:
         }
 
         void start() override { }
+        QList<RoomStep> steps(bool returns) const override
+        {
+            if (isConnected_ || !returns)
+                return {};
+            return {{RoomStep::Enter, QStringLiteral("Gib den Code noch einmal ein."), QStringLiteral("Code deines Freundes")}};
+        }
         QString outgoing() const override { return {}; }
         QDateTime expires() const override { return {}; }
         bool expectsText() const override { return !isConnected_; }
         QString enter(const QString &text) override
         {
-            const QByteArray secret = text.section(kMark, 1).trimmed().toLatin1();
-            if (!room::isSecret(secret))
-                return QStringLiteral("Das ist keine Einladung.");
+            if (codeIn(text).isEmpty())
+                return QStringLiteral("Das ist kein Code.");
+            // As if somebody had looked it up
+            const QByteArray secret = rooms_.codes_.value(codeIn(text), QByteArray(32, 'x'));
             if (!secret_.isEmpty() && secret != secret_)
                 return QStringLiteral("Das ist ein anderer Raum.");
             secret_ = secret;
@@ -168,4 +196,6 @@ private:
 
     std::map<QByteArray, Host *> hosts_;
     QByteArray newest_;
+    QHash<QString, QByteArray> codes_;
+    int created_ = 0;
 };

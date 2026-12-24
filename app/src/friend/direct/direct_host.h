@@ -17,6 +17,8 @@ public:
     ~DirectHost() override;
 
     void start() override;
+    QList<RoomStep> steps(bool returns) const override;
+    QString hint() const override;
     QString outgoing() const override { return invitation_; }
     QDateTime expires() const override { return expires_; }
     bool expectsText() const override { return !invitation_.isEmpty(); }
@@ -37,5 +39,6 @@ private:
     room::Dial dial_; // for the player in this app
     QPointer<room::Connection> friend_; // belongs to the host
     QString invitation_;
+    bool isAnswered_ = false; // The apps are looking for each other.
     QDateTime expires_;
 };

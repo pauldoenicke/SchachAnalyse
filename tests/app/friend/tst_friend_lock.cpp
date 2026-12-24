@@ -9,11 +9,15 @@
 
 #include <QClipboard>
 #include <QDirIterator>
+#include <QMutex>
+#include <QThread>
 #include <QFile>
 #include <QFileOpenEvent>
 #include <QQmlContext>
 #include <QQmlExpression>
 #include <QScopeGuard>
+
+#include <atomic>
 
 using namespace std::chrono_literals;
 
@@ -77,6 +81,11 @@ private slots:
     void hostCannotComeBackAfterARestart();
     void otherWindowTakesOverAfterACrash();
     void windowWithAFinishedGameTakesOver();
+    void otherFriendAfterTakingOver();
+    void invitationDuringALostGame();
+    void unwritableFolder_data();
+    void unwritableFolder();
+    void seatGoesBeforeTheMark();
     void damagedSeatLocksNothing_data();
     void damagedSeatLocksNothing();
     void seatIsPrivateAndTemporary();
@@ -304,8 +313,8 @@ void TestFriendLock::secondWindowCannotTakePart()
     const auto second = FriendWindow::create(friends_->bensFolder, friends_->rooms.ways(), engines_->provider());
     QVERIFY(second->open());
     QCOMPARE(second->game()->state(), FriendGame::Elsewhere);
-    second->loader()->loadText("Raum:" + friends_->rooms.newestSecret());
-    second->game()->enter("Raum:" + friends_->rooms.newestSecret());
+    second->loader()->loadText(friends_->rooms.newestCode());
+    second->game()->enter(friends_->rooms.newestCode());
     second->game()->createRoom(0, 0, FriendGame::White, true);
     second->game()->leave();
     pass();
@@ -346,7 +355,7 @@ void TestFriendLock::onlyOneWindowHasARoom()
     second->press("Raum erstellen");
     QCOMPARE(second->game()->state(), FriendGame::Lobby);
     QVERIFY(second->shows("In einem anderen Fenster ist schon ein Raum offen. Spiele dort oder schließe den Raum zuerst."));
-    second->game()->enter("Raum:" + friends_->rooms.newestSecret());
+    second->game()->enter(friends_->rooms.newestCode());
     QCOMPARE(second->game()->state(), FriendGame::Lobby);
     anna().game()->leave();
     second->press("Raum erstellen");
@@ -374,7 +383,7 @@ void TestFriendLock::guestComesBackAfterARestart()
     QVERIFY(ben().analysis()->isLocked());
 
     // An invitation to another room does not help.
-    ben().game()->enter("Raum:" + room::createSecret());
+    ben().game()->enter(MemoryRooms::unknownCode());
     QCOMPARE(ben().game()->textProblem(), "Das ist ein anderer Raum.");
     QCOMPARE(ben().game()->state(), FriendGame::Returning);
     QGuiApplication::clipboard()->setText(anna().game()->outgoing());
@@ -519,6 +528,133 @@ void TestFriendLock::damagedSeatLocksNothing()
     restartBen();
     QVERIFY(!ben().analysis()->isLocked());
     QCOMPARE(ben().game()->state(), FriendGame::Lobby);
+    QVERIFY(!file.exists()); // Nobody could ever use it.
+}
+
+// Two games with different friends, one after the other in two windows
+void TestFriendLock::otherFriendAfterTakingOver()
+{
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    ben().game()->resign();
+    pass();
+    QCOMPARE(ben().game()->friendName(), "Anna");
+    anna().game()->leave();
+    QTRY_VERIFY(!anna().game()->isClosing());
+    pass();
+
+    auto second = FriendWindow::create(friends_->bensFolder, friends_->rooms.ways(), engines_->provider());
+    QVERIFY(second->open());
+    friends_->createRoom();
+    anna().game()->leave();
+    QTRY_VERIFY(!anna().game()->isClosing());
+    anna().game()->setName("Clara");
+    anna().game()->createRoom(0, 0, FriendGame::White, true);
+    pass();
+    second->game()->setName("Ben");
+    second->game()->enter(anna().game()->outgoing());
+    pass();
+    second->game()->join();
+    pass();
+    QCOMPARE(second->game()->state(), FriendGame::Playing);
+    second.reset();
+    QTRY_COMPARE(ben().game()->state(), FriendGame::Returning);
+    QCOMPARE(ben().game()->friendName(), "Clara");
+}
+
+// The seat has to be given up first, and the app says so.
+void TestFriendLock::invitationDuringALostGame()
+{
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    friends_->anna.reset();
+    friends_->anna = FriendWindow::create(friends_->annasFolder, friends_->rooms.ways(), engines_->provider());
+    QVERIFY(anna().open());
+    QCOMPARE(anna().game()->state(), FriendGame::RoomLost);
+    anna().game()->agreeToRematch(); // Nothing to agree to
+    anna().load(MemoryRooms::unknownCode());
+    const QString answer = "Beende zuerst deine unterbrochene Partie. Danach kannst du die Einladung annehmen.";
+    QCOMPARE(anna().game()->textProblem(), answer);
+    QVERIFY(anna().shows(answer));
+    QCOMPARE(anna().game()->state(), FriendGame::RoomLost);
+    QVERIFY(anna().analysis()->isLocked());
+    anna().game()->leave();
+    anna().game()->agreeToRematch();
+    QCOMPARE(anna().game()->state(), FriendGame::Over);
+}
+
+void TestFriendLock::unwritableFolder_data()
+{
+    QTest::addColumn<QString>("obstacle");
+    QTest::newRow("no folder for the app") << QString();
+    QTest::newRow("no place for the mark of a room") << QStringLiteral("/open-rooms");
+    QTest::newRow("no place for the mark of a game") << QStringLiteral("/running-games");
+}
+
+// Other windows would not know about the game, so there is none.
+void TestFriendLock::unwritableFolder()
+{
+    QFETCH(QString, obstacle);
+    const DataFolder folder;
+    const QString data = QFileInfo(folder.seatFile()).path();
+    QVERIFY(QDir().mkpath(QFileInfo(data + obstacle).path()));
+    // A file in its place, because the rights of folders do not stop an administrator.
+    QFile file(data + obstacle);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    const auto app = FriendWindow::create(folder, friends_->rooms.ways(), engines_->provider());
+    QVERIFY(app->open());
+    app->game()->setName("Clara");
+    app->window()->setProperty("view", "friend");
+    app->game()->createRoom(0, 0, FriendGame::White, true);
+    QCOMPARE(app->game()->state(), FriendGame::Lobby);
+    QVERIFY(app->game()->problem().startsWith("Die App darf in ihrem Datenordner nichts speichern"));
+    QVERIFY(app->shows(app->game()->problem()));
+    friends_->createRoom();
+    app->game()->enter(anna().game()->outgoing());
+    pass();
+    QCOMPARE(app->game()->state(), FriendGame::Lobby);
+}
+
+// Otherwise another window could take a game that has just ended for one that a crash has interrupted.
+void TestFriendLock::seatGoesBeforeTheMark()
+{
+    const QTemporaryDir folder;
+    const QString seat = folder.path() + "/friend-game.json";
+    FriendGameLock lock(folder.path(), ben().analysis());
+    std::atomic<bool> ends = false;
+    std::atomic<bool> stops = false;
+    std::atomic<int> wrong = 0;
+    QString mark;
+    QMutex mutex;
+    const std::unique_ptr<QThread> watcher(QThread::create([&] {
+        while (!stops) {
+            if (!ends)
+                continue;
+            const QMutexLocker locker(&mutex);
+            // In this order: whoever sees no mark must not see a seat afterwards.
+            if (ends && !QFile::exists(mark) && QFile::exists(seat))
+                ++wrong;
+        }
+    }));
+    watcher->start();
+    for (int game = 0; game < 300; ++game) {
+        lock.setPlaying(true);
+        lock.storeSeat({.access = {room::createSecret(), room::createSecret()}});
+        {
+            const QMutexLocker locker(&mutex);
+            const QDir marks(folder.path() + "/running-games", "*.lock");
+            mark = marks.filePath(marks.entryList().value(0));
+        }
+        QVERIFY(QFile::exists(mark) && QFile::exists(seat));
+        ends = true;
+        lock.setPlaying(false);
+        QThread::usleep(50);
+        ends = false;
+        const QMutexLocker locker(&mutex); // until the watcher has noticed
+    }
+    stops = true;
+    QVERIFY(watcher->wait(10'000));
+    QCOMPARE(wrong.load(), 0);
 }
 
 void TestFriendLock::seatIsPrivateAndTemporary()
@@ -566,7 +702,7 @@ void TestFriendLock::openedElsewhere()
     QVERIFY(QFile::copy(friends_->bensFolder.seatFile(), other.seatFile()));
     const auto copy = FriendWindow::create(other, friends_->rooms.ways(), engines_->provider());
     QVERIFY(copy->open());
-    copy->game()->enter("Raum:" + friends_->rooms.newestSecret());
+    copy->game()->enter(friends_->rooms.newestCode());
     pass(10s);
     QCOMPARE(copy->game()->state(), FriendGame::Playing);
 

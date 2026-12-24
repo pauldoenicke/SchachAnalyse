@@ -57,7 +57,7 @@ flowchart LR
 |---|---|
 | `GameSession` | The game on the board: position, navigation, moves tried out, drawings |
 | `GameLoader`, `GameSaver` | Games from text, file, clipboard and Chess.com, and back to PGN |
-| `FriendGame`, `StunSetting` | A game against a friend from the invitation to the end, and the setting for the connection |
+| `FriendGame`, `FriendGameArchive`, `StunSetting` | A game against a friend from the invitation to the end, the files of finished ones, and the setting for the direct connection |
 | `RecentGames` | Files and games from Chess.com that were opened last. Only used on the desktop |
 | `PlayerSearch` | Search for the games of a player: results, progress, messages, filter |
 | `GameAnalysis`, `AnalysisSettings` | Analysis of the game and of the position on the board, and its settings |
@@ -164,11 +164,22 @@ stateDiagram-v2
 
 - **Before joining,** the guest sees the time control and what the checks do. That comes from the greeting of the host, so it is known once the apps are connected, not from the text of the invitation.
 - **Texts in other places:** `GameLoader` hands every pasted or dropped text that `RoomWays::recognizes()` to `FriendGame`, also during a game, because the friend may have sent another invitation.
-- **Board:** The own color is at the bottom. Going back through the moves changes nothing, and the clocks go on. The game that was on the board before comes back afterwards only if it has unsaved moves, otherwise the finished one takes its place.
+- **Board:** The own color is at the bottom. Going back through the moves changes nothing, and the clocks go on. The game that was on the board before comes back afterwards only if it has unsaved moves (`coversMoves()`), otherwise the finished one takes its place.
 - **After the end,** the game can be opened in the analysis like any other. If it has no result, for example because the friend has disappeared, `core::Game::markAbandoned()` says that nobody will go on with it. It counts as finished then, so classes and coach are available, and the PGN keeps that in the header `Termination`.
 - **Report of the fair play checks:** the numbers of `FairPlayReport` in words, without a conclusion. Slow answers are not mentioned.
 - **Room is full:** For up to 20 seconds, `FriendGame` tries again by itself, because the host may not know yet that the old connection of this player is gone.
+- **Resigning without a connection** is remembered and sent after every interruption until the host has ended the game. The player cannot move any more, but the app stays locked, because the game is not over yet.
 - **Leaving:** Closing the window during a game asks first. The room and its connections are closed half a second later, so that the friend still learns about it.
+
+#### Keeping the games
+
+Before the first room, `FriendGame` asks once whether the app keeps finished games. `FriendGameArchive` stores the answer and writes the files. A switch in `FriendSettingsPage.qml` changes it, and resetting the settings leads to the question again.
+
+- **Switched on:** Every game with at least one move is written the moment it ends in this app, for whatever reason, as a file of its own in the folder `friend-games` of the app data. It counts as saved and appears in the list of games opened last.
+- **Never twice, never half:** The file is written at once with `QSaveFile`, before the stored seat is deleted. After a crash in between, the app comes back to the end of the same game and recognizes the file by names, date and time of the beginning, which the stored seat keeps.
+- **Switched off, or writing fails:** The game counts as unsaved. The usual question comes before quitting, before another game is loaded, and before leaving the room if the game would disappear from the board. A rematch does not ask.
+- **Saved by hand during the game:** Every later move and the end mark the game as changed.
+- **Phones and browsers** have neither the question nor the switch: they have no list of games opened last, and a page in the browser forgets its files. There the game is saved by hand.
 
 #### Another way into a room
 
@@ -180,9 +191,11 @@ flowchart LR
   loadWindow["loadWindow(rooms)"] -- RoomWays --> friendGame
 ```
 
-`RoomWay` is how a player gets into a room, as far as the players notice it: something to pass on, something to enter, and a connection for the participant. It hides how the apps find each other, how they are connected, and where the host runs. `directRooms()` is the only implementation, and the default value of `rooms` in `application.h` is the only place that names it.
+`RoomWay` is how a player gets into a room, as far as the players notice it: the steps with their texts (`RoomStep`), something to pass on, something to enter, and a connection for the participant. `ConnectPage.qml` shows whatever steps there are. It hides how the apps find each other, how they are connected, and where the host runs. `directRooms()` is the only implementation, and the default value of `rooms` in `application.h` is the only place that names it.
 
-A short code or a server is another class derived from `RoomWay` for each side, and a function that returns `RoomWays`. If nothing has to come back from the friend, `expectsText()` is false. `tests/app/friend/memory_rooms.h` is a small example. `StunSetting` and `ConnectionPage.qml` belong to the direct connection.
+A short code or a server is another class derived from `RoomWay` for each side, and a function that returns `RoomWays`, with the label for the field in the lobby. If nothing has to come back from the friend, there is no step for it, and `expectsText()` is false. Settings of the connection are a component that `RoomWays::settings` names. The settings page shows it, so nothing else has to know it. For the direct connection, that is `DirectSettings.qml` with `StunSetting`.
+
+`tests/app/friend/memory_rooms.h` is such a second way: a short code, no answer and no settings. `tst_friend_game` plays through the same user interface with it.
 
 #### The lock
 
@@ -194,12 +207,13 @@ A short code or a server is another class derived from `RoomWay` for each side, 
 | Game in another window | Every window that plays holds a lock file (`RunningGame`). All others look at these files every second, and before they load anything. A lock file belongs to a process, so neither a crash nor a damaged file locks anything |
 | New window during a game | `loadWindow()` starts `FriendGame` before the window exists, so it is locked from the beginning |
 | Two windows, one seat | A second lock file allows a room in one window only |
+| Data folder that cannot be written | No room at all, because other windows would not know about the game. The app says so |
 | Crash or restart of the guest | `SeatStore` keeps the access to the seat, the color and the moves during the game. The app is locked at once and waits for another invitation to the same room. After 5:15 minutes the participant gives up, or the player leaves |
 | Crash or restart of the host | The room is gone, so there is no way back. The app is locked until the player ends the game |
 | Crash while another window is open | That window takes over the seat |
 | Same seat on another device | `OpenedElsewhere`: the lock stays, the seat can only be brought back |
 
-- **Order:** The lock file comes before the stored access and goes after it. So a stored access without a lock file always means a crash, and nothing becomes free in between.
+- **Order:** The lock file comes before the stored access and goes after it. So a stored access without a lock file always means a crash, and nothing becomes free in between. A damaged one is deleted.
 - **Stored access:** the file `friend-game.json` in the data folder of the app. Only the user can read it, and it is deleted as soon as the game is over. It never appears in a log. In the browser it is part of the settings of the page, and two tabs do not know about each other.
 - **Fair play checks** get the state of the lock, and from `ForegroundWatch` how often and how long the app was not in front. That is everything they learn about the app.
 

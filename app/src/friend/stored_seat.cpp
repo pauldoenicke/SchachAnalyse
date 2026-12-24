@@ -71,7 +71,13 @@ void SeatStore::remove() const
 std::optional<StoredSeat> SeatStore::load() const
 {
     QFile file(this->file());
-    return file.open(QIODevice::ReadOnly) ? read(file.readAll()) : std::nullopt;
+    if (!file.open(QIODevice::ReadOnly))
+        return std::nullopt;
+    std::optional<StoredSeat> seat = read(file.readAll());
+    // It is written at once, so nobody is still working on it.
+    if (!seat)
+        file.remove();
+    return seat;
 }
 
 void SeatStore::save(const StoredSeat &seat) const

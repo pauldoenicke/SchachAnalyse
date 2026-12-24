@@ -4,6 +4,7 @@
 #include "connections/exchange/text/text_envelope.h"
 #include "connections/local/local_connection.h"
 #include "friend/direct/connection_problem_text.h"
+#include "friend/direct/privacy_text.h"
 #include "room/access/secret.h"
 
 DirectHost::DirectHost(const DirectRoomSettings &settings, const room::RoomTerms &terms, room::TimeSource &time)
@@ -22,6 +23,7 @@ DirectHost::DirectHost(const DirectRoomSettings &settings, const room::RoomTerms
                       + QStringLiteral("\n\n") + text);
     });
     connect(&pairing_, &connections::HostPairing::failed, this, [this](connections::PairingProblem problem) {
+        isAnswered_ = false;
         setInvitation({});
         emit failed(pairingProblemText(problem));
     });
@@ -40,10 +42,29 @@ void DirectHost::start()
     pairing_.invite();
 }
 
+QList<RoomStep> DirectHost::steps(bool) const
+{
+    if (isConnected() || isAnswered_)
+        return {};
+    return {
+        {RoomStep::PassOn, tr("Kopiere die Einladung und schicke sie deinem Freund, zum Beispiel mit einem Messenger."),
+         tr("Einladung"), tr("Einladung kopieren")},
+        {RoomStep::Read, tr("Dein Freund öffnet in SchachAnalyse „Mit Freund“, fügt sie ein und schickt dir seine Antwort.")},
+        {RoomStep::Enter, tr("Füge seine Antwort hier ein. Dann verbinden sich eure Apps von selbst."),
+         tr("Nachricht mit der Antwort hier einfügen")},
+    };
+}
+
+QString DirectHost::hint() const
+{
+    return privacyText();
+}
+
 void DirectHost::renew()
 {
     if (isConnected())
         return;
+    isAnswered_ = false;
     setInvitation({});
     pairing_.invite();
 }
@@ -52,6 +73,7 @@ QString DirectHost::enter(const QString &text)
 {
     if (const std::optional<connections::TextProblem> problem = texts_.enterAnswer(text))
         return textProblemText(*problem, connections::Side::Host);
+    isAnswered_ = true;
     setInvitation({}); // It is only for one guest.
     return {};
 }
@@ -72,6 +94,8 @@ void DirectHost::welcome(std::unique_ptr<room::Connection> connection)
 
 void DirectHost::setInvitation(const QString &text)
 {
+    if (!text.isEmpty())
+        isAnswered_ = false;
     invitation_ = text;
     expires_ = {};
     const auto content = connections::readOfferText(text);

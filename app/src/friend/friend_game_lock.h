@@ -19,6 +19,9 @@ public:
     // folder is shared by all windows of the app. analysis has to live longer than this object.
     FriendGameLock(const QString &folder, GameAnalysis *analysis, QObject *parent = nullptr);
 
+    // Whether the app can tell other windows about a game and store the seat
+    bool isUsable() const;
+    QString folder() const;
     // False if another window has a room.
     bool takeRoom();
     void leaveRoom();
@@ -47,6 +50,7 @@ private:
     void look();
     void apply();
 
+    const QString folder_;
     SeatStore store_;
     RunningGame room_; // a room of any kind
     RunningGame game_; // a running game in it

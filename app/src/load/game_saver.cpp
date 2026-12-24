@@ -4,13 +4,13 @@
 #include "core/notation/pgn_writer.h"
 #include "game/game_session.h"
 #include "load/file_content.h"
+#include "load/pgn_file_name.h"
 
 #include <QClipboard>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
-#include <QRegularExpression>
 #include <QSaveFile>
 
 #ifdef Q_OS_WASM
@@ -39,9 +39,7 @@ GameSaver *GameSaver::create(QQmlEngine *engine, QJSEngine *)
 
 QString GameSaver::suggestedFileName() const
 {
-    static const QRegularExpression unsafe(QStringLiteral(R"([^\w -]+)"), QRegularExpression::UseUnicodePropertiesOption);
-    QString name = session_->white().name + QStringLiteral(" - ") + session_->black().name;
-    return name.remove(unsafe).left(80).trimmed() + QStringLiteral(".pgn");
+    return pgnFileName(session_->white().name + QStringLiteral(" - ") + session_->black().name);
 }
 
 QUrl GameSaver::file() const

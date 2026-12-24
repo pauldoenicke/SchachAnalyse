@@ -3,6 +3,7 @@
 
 #include "connections/exchange/text/text_envelope.h"
 #include "friend/direct/connection_problem_text.h"
+#include "friend/direct/privacy_text.h"
 
 using connections::TextProblem;
 
@@ -38,6 +39,33 @@ DirectGuest::~DirectGuest()
 void DirectGuest::start()
 {
     pairing_.start(secret_);
+}
+
+QList<RoomStep> DirectGuest::steps(bool returns) const
+{
+    if (isConnected_)
+        return {};
+    if (returns && answer_.isEmpty()) {
+        return {
+            {RoomStep::Read, tr("Dein Freund findet in seinem Raum eine neue Einladung. Bitte ihn, sie dir zu schicken.")},
+            {RoomStep::Enter, tr("Füge sie hier ein."), tr("Nachricht mit der neuen Einladung hier einfügen")},
+            {RoomStep::Read, tr("Schicke ihm die Antwort, die du dann siehst.")},
+        };
+    }
+    QList<RoomStep> steps{
+        {RoomStep::PassOn, tr("Kopiere deine Antwort und schicke sie deinem Freund zurück."), tr("Antwort"), tr("Antwort kopieren")},
+        {RoomStep::Read, tr("Dein Freund fügt sie in seinem Raum ein. Dann verbinden sich eure Apps von selbst.")},
+    };
+    if (!returns)
+        steps << RoomStep{RoomStep::Read, tr("Hier siehst du dann, was für ein Raum es ist, und kannst beitreten.")};
+    steps << RoomStep{RoomStep::Enter, tr("Nur wenn dir dein Freund inzwischen eine neuere Einladung geschickt hat, füge sie hier ein."),
+                      tr("Nachricht mit der Einladung hier einfügen")};
+    return steps;
+}
+
+QString DirectGuest::hint() const
+{
+    return privacyText();
 }
 
 QString DirectGuest::enter(const QString &text)

@@ -3,8 +3,18 @@
 
 #include "analysis/game_analysis.h"
 
+#include <QDir>
+#include <QFileInfo>
+
+namespace {
+
+const auto kOpenRooms = QStringLiteral("/open-rooms");
+const auto kRunningGames = QStringLiteral("/running-games");
+
+} // namespace
+
 FriendGameLock::FriendGameLock(const QString &folder, GameAnalysis *analysis, QObject *parent)
-    : QObject(parent), store_(folder), room_(folder + QStringLiteral("/open-rooms")), game_(folder + QStringLiteral("/running-games")),
+    : QObject(parent), folder_(folder), store_(folder), room_(folder + kOpenRooms), game_(folder + kRunningGames),
       analysis_(analysis)
 {
     connect(&timer_, &QTimer::timeout, this, &FriendGameLock::refresh);
@@ -12,11 +22,22 @@ FriendGameLock::FriendGameLock(const QString &folder, GameAnalysis *analysis, QO
     look();
 }
 
+bool FriendGameLock::isUsable() const
+{
+    return std::ranges::all_of(QStringList{folder_, folder_ + kOpenRooms, folder_ + kRunningGames}, [](const QString &folder) {
+        return QDir().mkpath(folder) && QFileInfo(folder).isWritable();
+    });
+}
+
+QString FriendGameLock::folder() const
+{
+    return QDir::toNativeSeparators(folder_);
+}
+
 bool FriendGameLock::takeRoom()
 {
     // First its own mark, then a look at the others: if two windows do that at the same moment, none gets a room.
-    room_.setRunning(true);
-    if (!room_.existsElsewhere())
+    if (room_.setRunning(true) && !room_.existsElsewhere())
         return true;
     room_.setRunning(false);
     return false;

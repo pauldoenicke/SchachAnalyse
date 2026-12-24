@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "load/recent_games.h"
 
+#include "friend/friend_game.h"
 #include "game/game_session.h"
 #include "load/game_loader.h"
 #include "search/game_text.h"
@@ -36,7 +37,7 @@ QUrl addressOf(const GameSummary &game)
 
 } // namespace
 
-RecentGames::RecentGames(GameSession *session, GameLoader *loader, QObject *parent)
+RecentGames::RecentGames(GameSession *session, GameLoader *loader, FriendGame *friendGame, QObject *parent)
     : QObject(parent), loader_(loader), entries_(stored())
 {
     connect(loader, &GameLoader::fileRead, this, [this](const QUrl &file) { add({addressOf(file)}); });
@@ -44,6 +45,7 @@ RecentGames::RecentGames(GameSession *session, GameLoader *loader, QObject *pare
         add({addressOf(game), tr("%1 – %2, %3", "White, Black, date")
                                   .arg(game.white.name, game.black.name, dateText(game.endTime.toLocalTime().date()))});
     });
+    connect(friendGame, &FriendGame::gameKept, this, [this](const QUrl &file) { add({addressOf(file)}); });
     // Saving under a new name as well
     connect(session, &GameSession::fileChanged, this, [this, session] {
         if (!session->file().url.isEmpty())
@@ -54,7 +56,8 @@ RecentGames::RecentGames(GameSession *session, GameLoader *loader, QObject *pare
 RecentGames *RecentGames::create(QQmlEngine *engine, QJSEngine *)
 {
     return new RecentGames(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"),
-                           engine->singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader"));
+                           engine->singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader"),
+                           engine->singletonInstance<FriendGame *>("SchachAnalyse", "FriendGame"));
 }
 
 QStringList RecentGames::names() const

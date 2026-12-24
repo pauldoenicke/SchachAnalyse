@@ -17,8 +17,12 @@ QuestionBox {
 
     title: about === "resign" ? qsTr("Partie aufgeben?") : about === "leave" ? qsTr("Partie verlassen?") : qsTr("Während der Partie schließen?")
     text: {
-        if (about === "resign" && !FriendGame.counts)
-            return qsTr("Ihr habt noch nicht beide gezogen, deshalb endet die Partie ohne Ergebnis.");
+        if (!FriendGame.counts) {
+            return about === "resign" ? qsTr("Ihr habt noch nicht beide gezogen, deshalb endet die Partie ohne Ergebnis.")
+                : about === "leave" ? qsTr("Ihr habt noch nicht beide gezogen, deshalb endet die Partie ohne Ergebnis. Du kannst danach nicht zurückkommen.")
+                : FriendGame.host ? qsTr("Ihr habt noch nicht beide gezogen, deshalb endet die Partie gegen %1 ohne Ergebnis. Dein Raum wird geschlossen.").arg(FriendGame.friendName)
+                : qsTr("Ihr habt noch nicht beide gezogen, deshalb endet die Partie gegen %1 ohne Ergebnis. Du verlässt den Raum.").arg(FriendGame.friendName);
+        }
         if (about === "resign")
             return qsTr("Damit gewinnt %1. Das lässt sich nicht zurücknehmen.").arg(FriendGame.friendName);
         if (about === "leave")
@@ -30,7 +34,8 @@ QuestionBox {
     cancelIndex: 0
     answers: [
         qsTr("Weiterspielen"),
-        about === "resign" ? qsTr("Aufgeben") : about === "leave" ? qsTr("Partie verlassen") : qsTr("Aufgeben und schließen")
+        about === "resign" ? qsTr("Aufgeben") : about === "leave" ? qsTr("Partie verlassen")
+            : FriendGame.counts ? qsTr("Aufgeben und schließen") : qsTr("Partie beenden und schließen")
     ]
     onAnswered: index => {
         close();

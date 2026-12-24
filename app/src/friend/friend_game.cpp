@@ -29,10 +29,15 @@ constexpr room::milliseconds kNextTry = 2s;
 // The last messages, for example that the player has resigned, need a moment to get out.
 constexpr auto kGoodbye = 500ms;
 
-QString headerOf(const core::Game &game, core::Color color)
+QString headerOf(const core::Game &game, const char *header)
 {
-    const std::string_view name = game.header(color == core::Color::White ? "White" : "Black");
-    return QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size()));
+    const std::string_view text = game.header(header);
+    return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
+}
+
+QString nameOf(const core::Game &game, core::Color color)
+{
+    return headerOf(game, color == core::Color::White ? "White" : "Black");
 }
 
 bool isSameGame(const core::Game &a, const core::Game &b)
@@ -44,17 +49,29 @@ bool isSameGame(const core::Game &a, const core::Game &b)
 
 } // namespace
 
-FriendGame::FriendGame(GameSession *session, GameAnalysis *analysis, QObject *parent)
-    : QObject(parent), session_(session), analysis_(analysis), name_(QSettings().value(kNameKey).toString())
+FriendGame::FriendGame(GameSession *session, GameAnalysis *analysis, FriendGameArchive *archive, QObject *parent)
+    : QObject(parent), session_(session), analysis_(analysis), archive_(archive),
+      name_(QSettings().value(kNameKey).toString())
 {
     clock_.setInterval(100);
     connect(&clock_, &QTimer::timeout, this, &FriendGame::updateTimes);
+    connect(session_, &GameSession::fileChanged, this, [this] {
+        // Wherever the user saves it, it is the same game.
+        if (session_->isLive() || (state() == Over && isSameGame(session_->game(), shownGame())))
+            file_ = session_->file();
+    });
+    connect(session_, &GameSession::gameChanged, this, [this] { isAdopting_ = false; });
+    connect(session_, &GameSession::replacementCancelled, this, [this] {
+        if (std::exchange(isAdopting_, false) && !isPlaying())
+            coverAgain();
+    });
 }
 
 FriendGame *FriendGame::create(QQmlEngine *engine, QJSEngine *)
 {
     return new FriendGame(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"),
-                          engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"));
+                          engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"),
+                          engine->singletonInstance<FriendGameArchive *>("SchachAnalyse", "FriendGameArchive"));
 }
 
 void FriendGame::start(RoomWays ways)
@@ -83,6 +100,11 @@ void FriendGame::resume()
     lock_->setPlaying(true);
     dropParticipant(); // of an earlier game that is over
     shownNumber_ = 0;
+    friendName_.clear();
+    endText_.clear();
+    isResumed_ = true;
+    date_ = headerOf(seat->game, "Date");
+    time_ = headerOf(seat->game, "Time");
     isHost_ = seat->isHost;
     saved_ = seat;
     restored_ = std::move(seat);
@@ -229,6 +251,12 @@ std::optional<room::PlayerState> FriendGame::friendState() const
     return isConnected() ? participant_->players()[1 - participant_->seat()] : std::nullopt;
 }
 
+QString FriendGame::copyAction() const
+{
+    const auto step = std::ranges::find(steps_, RoomStep::PassOn, &RoomStep::kind);
+    return step == steps_.cend() ? QString() : step->action;
+}
+
 bool FriendGame::isFriendPresent() const
 {
     const std::optional<room::PlayerState> state = friendState();
@@ -265,18 +293,50 @@ void FriendGame::createRoom(int seconds, int increment, Color color, bool fairPl
         return;
     if (color != AnyColor)
         terms.firstColor = color == White ? room::ColorChoice::White : room::ColorChoice::Black;
+    if (asksFirst([=, this] { createRoom(seconds, increment, color, fairPlayChecks); }))
+        return;
     if (!begin(ways_.create(terms, *ways_.time), true))
         return;
     terms_ = terms;
     way_->start();
 }
 
+bool FriendGame::asksFirst(std::function<void()> next)
+{
+    if (archive_->isDecided())
+        return false;
+    undecided_ = std::move(next);
+    emit changed();
+    return true;
+}
+
+void FriendGame::decide(bool keepsGames)
+{
+    if (!undecided_)
+        return;
+    archive_->setEnabled(keepsGames);
+    const auto next = std::exchange(undecided_, nullptr);
+    emit changed();
+    next();
+}
+
+void FriendGame::cancelDecision()
+{
+    undecided_ = nullptr;
+    emit changed();
+}
+
 bool FriendGame::begin(std::unique_ptr<RoomWay> way, bool isHost)
 {
     problem_.clear();
     textProblem_.clear();
-    if (!lock_->takeRoom()) {
+    // Without a place for the lock, other windows would not know about the game.
+    if (!lock_->isUsable())
+        problem_ = tr("Die App darf in ihrem Datenordner nichts speichern, deshalb kann sie andere Fenster während der Partie nicht sperren. Prüfe die Rechte und den freien Speicher von „%1“.")
+                       .arg(lock_->folder());
+    else if (!lock_->takeRoom())
         problem_ = tr("In einem anderen Fenster ist schon ein Raum offen. Spiele dort oder schließe den Raum zuerst.");
+    if (!problem_.isEmpty()) {
         emit changed();
         return false;
     }
@@ -325,8 +385,14 @@ void FriendGame::createParticipant(const room::Access &access)
 
 void FriendGame::enter(const QString &text)
 {
-    if (state() == Elsewhere || state() == RoomLost)
+    if (state() == Elsewhere)
         return;
+    if (state() == RoomLost) {
+        textProblem_ = tr("Beende zuerst deine unterbrochene Partie. Danach kannst du die Einladung annehmen.");
+        emit textEntered();
+        emit changed();
+        return;
+    }
     textProblem_ = way_ ? way_->enter(text) : QString();
     if (way_ && textProblem_.isEmpty()) {
         problem_.clear();
@@ -349,6 +415,12 @@ void FriendGame::enterAnotherRoom(const QString &text)
         textProblem_ = way_ ? textProblem_ : problem;
         return;
     }
+    if (session_->coversMoves() && session_->isModified()) {
+        textProblem_ = tr("Deine letzte Partie ist noch nicht gespeichert. Speichere sie oder verlasse zuerst den Raum, dann kannst du die Einladung annehmen.");
+        return;
+    }
+    if (asksFirst([this, text] { enter(text); }))
+        return;
     if (state() != Lobby)
         leave();
     begin(std::move(way), false);
@@ -386,7 +458,21 @@ void FriendGame::join()
 
 void FriendGame::resign()
 {
-    if (state() == Playing)
+    if (state() != Playing || isTakenOver())
+        return;
+    resigns_ = true;
+    resignationSent_ = false;
+    update();
+}
+
+// Only the host can end the game, so it is sent again after every interruption until he has.
+void FriendGame::sendResignation()
+{
+    if (state() != Playing)
+        resigns_ = false;
+    if (!isConnected())
+        resignationSent_ = false;
+    else if (resigns_ && !std::exchange(resignationSent_, true))
         participant_->resign();
 }
 
@@ -410,7 +496,7 @@ void FriendGame::claimDraw()
 
 void FriendGame::agreeToRematch()
 {
-    if (state() == Over || state() == Waiting)
+    if (participant_ && (state() == Over || state() == Waiting))
         participant_->agreeToRematch();
 }
 
@@ -435,7 +521,8 @@ void FriendGame::leave()
             return;
         endText_ = isHost_ && !participant_
             ? tr("Der Raum war in dieser App und wurde mit ihr geschlossen. Deshalb hat die Partie kein Ergebnis.")
-            : tr("Du hast die Partie verlassen. Für %1 zählt sie als aufgegeben.").arg(friendName());
+            : counts() ? tr("Du hast die Partie verlassen. Für %1 zählt sie als aufgegeben.").arg(friendName())
+                       : tr("Du hast die Partie verlassen, bevor beide gezogen haben. Sie zählt nicht.");
         if (participant_)
             participant_->leave(); // Ends in update().
         else
@@ -448,31 +535,40 @@ void FriendGame::leave()
     restored_.reset();
     friendName_.clear();
     endText_.clear();
+    keptAs_.clear();
+    keepProblem_.clear();
     shownNumber_ = 0;
     fullSince_.reset();
     session_->endLive();
+    file_ = {};
     updateTimes();
+    updateSteps();
     clock_.stop();
     emit changed();
 }
 
-void FriendGame::close()
-{
-    if (isPlaying())
-        leave();
-    if (!isPlaying())
-        leave();
-}
-
 void FriendGame::openInAnalysis()
 {
-    if (state() != Over || !hasMoves())
+    if (state() != Over)
         return;
     const core::Game game = shownGame();
+    const GameFile file = file_;
     const bool isOnBoard = session_->isLive() ? session_->endLive() : isSameGame(session_->game(), game);
-    if (!isOnBoard)
-        session_->setGame(game);
+    if (!isOnBoard && hasMoves()) {
+        session_->setGame(game, file, true);
+        isAdopting_ = session_->isReplacementPending();
+    }
     emit openedInAnalysis();
+}
+
+void FriendGame::coverAgain()
+{
+    const GameFile file = file_;
+    session_->beginLive([](const core::Move &) { });
+    session_->showLive(shownGame(), std::nullopt);
+    if (!file.url.isEmpty())
+        session_->markSavedTo(file);
+    emit gameBegun();
 }
 
 void FriendGame::dismissProblem()
@@ -497,7 +593,7 @@ void FriendGame::update()
     if (const std::optional<room::PlayerState> state = friendState())
         friendName_ = state->name;
     else if (friendName_.isEmpty() && (game() || restored_))
-        friendName_ = headerOf(shownGame(), room::otherColor(ownColor()));
+        friendName_ = nameOf(shownGame(), room::otherColor(ownColor()));
     if (way_ && way_->isConnected()) {
         answered_ = false;
         problem_.clear();
@@ -511,11 +607,13 @@ void FriendGame::update()
     else if (!interruptedSince_)
         interruptedSince_ = ways_.time->now();
 
+    sendResignation();
     followDrawOffer();
     showGame();
     if (participant_ && !participant_->isPlaying())
         handleEnd();
     updateTimes();
+    updateSteps();
     emit changed();
 }
 
@@ -525,6 +623,12 @@ void FriendGame::handleEnd()
     if (restored_) {
         restored_->game.markAbandoned();
         showGame();
+    }
+    // As long as the seat is stored, the app comes back here after a crash, so nothing gets lost.
+    if (isPlaying()) {
+        if (session_->isModified())
+            file_ = {}; // The user has saved only a part of the game.
+        keepGame();
     }
     saved_.reset();
     lock_->setPlaying(false);
@@ -551,6 +655,26 @@ void FriendGame::handleEnd()
     }
 }
 
+void FriendGame::keepGame()
+{
+    keptAs_.clear();
+    keepProblem_.clear();
+    if (!hasMoves() || !archive_->isEnabled())
+        return;
+    const std::optional<GameFile> file = archive_->add(shownGame());
+    if (!file) {
+        keepProblem_ = tr("Die Partie ließ sich nicht automatisch sichern. Speichere sie selbst, und prüfe die Rechte und den freien Speicher von „%1“.")
+                           .arg(archive_->folder());
+        return;
+    }
+    keptAs_ = file->url.fileName();
+    // A file that the user has chosen during the game still lacks its end, so that one stays unsaved.
+    if (session_->file().url.isEmpty())
+        session_->markSavedTo(*file);
+    file_ = *file;
+    emit gameKept(file->url);
+}
+
 // The room still counts the old connection of this app. It notices within a few seconds.
 bool FriendGame::triesAgain()
 {
@@ -573,12 +697,19 @@ void FriendGame::showGame()
     const bool isRunning = participant_->isPlaying();
     if (game()->number() != shownNumber_) {
         shownNumber_ = game()->number();
-        date_ = QDate::currentDate().toString(QStringLiteral("yyyy.MM.dd"));
+        if (!std::exchange(isResumed_, false)) {
+            const QDateTime now = QDateTime::currentDateTime();
+            date_ = now.toString(QStringLiteral("yyyy.MM.dd"));
+            time_ = now.toString(QStringLiteral("HH:mm:ss"));
+        }
         endText_.clear();
+        keptAs_.clear();
+        keepProblem_.clear();
+        resigns_ = false;
         session_->beginLive([this](const core::Move &move) { participant_->move(move); });
         emit gameBegun();
     }
-    const bool canMove = isRunning && !isTakenOver();
+    const bool canMove = isRunning && !isTakenOver() && !resigns_;
     session_->showLive(shownGame(), canMove ? std::optional(ownColor()) : std::nullopt);
 }
 
@@ -589,6 +720,8 @@ core::Game FriendGame::shownGame() const
     core::Game shown = game()->game();
     if (!date_.isEmpty())
         shown.setHeader("Date", date_.toStdString());
+    if (!time_.isEmpty())
+        shown.setHeader("Time", time_.toStdString());
     if (!participant_->isPlaying() && shown.result() == core::Result::Open)
         shown.markAbandoned();
     return shown;
@@ -603,6 +736,16 @@ void FriendGame::followDrawOffer()
     else if (offered_)
         declinedAt_ = moves;
     offered_ = offers;
+}
+
+void FriendGame::updateSteps()
+{
+    const bool returns = isPlaying() || state() == Over;
+    const QList<RoomStep> steps = way_ ? way_->steps(returns) : QList<RoomStep>();
+    if (steps == steps_)
+        return;
+    steps_ = steps;
+    emit stepsChanged();
 }
 
 void FriendGame::updateTimes()
