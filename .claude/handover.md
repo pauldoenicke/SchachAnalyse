@@ -81,6 +81,7 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Saving:** "Speichern" only overwrites a file if `core::keepsEverything()` proves that nothing gets lost. Keep that rule for every new way to save.
 - **Fonts:** The GitHub machine has other fonts than the computer of the user. Run the tests of `app` with Liberation Sans, DejaVu Sans and a font with high lines such as Adwaita Sans before a push, each alone in its own `FONTCONFIG_FILE`.
 - **Slow machine:** GitHub is much slower than the computer of the user. Before a push, also run all tests once on two cores: `taskset -c 0,1 ctest --test-dir <build> --parallel 4`. Wait for the state that a test needs, never for a rounded text or a fixed time.
+- **Rooms:** libdatachannel with Mbed TLS lets a guest in without a certificate, also in its newest version. `isRightPeer()` refuses that, and `tst_missing_certificate` proves it. The user does not want a report to its developers. Keep both when updating the library.
 - **Never end processes by name** (`pkill stockfish`), the user runs the app at the same time.
 
 ## Decisions by the user
