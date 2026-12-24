@@ -13,8 +13,8 @@
 class Player
 {
 public:
-    Player(SimulatedTime &time, std::unique_ptr<room::RoomHost> &host, QByteArray secret)
-        : m_time(time), m_host(host), m_access{std::move(secret)}
+    Player(SimulatedTime &time, room::TimeSource &device, std::unique_ptr<room::RoomHost> &host, QByteArray secret)
+        : m_time(time), m_device(device), m_host(host), m_access{std::move(secret)}
     {
     }
 
@@ -24,7 +24,7 @@ public:
         participant.reset();
         app = {};
         participant = std::make_unique<room::Participant>(
-            [this] { return dial(); }, m_access, [this] { return app; }, m_time);
+            [this] { return dial(); }, m_access, [this] { return app; }, m_device);
         const auto update = [this] {
             app.analysisLocked = participant->isPlaying() && !cheats;
             m_access.token = participant->isPlaying() ? participant->access().token : QByteArray();
@@ -80,18 +80,19 @@ private:
     }
 
     SimulatedTime &m_time;
+    room::TimeSource &m_device;
     std::unique_ptr<room::RoomHost> &m_host;
     room::Access m_access;
 };
 
-// A room with two apps. The first player has White.
+// A room with two apps. The first player has White and shares the device with the host.
 class TestRoom
 {
 public:
     explicit TestRoom(const std::optional<room::TimeControl> &control = std::nullopt, bool checks = true)
         : host(std::make_unique<room::RoomHost>(
-              room::RoomTerms{room::ColorChoice::White, control, checks}, secret, time)),
-          white(time, host, secret), black(time, host, secret)
+              room::RoomTerms{room::ColorChoice::White, control, checks}, secret, hostDevice)),
+          white(time, hostDevice, host, secret), black(time, guestDevice, host, secret)
     {
     }
 
@@ -122,7 +123,23 @@ public:
         }
     }
 
+    // The connection to the guest breaks and can be made again afterwards.
+    void hostSleeps(room::milliseconds duration)
+    {
+        hostDevice.fallAsleep();
+        white.line->freeze();
+        black.line->freeze();
+        black.reachesHost = false;
+        time.advance(duration);
+        hostDevice.wakeUp();
+        white.line->thaw();
+        black.line->cut();
+        black.reachesHost = true;
+    }
+
     SimulatedTime time;
+    Device hostDevice{time};
+    Device guestDevice{time};
     const QByteArray secret = room::createSecret();
     std::unique_ptr<room::RoomHost> host;
     Player white;

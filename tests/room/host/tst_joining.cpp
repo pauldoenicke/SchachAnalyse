@@ -83,7 +83,9 @@ private slots:
     void limitsStrangers();
     void seatOfAwayPlayerIsFreeWithoutGame();
     void nobodyTakesSeatDuringGame();
-    void newOpponentNeedsRematch();
+    void joinsAfterGame_data();
+    void joinsAfterGame();
+    void newestConnectionKeepsTheSeat();
     void tellsWhenTheRoomCloses();
     void reportsHostThatCannotBeReached();
     void losesConnectionBeforeJoining();
@@ -142,7 +144,7 @@ void TestJoining::colors()
 void TestJoining::refusesWrongSecret()
 {
     TestRoom room;
-    Player guest(room.time, room.host, createSecret());
+    Player guest(room.time, room.time, room.host, createSecret());
     guest.join("Eve");
     room.settle();
     QCOMPARE(guest.state(), State::Closed);
@@ -175,7 +177,7 @@ void TestJoining::refusesThird()
 {
     TestRoom room;
     room.begin();
-    Player third(room.time, room.host, room.secret);
+    Player third(room.time, room.time, room.host, room.secret);
     third.join("Eve");
     room.settle();
     QCOMPARE(third.participant->problem(), RoomProblem::RoomFull);
@@ -298,7 +300,7 @@ void TestJoining::seatOfAwayPlayerIsFreeWithoutGame()
     TestRoom room;
     room.white.join("Anna");
     room.settle();
-    Player guest(room.time, room.host, room.secret);
+    Player guest(room.time, room.time, room.host, room.secret);
     guest.join("Ben");
     guest.line->cut(); // before the first game
     room.settle();
@@ -316,7 +318,7 @@ void TestJoining::nobodyTakesSeatDuringGame()
     room.black.participant.reset();
     room.settle();
     QVERIFY(room.white.participant->opponentAway().has_value());
-    Player third(room.time, room.host, room.secret);
+    Player third(room.time, room.time, room.host, room.secret);
     third.join("Eve");
     room.settle();
     QCOMPARE(third.participant->problem(), RoomProblem::RoomFull);
@@ -326,19 +328,36 @@ void TestJoining::nobodyTakesSeatDuringGame()
     QVERIFY(room.white.participant->isPlaying());
 }
 
-void TestJoining::newOpponentNeedsRematch()
+void TestJoining::joinsAfterGame_data()
 {
+    QTest::addColumn<bool>("leaves");
+    QTest::newRow("after leaving") << true;
+    QTest::newRow("after closing the app") << false;
+}
+
+void TestJoining::joinsAfterGame()
+{
+    QFETCH(bool, leaves);
     TestRoom room;
     room.begin();
-    room.black.participant->leave();
+    room.play({"e2e4", "e7e5"});
+    room.white.participant->resign();
     room.settle();
-    QCOMPARE(room.white.end(), (GameEnd{EndReason::Resignation, core::Color::Black}));
-    QVERIFY(!room.white.participant->players()[1]);
+    if (leaves)
+        room.black.participant->leave();
+    else
+        room.black.participant.reset();
+    room.settle();
     room.black.join("Cleo");
     room.settle();
-    // Whoever looks at the last game is not interrupted.
+    // The last game belongs to those who played it, and whoever looks at it is not interrupted.
+    QCOMPARE(room.black.state(), State::Joined);
+    QVERIFY(!room.black.participant->game());
+    QVERIFY(!room.black.participant->fairPlayReport());
     QVERIFY(!room.white.participant->isPlaying());
-    QCOMPARE(room.black.end(), room.white.end());
+    QCOMPARE(movesPlayed(room.white.game()), 2);
+    QCOMPARE(room.white.game().header("Black"), std::string_view("Ben"));
+
     room.white.participant->agreeToRematch();
     room.settle();
     QVERIFY(room.black.participant->players()[0]->wantsRematch);
@@ -347,6 +366,31 @@ void TestJoining::newOpponentNeedsRematch()
     QVERIFY(room.white.participant->isPlaying() && room.black.participant->isPlaying());
     QCOMPARE(room.black.color(), core::Color::White);
     QCOMPARE(room.black.game().header("White"), std::string_view("Cleo"));
+    room.play({"e2e4", "e7e5"});
+    QCOMPARE(room.white.state(), State::Joined);
+}
+
+void TestJoining::newestConnectionKeepsTheSeat()
+{
+    TestRoom room;
+    room.begin();
+    room.play({"e2e4"});
+    // The app comes back, but its message is still on the way when it is started once more.
+    room.black.delay = 100ms;
+    room.black.line->cut();
+    room.time.advance(1150ms);
+    const std::shared_ptr<MemoryLine> slow = room.black.line;
+    slow->setDelay(4s);
+    room.time.advance(60ms);
+    QCOMPARE(slow->sent[0].size(), 1);
+    room.black.delay = 0ms;
+    room.black.start();
+    room.settle();
+    QCOMPARE(room.black.state(), State::Joined);
+    room.time.advance(5s);
+    QCOMPARE(room.black.state(), State::Joined);
+    QVERIFY(!room.white.participant->opponentAway());
+    room.play({"e7e5"});
 }
 
 void TestJoining::tellsWhenTheRoomCloses()

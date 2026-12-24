@@ -15,7 +15,8 @@ namespace {
 
 // By the rule of 75 moves, no game is longer.
 constexpr int kMostMoves = 18'000;
-constexpr qint64 kLongestTime = std::numeric_limits<qint32>::max(); // 24 days
+constexpr int kMostGames = 1'000'000; // in one room
+constexpr qint64 kLongestTime = 366LL * 24 * 60 * 60 * 1000; // a year
 constexpr qint64 kMostChecks = std::numeric_limits<qint32>::max();
 
 template<typename Value>
@@ -39,6 +40,7 @@ constexpr Name<EndReason> kEndReasons[] = {
     {EndReason::Resignation, u"resignation"},
     {EndReason::Time, u"time"},
     {EndReason::Abandoned, u"abandoned"},
+    {EndReason::Aborted, u"aborted"},
 };
 
 constexpr Name<Refusal> kRefusals[] = {
@@ -176,7 +178,8 @@ QJsonObject toJson(const GameState &game)
     QJsonArray moves;
     for (const std::string &move : game.moves)
         moves.append(QString::fromStdString(move));
-    QJsonObject object{{"number", game.number}, {"white", game.white}, {"from", game.from}, {"moves", moves}};
+    QJsonObject object{{"number", game.number}, {"white", game.white}, {"from", game.from}, {"moves", moves},
+                       {"names", QJsonArray{game.names[0], game.names[1]}}};
     if (game.clock) {
         QJsonArray left;
         for (const milliseconds time : game.left)
@@ -197,7 +200,7 @@ std::optional<GameState> readGame(Fields &fields, QStringView field)
         return std::nullopt;
     Fields part(fields.value(field));
     GameState game;
-    game.number = static_cast<int>(part.number(u"number", 1, std::numeric_limits<int>::max()));
+    game.number = static_cast<int>(part.number(u"number", 1, kMostGames));
     game.white = static_cast<int>(part.number(u"white", 0, 1));
     game.from = static_cast<int>(part.number(u"from", 0, kMostMoves));
     const QJsonArray moves = part.list(u"moves");
@@ -207,6 +210,10 @@ std::optional<GameState> readGame(Fields &fields, QStringView field)
         // Not a string gives an empty text. That is no move either.
         game.moves.push_back(move.toString().left(6).toStdString());
     }
+    const QJsonArray names = part.list(u"names");
+    game.names = {names.at(0).toString(), names.at(1).toString()};
+    if (names.size() != 2 || !isNickname(game.names[0]) || !isNickname(game.names[1]))
+        part.fail();
     game.clock = readClock(part, u"clock");
     if (game.clock) {
         game.left = readTimes(part, u"left");

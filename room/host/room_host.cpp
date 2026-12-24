@@ -35,9 +35,9 @@ RoomHost::RoomHost(const RoomTerms &terms, const QByteArray &secret, TimeSource 
 RoomHost::~RoomHost()
 {
     for (const std::unique_ptr<Link> &link : m_links) {
-        link->connection->disconnect(this);
         if (!link->refused)
             link->connection->send(writeHostMessage(Refused{Refusal::RoomClosed}));
+        discard(std::move(link->connection));
     }
 }
 
@@ -49,7 +49,7 @@ void RoomHost::add(std::unique_ptr<Connection> connection)
     if (std::count_if(m_links.begin(), m_links.end(), isStranger) >= kMostStrangers)
         drop(std::find_if(m_links.begin(), m_links.end(), isStranger)->get());
 
-    m_links.push_back(std::make_unique<Link>(Link{std::move(connection), m_now, m_now}));
+    m_links.push_back(std::make_unique<Link>(Link{++m_linkCount, std::move(connection), m_now, m_now}));
     Link *link = m_links.back().get();
     connect(link->connection.get(), &Connection::received, this,
             [this, link](const QByteArray &bytes) { receive(link, bytes); });
@@ -68,12 +68,24 @@ void RoomHost::add(std::unique_ptr<Connection> connection)
 void RoomHost::readTime()
 {
     const milliseconds now = m_time.now();
-    if (m_alarmAt && now - m_slept > *m_alarmAt + kLateAlarm) {
-        m_slept += now - m_realNow;
-        stateChanged(); // The participants have let their clocks run on.
-    }
+    const milliseconds pause = now - m_realNow;
+    const bool slept = m_alarmAt && now - m_slept > *m_alarmAt + kLateAlarm;
+    if (slept)
+        m_slept += pause;
     m_realNow = now;
     m_now = now - m_slept;
+    if (!slept)
+        return;
+    for (std::optional<Seat> &seat : m_seats) {
+        if (seat)
+            seat->hostSlept = true;
+    }
+    if (m_referee)
+        m_referee->addSleep(pause);
+    // By now the other player has given up, and it was not their fault.
+    if (isPlaying() && pause >= kAbsenceLimit)
+        m_game->abandon(std::nullopt, m_now);
+    stateChanged(); // The participants have let their clocks run on.
 }
 
 void RoomHost::receive(Link *link, const QByteArray &bytes)
@@ -83,9 +95,13 @@ void RoomHost::receive(Link *link, const QByteArray &bytes)
     readTime();
     link->heardAt = m_now;
     checkTimes();
-    if (link->seat && m_seats[*link->seat]->awaySince) {
-        m_seats[*link->seat]->awaySince.reset();
-        stateChanged();
+    if (link->seat) {
+        Seat &seat = *m_seats[*link->seat];
+        seat.hostSlept = false;
+        if (seat.awaySince) {
+            seat.awaySince.reset();
+            stateChanged();
+        }
     }
 
     const std::optional<PlayerMessage> message = readPlayerMessage(bytes);
@@ -101,19 +117,20 @@ void RoomHost::receive(Link *link, const QByteArray &bytes)
 void RoomHost::drop(Link *link)
 {
     standUp(link);
-    link->connection->disconnect(this);
-    // The connection may be the sender of the signal that led here.
-    link->connection.release()->deleteLater();
+    discard(std::move(link->connection));
     std::erase_if(m_links, [link](const std::unique_ptr<Link> &other) { return other.get() == link; });
 }
 
 void RoomHost::handle(Link *link, const Join &join)
 {
     const std::variant<int, Refusal> seat = seatFor(join);
-    if (const int *number = std::get_if<int>(&seat))
-        sitDown(link, *number);
-    else
+    const int *number = std::get_if<int>(&seat);
+    if (!number)
         refuse(link, std::get<Refusal>(seat));
+    else if (link->number < m_seats[*number]->newestLink)
+        refuse(link, Refusal::Replaced); // It took longer than the next connection of the same player.
+    else
+        sitDown(link, *number);
 }
 
 std::variant<int, Refusal> RoomHost::seatFor(const Join &join)
@@ -157,7 +174,9 @@ void RoomHost::sitDown(Link *link, int number)
     }
     link->seat = number;
     seat.link = link;
+    seat.newestLink = link->number;
     seat.awaySince.reset();
+    seat.hostSlept = false;
     seat.movesSent = 0;
     seat.reportSent = false;
     send(link, Joined{seat.token, number});
@@ -277,8 +296,8 @@ void RoomHost::checkTimes()
     for (int seat = 0; seat < 2 && isPlaying(); ++seat) {
         if (!m_seats[seat]->awaySince || m_now - *m_seats[seat]->awaySince < kAbsenceLimit)
             continue;
-        const bool bothAway = m_seats[1 - seat]->awaySince.has_value();
-        m_game->abandon(bothAway ? std::nullopt : std::optional(colorOf(seat)), m_now);
+        const bool isOwnFault = !m_seats[1 - seat]->awaySince && !m_seats[seat]->hostSlept;
+        m_game->abandon(isOwnFault ? std::optional(colorOf(seat)) : std::nullopt, m_now);
         stateChanged();
     }
 }
@@ -311,12 +330,14 @@ void RoomHost::startGameIfReady()
         m_whiteSeat = firstIsWhite ? 0 : 1;
     }
     ++m_gameNumber;
+    m_names = {m_seats[m_whiteSeat]->name, m_seats[1 - m_whiteSeat]->name};
     m_game.emplace(m_terms.timeControl);
     m_report.reset();
     if (m_terms.fairPlayChecks)
         m_referee.emplace(m_now);
     for (std::optional<Seat> &seat : m_seats) {
         seat->wantsRematch = false;
+        seat->hasPlayed = true;
         seat->movesSent = 0;
         seat->reportSent = false;
     }
@@ -340,7 +361,7 @@ void RoomHost::sendNews()
             sendState(number);
         if (asks)
             send(seat.link, m_referee->ask(colorOf(number), *m_game, m_now));
-        if (m_report && !seat.reportSent)
+        if (m_report && seat.hasPlayed && !seat.reportSent)
             send(seat.link, *m_report);
         seat.reportSent = m_report.has_value();
     }
@@ -362,7 +383,7 @@ void RoomHost::sendState(int receiver)
         }
     }
     Seat &seat = *m_seats[receiver];
-    if (m_game) {
+    if (m_game && seat.hasPlayed) {
         const core::Game &game = m_game->game();
         GameState news{m_gameNumber, m_whiteSeat, seat.movesSent};
         for (std::size_t i = static_cast<std::size_t>(seat.movesSent) + 1; i < game.mainLine().size(); ++i) {
@@ -375,6 +396,7 @@ void RoomHost::sendState(int receiver)
             news.clock = m_game->clock()->left(m_now);
         news.drawOffer = m_game->drawOffer();
         news.end = m_game->end();
+        news.names = m_names;
         seat.movesSent = movesPlayed(game);
         state.game = std::move(news);
     }

@@ -21,7 +21,8 @@ enum class EndReason {
     DrawAgreement,
     Resignation,
     Time,
-    Abandoned, // The loser was away for too long. Without a loser, both were.
+    Abandoned, // The loser was away for too long. Without a loser, both were, or the device of the host was asleep.
+    Aborted, // Somebody resigned, left or was away before both had made a move. Has neither loser nor result.
 };
 
 struct GameEnd
@@ -34,6 +35,8 @@ struct GameEnd
 };
 
 int movesPlayed(const core::Game &game);
+// Before that, nobody can lose except by time.
+bool haveBothMoved(const core::Game &game);
 const core::Position &lastPosition(const core::Game &game);
 
 // Has the last move ended the game by itself?
@@ -41,8 +44,8 @@ std::optional<GameEnd> endOnBoard(const core::Game &game);
 // What the player to move may claim right now. Empty if nothing.
 std::optional<GameEnd> claimableDraw(const core::Game &game);
 
-// Out of time or away is a draw if the opponent has too little material to win. If both were away, the result stays
-// open.
+// Out of time or away is a draw if the opponent has too little material to win. Without a loser, it stays open after
+// Abandoned and Aborted.
 core::Result resultOf(const GameEnd &end, const core::Position &last);
 
 // Is that a possible state of this game? Whether somebody has resigned cannot be seen on the board, but a wrong mate

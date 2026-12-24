@@ -129,13 +129,14 @@ struct GameState
     std::optional<ClockTimes> clock = std::nullopt; // now
     std::optional<core::Color> drawOffer = std::nullopt; // who offers
     std::optional<GameEnd> end = std::nullopt;
+    std::array<QString, 2> names = {}; // by color. A player may have left the room since then.
 };
 
 // Comes after every change and when a participant returns.
 struct RoomState
 {
     std::array<std::optional<PlayerState>, 2> players; // by seat
-    std::optional<GameState> game = std::nullopt; // the running or last one
+    std::optional<GameState> game = std::nullopt; // the running or last one in which the receiver has played
 };
 
 struct MoveRejected

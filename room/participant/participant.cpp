@@ -44,6 +44,11 @@ Participant::Participant(Dial dial, const Access &access, AppStatusReader app, T
     connectToHost();
 }
 
+Participant::~Participant()
+{
+    dropConnection();
+}
+
 Participant::State Participant::state() const
 {
     if (m_closed)
@@ -211,10 +216,9 @@ bool Participant::follow(const GameState &state)
     if (!m_game || state.number != m_game->number()) {
         const bool isPossible = !m_game
             || (m_game->end() && state.number == m_game->number() + 1 && color != m_game->ownColor());
-        if (!isPossible || !m_players[0] || !m_players[1])
+        if (!isPossible)
             return false;
-        const std::array<QString, 2> names{m_players[state.white]->name, m_players[1 - state.white]->name};
-        m_game.emplace(state.number, color, names, m_greeting->timeControl, m_isResuming);
+        m_game.emplace(state.number, color, state.names, m_greeting->timeControl, m_isResuming);
         m_report.reset();
         m_witness.beginGame();
     }
@@ -272,9 +276,7 @@ void Participant::dropConnection()
 {
     if (!m_connection)
         return;
-    m_connection->disconnect(this);
-    // It may be the sender of the signal that led here.
-    m_connection.release()->deleteLater();
+    discard(std::move(m_connection));
     m_phase = Phase::Dialing;
     m_isSilent = false;
 }

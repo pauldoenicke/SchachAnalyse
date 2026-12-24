@@ -432,11 +432,12 @@ How two apps find each other and what an invitation looks like is not part of `r
 
 **Protocol:** Every message is a JSON object with the field `type`. Reading is strict: a message that is too long, incomplete, unknown or out of range is invalid, and so is one at the wrong time. Then the host refuses the connection, or the participant leaves the room. The first message is the greeting of the host with its version, the time control, and whether there are checks. If the version differs, the participant says which of the two apps is too old, and does not send the secret. Every change of a message needs a new `kProtocolVersion`.
 
-**Joining:** A participant shows the greeting and waits for `join()`. The host compares the secret in constant time. After ten wrong ones nobody can join any more, except for players who already have a seat. A third player is refused. If the connection breaks at the very moment of joining, before the token has arrived, the seat of the second player is only free again once the game has ended by absence. The first game begins when both seats are taken, every further one when both want a rematch, with changed colors.
+**Joining:** A participant shows the greeting and waits for `join()`. The host compares the secret in constant time. After ten wrong ones nobody can join any more, except for players who already have a seat. A third player is refused. So is a player who joins again while the host has not noticed yet that the old connection is gone, which takes up to 15 seconds. If the connection breaks at the very moment of joining, before the token has arrived, the seat of the second player is only free again once the game has ended by absence. The first game begins when both seats are taken, every further one when both want a rematch, with changed colors. Whoever joins after a game sees nothing of it, because it belongs to those who played it. Only somebody who comes back with a token still learns how it ended.
 
 **Rules of the game**
 
 - The clocks start with the first move of White, which is free and gets no increment. A move that arrives at zero is too late. Out of time is a draw if the opponent has too little material to checkmate. The time that a message needs counts as time to think.
+- Resigning, leaving or staying away before both have made a move ends the game as `Aborted`, without a loser and without a result. Running out of time counts as always.
 - An offer of a draw is declined by the next move of the opponent. A move of the player who offers does not take it back. Two offers at the same time are an agreement.
 - Threefold repetition and 50 moves need a claim by the player to move.
 - Moves show at once and are taken back if the host refuses them. After a lost connection an unconfirmed move is sent again.
@@ -448,14 +449,16 @@ How two apps find each other and what an invitation looks like is not part of `r
 |---|---|
 | Nothing heard for 15 seconds, or connection lost | The player counts as away. The clock goes on, because otherwise pulling the plug would be free time to think |
 | Nothing heard for 60 seconds | The connection is given up and a new one is made |
-| Back within 5 minutes | Same seat by a token, complete state |
+| Back within 5 minutes | Same seat by a token, complete state. A connection that is older than the last one of the player cannot take the seat |
 | Away for 5 minutes | The game is lost, as with time. If both are away, it ends without a result |
 | Host cannot be reached for 5:15 minutes | The participant gives up its seat for good. The game stays without a result, because nobody knows it |
-| The device of the host was asleep | The time of the game stood still, because nobody could move |
+| The device of the host was asleep | The time of the game stood still, because nobody could move. A player who does not come back afterwards does not lose, the game ends without a result. After 5 minutes of sleep it does so at once, because the other player has given up by then |
 
 The limit of 5 minutes is long enough for a restart of a router or an app, or for a new exchange of invitation texts, and also ends games without a clock.
 
-**Lock:** `Participant::isPlaying()` is the only thing that decides whether engine, evaluation, coach and other games are locked. It ends when the host reports the end, or when the participant gives up its seat. That is safe because the token is deleted at the same time: whoever may analyze cannot make a move in that game any more, and the host counts the player as away. So a player whose opponent or host has disappeared can wait or leave at once with `leave()`. After a restart of the app, the lock is on from the first moment, because the app stores `access()` during a game. Only the host can end it earlier. Starting the app again and again only makes it longer. If a second window takes over the seat with the stored `access()`, the first one stays locked, because the game goes on. The room itself ends with the app of its host.
+**One window for a seat:** The token is all that leads back to a seat, and `room/` cannot see other windows. If two windows hold the same token, and one of them leaves while it is not connected, it unlocks, although the other one can still play. So the app has to make sure that only one window at a time has a `Participant` with a token, for example with a lock file next to the stored `access()`, and that it takes the token only from there.
+
+**Lock:** `Participant::isPlaying()` is the only thing that decides whether engine, evaluation, coach and other games are locked. It ends when the host reports the end, or when the participant gives up its seat. That is safe because the token is deleted at the same time: whoever may analyze cannot make a move in that game any more (with one window for a seat, see above), and the host counts the player as away. So a player whose opponent or host has disappeared can wait or leave at once with `leave()`. After a restart of the app, the lock is on from the first moment, because the app stores `access()` during a game. Only the host can end it earlier. Starting the app again and again only makes it longer. If a second window takes over the seat with the stored `access()`, the first one stays locked, because the game goes on. The room itself ends with the app of its host.
 
 #### Fair play checks
 
@@ -480,8 +483,9 @@ The limit of 5 minutes is long enough for a restart of a router or an app, or fo
 `Connection` promises only one thing: messages arrive complete and in order. To use another way, for example a data channel of WebRTC, a WebSocket or TCP:
 
 1. Derive a class from `Connection`. Emit `opened()`, `received()` and `lost()`, never from within `send()`. Report `lost()` if an attempt fails or the connection is gone for good. Short interruptions that the implementation repairs itself need no signal.
-2. Encrypt it, and make sure that it leads to the host of the invitation, for example with the fingerprint of its certificate. The secret and the tokens are sent through it.
-3. Give every incoming connection to `RoomHost::add()`, and a function that makes a new connection to `Participant`. The participant calls it again after a loss. It may take any time, for example until the user has passed on another text. The player in the app of the host needs a connection as well, a simple one within the process.
+2. The object is deleted with `deleteLater()`, so it lives until control returns to the event loop, even if the user interface deletes a `Participant` or a `RoomHost` within one of its signals.
+3. Encrypt it, and make sure that it leads to the host of the invitation, for example with the fingerprint of its certificate. The secret and the tokens are sent through it.
+4. Give every incoming connection to `RoomHost::add()`, and a function that makes a new connection to `Participant`. The participant calls it again after a loss. It may take any time, for example until the user has passed on another text. The player in the app of the host needs a connection as well, a simple one within the process.
 
 If a new connection needs an exchange of texts between the players, that has to happen within the 5 minutes. A connection that recovers by itself after a change of the network is therefore better.
 

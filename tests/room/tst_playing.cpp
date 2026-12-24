@@ -4,6 +4,7 @@
 
 #include "core/notation/pgn_reader.h"
 #include "core/notation/pgn_writer.h"
+#include "room/protocol/timing.h"
 
 using namespace room;
 using namespace std::chrono_literals;
@@ -30,6 +31,8 @@ private slots:
     void endsOnTheBoard();
     void rematchNeedsBoth();
     void leavingLosesTheGame();
+    void nobodyLosesBeforeBothHaveMoved_data();
+    void nobodyLosesBeforeBothHaveMoved();
     void ignoresActionsWithoutGame();
 };
 
@@ -112,7 +115,7 @@ void TestPlaying::takesBackRefusedMove()
         host->send(R"({"type":"greeting","version":1,"checks":false})");
         host->send("{\"type\":\"joined\",\"seat\":0,\"token\":\"" + createSecret() + "\"}");
         host->send(R"({"type":"state","players":[{"name":"Anna","rematch":false},{"name":"Ben","rematch":false}],)"
-                   R"("game":{"number":1,"white":0,"from":0,"moves":[]}})");
+                   R"("game":{"number":1,"white":0,"from":0,"moves":[],"names":["Anna","Ben"]}})");
     });
     time.advance(0s);
     QVERIFY(participant.isPlaying());
@@ -202,14 +205,14 @@ void TestPlaying::moveMeetsResignation()
 {
     TestRoom room;
     room.begin();
-    room.play({"e2e4"});
+    room.play({"e2e4", "e7e5", "g1f3"});
     room.black.line->setDelay(100ms);
-    QVERIFY(room.black.move("e7e5"));
+    QVERIFY(room.black.move("b8c6"));
     room.white.participant->resign(); // arrives before the move
     room.time.advance(300ms);
     for (const Player *player : {&room.white, &room.black}) {
         QCOMPARE(player->end(), (GameEnd{EndReason::Resignation, Color::White}));
-        QCOMPARE(movesPlayed(player->game()), 1);
+        QCOMPARE(movesPlayed(player->game()), 3);
     }
 }
 
@@ -320,7 +323,7 @@ void TestPlaying::leavingLosesTheGame()
 {
     TestRoom room;
     room.begin();
-    room.play({"e2e4"});
+    room.play({"e2e4", "e7e5"});
     room.black.participant->leave();
     QCOMPARE(room.black.state(), Participant::State::Closed);
     QVERIFY(!room.black.participant->problem());
@@ -330,6 +333,56 @@ void TestPlaying::leavingLosesTheGame()
     room.settle();
     QCOMPARE(room.white.end(), (GameEnd{EndReason::Resignation, Color::Black}));
     room.black.participant->leave(); // Nothing happens any more.
+}
+
+void TestPlaying::nobodyLosesBeforeBothHaveMoved_data()
+{
+    QTest::addColumn<int>("moves");
+    QTest::newRow("no move") << 0;
+    QTest::newRow("only White") << 1;
+}
+
+void TestPlaying::nobodyLosesBeforeBothHaveMoved()
+{
+    QFETCH(int, moves);
+    const auto verify = [](const Player &player) {
+        QVERIFY(!player.participant->isPlaying());
+        QCOMPARE(player.end(), GameEnd{EndReason::Aborted});
+        QCOMPARE(player.game().result(), Result::Open);
+        QVERIFY(!player.game().isFinished());
+    };
+    enum { Resign, Leave, StayAway };
+    for (const int way : {Resign, Leave, StayAway}) {
+        TestRoom room;
+        room.begin();
+        if (moves)
+            room.play({"e2e4"});
+        if (way == Resign) {
+            room.black.participant->resign();
+        } else if (way == Leave) {
+            room.black.participant->leave();
+        } else {
+            room.black.line->cut();
+            room.black.reachesHost = false;
+            room.time.advance(kAbsenceLimit);
+        }
+        room.settle();
+        verify(room.white);
+        if (way != Resign)
+            continue;
+        verify(room.black);
+        room.white.participant->agreeToRematch();
+        room.black.participant->agreeToRematch();
+        room.settle();
+        QVERIFY(room.white.participant->isPlaying() && room.black.participant->isPlaying());
+    }
+    // The clock counts as always.
+    TestRoom room(TimeControl{60s});
+    room.begin();
+    room.play({"e2e4"});
+    room.time.advance(60s);
+    QCOMPARE(room.white.end(), (GameEnd{EndReason::Time, Color::Black}));
+    QCOMPARE(room.white.game().result(), Result::WhiteWins);
 }
 
 void TestPlaying::ignoresActionsWithoutGame()
@@ -354,7 +407,7 @@ void TestPlaying::ignoresActionsWithoutGame()
     QVERIFY(room.white.participant->isPlaying());
     room.white.participant->resign();
     room.settle();
-    const GameEnd end{EndReason::Resignation, Color::White};
+    const GameEnd end{EndReason::Aborted};
     tryEverything(*room.black.participant);
     QVERIFY(!room.white.move("e2e4"));
     QCOMPARE(room.black.end(), end);

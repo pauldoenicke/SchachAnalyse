@@ -99,7 +99,17 @@ void FairPlayReferee::check(core::Color color, const CheckAnswer &answer, const 
 void FairPlayReferee::excuse(core::Color player, milliseconds now)
 {
     for (Question &question : of(player).open)
-        question.excused = now - question.askedAt < kAnswerLimit;
+        question.excused = question.excused || now - question.askedAt < kAnswerLimit;
+}
+
+void FairPlayReferee::addSleep(milliseconds duration)
+{
+    for (Player &player : m_players) {
+        for (Question &question : player.open) {
+            question.askedAt -= duration;
+            question.excused = true;
+        }
+    }
 }
 
 void FairPlayReferee::forgetQuestions(core::Color color, milliseconds now)

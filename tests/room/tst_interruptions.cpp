@@ -38,6 +38,10 @@ private slots:
     void secondAppTakesOver();
     void guestSleeps();
     void hostSleeps();
+    void hostSleepsForLong_data();
+    void hostSleepsForLong();
+    void guestDoesNotComeBackAfterSleepOfHost();
+    void opponentLeftWhileAway();
 };
 
 void TestInterruptions::comesBackBeforeTheGame()
@@ -236,7 +240,7 @@ void TestInterruptions::absenceEndsTheGame()
 {
     TestRoom room;
     room.begin();
-    room.play({"e2e4"});
+    room.play({"e2e4", "e7e5"});
     room.black.reachesHost = false;
     room.black.line->cut();
     room.time.advance(kAbsenceLimit - 1ms);
@@ -278,7 +282,7 @@ void TestInterruptions::bothAway()
 {
     TestRoom room;
     room.begin();
-    room.play({"e2e4"});
+    room.play({"e2e4", "e7e5"});
     room.black.line->cut();
     room.black.reachesHost = false;
     room.time.advance(1min);
@@ -317,7 +321,7 @@ void TestInterruptions::startsAgainAfterTheEnd()
 {
     TestRoom room;
     room.begin();
-    room.play({"e2e4"});
+    room.play({"e2e4", "e7e5"});
     room.black.line->cut();
     room.white.participant->resign();
     room.settle();
@@ -365,7 +369,7 @@ void TestInterruptions::leavesWhileInterrupted()
 {
     TestRoom room;
     room.begin();
-    room.play({"e2e4"});
+    room.play({"e2e4", "e7e5"});
     room.black.line->cut();
     room.settle();
     room.black.participant->leave();
@@ -437,7 +441,7 @@ void TestInterruptions::hostSleeps()
     room.begin();
     room.play({"e2e4"});
     room.time.advance(10s);
-    room.time.sleep(5min);
+    room.time.sleep(4min);
     room.time.advance(1s);
     // Nobody could move in the meantime, so nobody loses.
     for (const Player *player : {&room.white, &room.black}) {
@@ -447,6 +451,70 @@ void TestInterruptions::hostSleeps()
     room.time.advance(10s);
     room.play({"e7e5"});
     QCOMPARE(room.white.clock(Color::Black), room.black.clock(Color::Black));
+}
+
+void TestInterruptions::hostSleepsForLong_data()
+{
+    QTest::addColumn<int>("minutes");
+    QTest::newRow("the guest comes back") << 4;
+    QTest::newRow("the guest has given up") << 6;
+}
+
+void TestInterruptions::hostSleepsForLong()
+{
+    QFETCH(int, minutes);
+    TestRoom room;
+    room.begin();
+    room.play({"e2e4", "e7e5"});
+    room.time.advance(3s);
+    room.hostSleeps(std::chrono::minutes(minutes));
+    room.time.advance(15s);
+    if (minutes == 4) {
+        QCOMPARE(room.black.state(), State::Joined);
+        room.play({"g1f3", "b8c6"});
+        // From now on, being away is the own fault again.
+        room.black.line->cut();
+        room.black.reachesHost = false;
+        room.time.advance(kAbsenceLimit);
+        QCOMPARE(room.white.end(), (GameEnd{EndReason::Abandoned, Color::Black}));
+        return;
+    }
+    QCOMPARE(room.black.participant->problem(), RoomProblem::HostUnreachable);
+    QCOMPARE(room.black.game().result(), Result::Open);
+    QCOMPARE(room.white.end(), GameEnd{EndReason::Abandoned});
+    QCOMPARE(room.white.game().result(), Result::Open);
+}
+
+void TestInterruptions::guestDoesNotComeBackAfterSleepOfHost()
+{
+    // The guest had only a few seconds left when the host woke up.
+    TestRoom room;
+    room.begin();
+    room.play({"e2e4", "e7e5"});
+    room.hostSleeps(kAbsenceLimit - 10s);
+    room.black.reachesHost = false;
+    room.time.advance(kAbsenceLimit + 1s);
+    QCOMPARE(room.black.participant->problem(), RoomProblem::HostUnreachable);
+    QCOMPARE(room.white.end(), GameEnd{EndReason::Abandoned});
+}
+
+void TestInterruptions::opponentLeftWhileAway()
+{
+    TestRoom room;
+    room.begin();
+    room.play({"e2e4", "e7e5"});
+    room.black.line->cut();
+    room.white.participant->leave();
+    room.settle();
+    room.white.join("Cleo"); // already somebody else in the other seat
+    room.settle();
+    room.black.start();
+    room.settle();
+    QCOMPARE(room.black.state(), State::Joined);
+    QCOMPARE(room.black.end(), (GameEnd{EndReason::Resignation, Color::White}));
+    QCOMPARE(room.black.game().header("White"), std::string_view("Anna"));
+    QVERIFY(room.black.participant->fairPlayReport().has_value());
+    QVERIFY(!room.white.participant->game());
 }
 
 QTEST_GUILESS_MAIN(TestInterruptions)

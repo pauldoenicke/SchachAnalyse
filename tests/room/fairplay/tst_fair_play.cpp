@@ -38,6 +38,7 @@ private slots:
     void answerForOtherPlayer();
     void lateAndMissingAnswers();
     void lostConnectionIsNoHint();
+    void sleepOfTheHostIsNoHint();
     void huge();
     void digestDependsOnEverything();
     void nonsenseNeverEndsTheGame();
@@ -358,9 +359,11 @@ void TestFairPlay::lostConnectionIsNoHint()
     Fixture test;
     const CheckQuestion question = test.referee.ask(Color::White, test.game, 0s);
     test.referee.excuse(Color::White, 15s);
+    test.referee.excuse(Color::White, 35s); // heard for a moment and away again
     test.referee.check(Color::White, answerTo(question, test.game, 0s), test.game, 50s); // arrives after all
     test.referee.ask(Color::White, test.game, 50s);
     test.referee.excuse(Color::White, 65s);
+    test.referee.excuse(Color::White, 85s);
     test.referee.forgetQuestions(Color::White, 110s);
     test.referee.ask(Color::Black, test.game, 100s);
     test.referee.forgetQuestions(Color::Black, 110s);
@@ -369,6 +372,20 @@ void TestFairPlay::lostConnectionIsNoHint()
     QVERIFY(!hasHints(report.players[0]));
     QCOMPARE(report.players[0].late, 1);
     verifyClean(report.players[1]);
+}
+
+void TestFairPlay::sleepOfTheHostIsNoHint()
+{
+    // The time of the host stands still, but the app has let the clock run on for three seconds before its answer.
+    Fixture test;
+    CheckAnswer answer = answerTo(test.referee.ask(Color::White, test.game, 10s), test.game, 10s);
+    (*answer.clock)[0] -= 3s;
+    test.referee.ask(Color::Black, test.game, 10s);
+    test.referee.addSleep(40s);
+    test.referee.check(Color::White, answer, test.game, 10s);
+    const FairPlayReport report = test.referee.finish(11s);
+    QVERIFY(!hasHints(report.players[0]));
+    QVERIFY(!hasHints(report.players[1]));
 }
 
 void TestFairPlay::huge()

@@ -55,8 +55,10 @@ void TestJsonFormat::keepsPlayerMessages()
 void TestJsonFormat::keepsHostMessages()
 {
     GameState clocked{2, 1, 3, {"e2e4", "e7e5"}, {1s, 2s}, ClockTimes{3s, 4s}, Color::Black};
+    clocked.names = {"Anna", "Ben"};
     RoomState running{{PlayerState{"Anna"}, PlayerState{"Ben", 5s, true}}, clocked};
     RoomState ended{{PlayerState{"Anna"}, std::nullopt}, GameState{}};
+    ended.game->names = clocked.names;
     ended.game->end = GameEnd{EndReason::Resignation, Color::White};
     FairPlayReport report;
     report.players[1] = {1, 2, 3, 4, 5, 6, 7, 8, 9s};
@@ -71,7 +73,8 @@ void TestJsonFormat::keepsHostMessages()
     for (const EndReason reason :
          {EndReason::Checkmate, EndReason::Stalemate, EndReason::InsufficientMaterial, EndReason::SeventyFiveMoves,
           EndReason::FivefoldRepetition, EndReason::FiftyMoves, EndReason::ThreefoldRepetition,
-          EndReason::DrawAgreement, EndReason::Resignation, EndReason::Time, EndReason::Abandoned}) {
+          EndReason::DrawAgreement, EndReason::Resignation, EndReason::Time, EndReason::Abandoned,
+          EndReason::Aborted}) {
         ended.game->end = GameEnd{reason};
         messages.push_back(ended);
     }
@@ -117,12 +120,19 @@ void TestJsonFormat::refusesHostMessages_data()
 {
     QTest::addColumn<QByteArray>("bytes");
     const auto state = [](const char *game) {
-        return R"({"type":"state","players":[null,null],"game":)" + QByteArray(game) + "}";
+        QByteArray named(game);
+        if (named.endsWith('}'))
+            named.insert(named.size() - 1, R"(,"names":["Anna","Ben"])");
+        return R"({"type":"state","players":[null,null],"game":)" + named + "}";
     };
     QTest::newRow("message of a player") << QByteArray(R"({"type":"resign"})");
     QTest::newRow("one player") << QByteArray(R"({"type":"state","players":[null]})");
     QTest::newRow("invisible name")
         << QByteArray("{\"type\":\"state\",\"players\":[null,{\"name\":\"\\u202e\",\"rematch\":false}]}");
+    QTest::newRow("huge number of the game") << state(R"({"number":2147483647,"white":0,"from":0,"moves":[]})");
+    QTest::newRow("huge number of the first move") << state(R"({"number":1,"white":0,"from":2147483647,"moves":[]})");
+    QTest::newRow("no names")
+        << QByteArray(R"({"type":"state","players":[null,null],"game":{"number":1,"white":0,"from":0,"moves":[]}})");
     QTest::newRow("game is null") << state("null");
     QTest::newRow("no moves") << state(R"({"number":1,"white":0,"from":0})");
     QTest::newRow("third seat") << state(R"({"number":1,"white":2,"from":0,"moves":[]})");
@@ -145,6 +155,9 @@ void TestJsonFormat::refusesHostMessages_data()
 
 void TestJsonFormat::refusesHostMessages()
 {
+    // The base of the wrong ones is right.
+    QVERIFY(readHostMessage(R"({"type":"state","players":[null,null],"game":{"number":1000000,"white":0,"from":0,)"
+                            R"("moves":[],"names":["Anna","Ben"]}})"));
     QFETCH(QByteArray, bytes);
     QVERIFY(!readHostMessage(bytes));
 }
@@ -181,6 +194,7 @@ void TestJsonFormat::limitsSize()
 void TestJsonFormat::longestGameFits()
 {
     GameState game;
+    game.names = {"Anna", "Ben"};
     game.moves.assign(18'000, "a7b8q");
     game.left.assign(18'000, 1'000'000'000ms);
     game.clock = ClockTimes{1'000'000'000ms, 1'000'000'000ms};

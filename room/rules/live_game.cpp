@@ -43,8 +43,12 @@ bool LiveGame::play(core::Color color, int moveNumber, std::string_view uci, mil
 
 void LiveGame::resign(core::Color color, milliseconds now)
 {
-    if (isRunning(now))
-        finish({EndReason::Resignation, color}, now);
+    giveUp({EndReason::Resignation, color}, now);
+}
+
+void LiveGame::abandon(const std::optional<core::Color> &loser, milliseconds now)
+{
+    giveUp({EndReason::Abandoned, loser}, now);
 }
 
 void LiveGame::agreeToDraw(core::Color color, milliseconds now)
@@ -71,12 +75,6 @@ void LiveGame::claimDraw(core::Color color, milliseconds now)
         finish(*draw, now);
 }
 
-void LiveGame::abandon(const std::optional<core::Color> &loser, milliseconds now)
-{
-    if (isRunning(now))
-        finish({EndReason::Abandoned, loser}, now);
-}
-
 void LiveGame::checkTime(milliseconds now)
 {
     const std::optional<milliseconds> end = deadline();
@@ -88,6 +86,12 @@ bool LiveGame::isRunning(milliseconds now)
 {
     checkTime(now);
     return !m_end;
+}
+
+void LiveGame::giveUp(const GameEnd &end, milliseconds now)
+{
+    if (isRunning(now))
+        finish(haveBothMoved(m_game) ? end : GameEnd{EndReason::Aborted}, now);
 }
 
 void LiveGame::finish(const GameEnd &end, milliseconds now)

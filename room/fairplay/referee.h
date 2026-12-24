@@ -25,6 +25,9 @@ public:
 
     // The player cannot be heard at the moment, so new questions do not count as missing.
     void excuse(core::Color player, milliseconds now);
+    // The device of the host was asleep for this long, while the time of the game stood still. The apps have gone on,
+    // so open questions took longer than it seems.
+    void addSleep(milliseconds duration);
     // The connection is gone, and with it all open questions. The next one follows as soon as the player is back.
     void forgetQuestions(core::Color player, milliseconds now);
 

@@ -25,6 +25,7 @@ namespace room {
 // - During a game a seat belongs to its player, who comes back to it with a token. Otherwise somebody with the
 //   invitation can take the seat of a player who is away.
 // - The clock never stops for somebody who is away. After kAbsenceLimit the game is lost.
+// - Whoever takes a free seat after a game sees nothing of that game. The next one begins once both want a rematch.
 class RoomHost : public QObject
 {
     Q_OBJECT
@@ -41,6 +42,7 @@ public:
 private:
     struct Link
     {
+        quint64 number; // Later connections have higher ones.
         std::unique_ptr<Connection> connection;
         milliseconds heardAt;
         milliseconds sentAt;
@@ -52,8 +54,11 @@ private:
         QString name;
         QByteArray token;
         Link *link = nullptr;
+        quint64 newestLink = 0; // number of the last connection that led to this seat
         std::optional<milliseconds> awaySince = std::nullopt;
+        bool hostSlept = false; // since the player was last heard
         bool wantsRematch = false;
+        bool hasPlayed = false; // m_game is a game of this player, not of somebody before
         int movesSent = 0;
         bool stateIsOld = true;
         bool reportSent = false;
@@ -103,12 +108,14 @@ private:
     milliseconds m_realNow;
     milliseconds m_slept;
 
+    quint64 m_linkCount = 0;
     std::vector<std::unique_ptr<Link>> m_links;
     std::array<std::optional<Seat>, 2> m_seats;
 
     std::optional<LiveGame> m_game; // the running or last one
     int m_gameNumber = 0;
     int m_whiteSeat = 0;
+    std::array<QString, 2> m_names; // of the players of this game, by color
     std::optional<FairPlayReferee> m_referee; // during a game with checks
     std::optional<FairPlayReport> m_report; // of the last game
 };

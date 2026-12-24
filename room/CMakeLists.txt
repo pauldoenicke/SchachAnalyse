@@ -6,6 +6,7 @@ qt_add_library(SchachAnalyseRoom STATIC
   access/nickname.h
   access/secret.cpp
   access/secret.h
+  connection/connection.cpp
   connection/connection.h
   fairplay/app_status.h
   fairplay/game_digest.cpp

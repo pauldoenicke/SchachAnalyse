@@ -23,7 +23,7 @@ namespace room {
 // is lost, and ends only
 // - when the host reports the end of the game, or
 // - when this object gives up its seat for good. Then the token is gone and there is no way back into the game, so
-//   nobody gains anything by it. See leave().
+//   nobody gains anything by it. See leave(). The app has to make sure that no other window has the token.
 // So it also stays true if another app has taken over the seat with the same token.
 // The app has to store access() as long as isPlaying() is true, and to delete it afterwards. If it finds one at the
 // start, it creates the participant with it again, and isPlaying() is true from the first moment.
@@ -43,6 +43,8 @@ public:
 
     // Begins to connect at once. time has to live longer than this object.
     Participant(Dial dial, const Access &access, AppStatusReader app, TimeSource &time, QObject *parent = nullptr);
+
+    ~Participant() override;
 
     State state() const;
     // Set if the state is Closed, but not after leave().
@@ -73,8 +75,8 @@ public:
     void declineDraw();
     void claimDraw();
     void agreeToRematch();
-    // Gives up the seat at once, in every state but Closed. A running game is lost for the host, but its result stays open here,
-    // because the host may have decided something else before.
+    // Gives up the seat at once, in every state but Closed. A running game counts as resigned for the host, but its
+    // result stays open here, because the host may have decided something else before.
     void leave();
 
 signals:

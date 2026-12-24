@@ -31,6 +31,7 @@ private slots:
     void claims();
     void claimsAfterFiftyMoves();
     void abandoned();
+    void aborted();
     void nothingHappensAfterTheEnd();
     void possibleEnds();
     void timeControls();
@@ -250,6 +251,8 @@ void TestLiveGame::abandoned()
 {
     LiveGame one(std::nullopt);
     LiveGame both(std::nullopt);
+    play(one, "e2e4 e7e5");
+    play(both, "e2e4 e7e5");
     one.abandon(Color::White, {});
     both.abandon(std::nullopt, {});
     QCOMPARE(one.game().result(), Result::BlackWins);
@@ -257,15 +260,35 @@ void TestLiveGame::abandoned()
     QVERIFY(one.end() && both.end());
 }
 
+void TestLiveGame::aborted()
+{
+    for (const char *moves : {"", "e2e4", "e2e4 e7e5"}) {
+        for (const bool resigns : {true, false}) {
+            LiveGame game(TimeControl{60s});
+            if (*moves)
+                play(game, moves);
+            if (resigns)
+                game.resign(Color::White, 1s);
+            else
+                game.abandon(Color::White, 1s);
+            const bool counts = movesPlayed(game.game()) == 2;
+            QCOMPARE(game.end()->reason == EndReason::Aborted, !counts);
+            QCOMPARE(game.end()->loser.has_value(), counts);
+            QCOMPARE(game.game().result(), counts ? Result::BlackWins : Result::Open);
+            QVERIFY(isPossibleEnd(game.end(), game.game(), true));
+        }
+    }
+}
+
 void TestLiveGame::nothingHappensAfterTheEnd()
 {
     LiveGame game(TimeControl{60s});
-    play(game, "e2e4");
+    play(game, "e2e4 e7e5 g1f3");
     game.resign(Color::White, 5s);
     const GameEnd end{EndReason::Resignation, Color::White};
     QCOMPARE(game.end(), end);
     QCOMPARE(game.game().result(), Result::BlackWins);
-    QVERIFY(!game.play(Color::Black, 1, "e7e5", 6s));
+    QVERIFY(!game.play(Color::Black, 3, "b8c6", 6s));
     game.resign(Color::Black, 7s);
     game.agreeToDraw(Color::Black, 7s);
     game.agreeToDraw(Color::White, 7s);
@@ -301,13 +324,19 @@ void TestLiveGame::possibleEnds()
         QVERIFY(!isPossibleEnd(GameEnd{reason}, open.game(), true));
         QVERIFY(!isPossibleEnd(GameEnd{reason, Color::Black}, open.game(), true));
     }
-    QVERIFY(isPossibleEnd(GameEnd{EndReason::Resignation, Color::White}, open.game(), false));
+    QVERIFY(isPossibleEnd(GameEnd{EndReason::Aborted}, open.game(), false));
+    QVERIFY(!isPossibleEnd(GameEnd{EndReason::Aborted, Color::White}, open.game(), false));
+    QVERIFY(!isPossibleEnd(GameEnd{EndReason::Resignation, Color::White}, open.game(), false));
+    QVERIFY(!isPossibleEnd(GameEnd{EndReason::Abandoned, Color::White}, open.game(), false));
     QVERIFY(!isPossibleEnd(GameEnd{EndReason::Resignation}, open.game(), false));
     QVERIFY(!isPossibleEnd(GameEnd{EndReason::DrawAgreement, Color::White}, open.game(), false));
     QVERIFY(isPossibleEnd(GameEnd{EndReason::Time, Color::Black}, open.game(), true));
     QVERIFY(!isPossibleEnd(GameEnd{EndReason::Time, Color::Black}, open.game(), false));
     QVERIFY(!isPossibleEnd(GameEnd{EndReason::Time, Color::White}, open.game(), true)); // Their clock stands still.
+    play(open, "e7e5");
     QVERIFY(isPossibleEnd(GameEnd{EndReason::Abandoned}, open.game(), false));
+    QVERIFY(isPossibleEnd(GameEnd{EndReason::Resignation, Color::White}, open.game(), false));
+    QVERIFY(!isPossibleEnd(GameEnd{EndReason::Aborted}, open.game(), false));
 }
 
 void TestLiveGame::timeControls()

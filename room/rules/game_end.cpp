@@ -11,6 +11,11 @@ int movesPlayed(const core::Game &game)
     return static_cast<int>(game.mainLine().size()) - 1;
 }
 
+bool haveBothMoved(const core::Game &game)
+{
+    return movesPlayed(game) >= 2;
+}
+
 const core::Position &lastPosition(const core::Game &game)
 {
     return game.node(game.mainLine().back()).position;
@@ -41,8 +46,10 @@ std::optional<GameEnd> claimableDraw(const core::Game &game)
 
 core::Result resultOf(const GameEnd &end, const core::Position &last)
 {
+    if (end.reason == EndReason::Aborted || (end.reason == EndReason::Abandoned && !end.loser))
+        return core::Result::Open;
     if (!end.loser)
-        return end.reason == EndReason::Abandoned ? core::Result::Open : core::Result::Draw;
+        return core::Result::Draw;
     const core::Color winner = otherColor(*end.loser);
     if ((end.reason == EndReason::Time || end.reason == EndReason::Abandoned)
         && !core::hasMatingMaterial(last, winner))
@@ -67,10 +74,11 @@ bool isPossibleEnd(const std::optional<GameEnd> &end, const core::Game &game, bo
     case EndReason::FiftyMoves: return claims.fiftyMoves && !end->loser;
     case EndReason::ThreefoldRepetition: return claims.threefoldRepetition && !end->loser;
     case EndReason::DrawAgreement: return !end->loser;
-    case EndReason::Resignation: return end->loser.has_value();
+    case EndReason::Resignation: return end->loser && haveBothMoved(game);
     case EndReason::Time:
         return hasClock && movesPlayed(game) > 0 && end->loser == lastPosition(game).sideToMove();
-    case EndReason::Abandoned: return true;
+    case EndReason::Abandoned: return haveBothMoved(game);
+    case EndReason::Aborted: return !end->loser && !haveBothMoved(game);
     }
     return false;
 }

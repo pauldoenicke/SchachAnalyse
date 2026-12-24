@@ -302,7 +302,7 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 
 | File | Purpose |
 |---|---|
-| `connection/connection.h` | Interface `Connection`, and `Dial` for new attempts |
+| `connection/connection.*` | Interface `Connection`, `discard()`, and `Dial` for new attempts |
 | `time/time_source.h`, `time/system_time.*` | Interfaces `TimeSource` and `Alarm`, and the real time |
 | `access/secret.*` | Creates, checks and compares secrets |
 | `access/nickname.*` | `isNickname()`: length and allowed characters |
@@ -338,7 +338,7 @@ participant.join("Anna"); // after the user has seen participant.greeting()
 participant.move(move);
 ```
 
-`participant.game()->game()` is a `core::Game` with names, time control, times and result. It has no date, the app adds that. `isFinished()` is false if the end is unknown, for example because the host has disappeared. `clock()` has to be read again whenever the display is updated, because `changed()` does not report the running time. A declined offer is one that is gone from `drawOffer()` while the game goes on.
+`participant.game()->game()` is a `core::Game` with names, time control, times and result. It has no date, the app adds that. `isFinished()` is false if there is no result, for example because the host has disappeared or the game was aborted. `game()` is null for a player who has joined after a game. If the other seat is taken then, both have to call `agreeToRematch()`. `clock()` has to be read again whenever the display is updated, because `changed()` does not report the running time. A declined offer is one that is gone from `drawOffer()` while the game goes on.
 
 Names come from strangers, so they have to be shown as plain text.
 
@@ -412,7 +412,9 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `room/tst_interruptions.cpp` | Lost and frozen connections in every state, restarts, sleep, absence, and the lock in all of them |
 | `room/participant/tst_dishonest_host.cpp` | Everything a changed host could claim |
 | `room/fairplay/tst_fair_play.cpp` | No hints in honest games with delay, interruptions and sleep, one hint for every difference, same report on both sides, switched off |
+| `room/connection/tst_discarding.cpp` | Deleting both sides within a signal of their connection |
 | `room/tst_random.cpp` | Nonsense to both sides, random games with failures that end the same for both |
+| `room/tst_random_rooms.cpp` | Rooms with three games, slow and broken lines, restarts, sleeping devices, players who leave and join again. `ROOMS=1500 SEED=100000` in the environment runs more and others |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them. Requests to Chess.com fail at once, unless a test uses `app/fake_chesscom.h`, the local server with invented games.

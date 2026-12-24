@@ -17,6 +17,7 @@ namespace room {
 // because the secret of the invitation is sent through it.
 //
 // Deleting the object closes the connection. What was sent just before should still go out, but nothing relies on it.
+// See discard().
 class Connection : public QObject
 {
     Q_OBJECT
@@ -35,6 +36,10 @@ signals:
     // that the implementation can repair do not belong here.
     void lost();
 };
+
+// Deletes a connection whose signals nobody wants any more. Not at once, because it may be just emitting the one that
+// led here.
+void discard(std::unique_ptr<Connection> connection);
 
 // Starts a new attempt to reach the host. The participant calls it again after a connection was lost.
 using Dial = std::function<std::unique_ptr<Connection>()>;

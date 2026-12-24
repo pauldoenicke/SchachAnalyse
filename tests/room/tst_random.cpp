@@ -135,6 +135,7 @@ void TestRandom::nonsenseToTheParticipant()
         for (int i = 0; i < 40 && participant.state() != Participant::State::Closed; ++i) {
             const int moves = participant.game() ? movesPlayed(participant.game()->confirmedGame()) : 0;
             GameState game{1, 1, moves};
+            game.names = {"Host", "Anna"};
             const core::Position position
                 = participant.game() ? lastPosition(participant.game()->confirmedGame()) : core::Position();
             const std::vector<core::Move> legal = position.legalMoves();
@@ -143,7 +144,7 @@ void TestRandom::nonsenseToTheParticipant()
             else if (!legal.empty() && participant.move(legal[below(random, legal.size())]))
                 game.moves = {participant.game()->unconfirmedMove()->uci};
             if (below(random, 100) == 0)
-                game.end = GameEnd{static_cast<EndReason>(below(random, 11)), core::Color::White};
+                game.end = GameEnd{static_cast<EndReason>(below(random, 12)), core::Color::White};
             const RoomState state{{PlayerState{"Anna"}, PlayerState{"Host"}}, game};
             const HostMessage others[] = {
                 Alive{}, CheckQuestion{token}, FairPlayReport{}, Greeting{}, Joined{token, 0},

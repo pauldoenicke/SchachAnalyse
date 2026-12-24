@@ -23,6 +23,7 @@ private slots:
     void refusesMessagesAtTheWrongTime_data();
     void refusesMessagesAtTheWrongTime();
     void cannotSwitchChecksOnLater();
+    void highestGameNumber();
 
 private:
     void openLine();
@@ -31,8 +32,9 @@ private:
         m_host->send(writeHostMessage(message));
         m_time.advance({});
     }
-    void sendGame(const GameState &game)
+    void sendGame(GameState game)
     {
+        game.names = {"Anna", "Host"};
         send(RoomState{{PlayerState{"Anna"}, PlayerState{"Host"}}, game});
     }
 
@@ -189,6 +191,15 @@ void TestDishonestHost::cannotSwitchChecksOnLater()
     m_checks = true;
     m_line->cut();
     m_time.advance(1s);
+    QCOMPARE(m_participant->problem(), RoomProblem::InvalidMessage);
+}
+
+void TestDishonestHost::highestGameNumber()
+{
+    // The number of the next game has to fit as well.
+    m_host->send(QByteArray(R"({"type":"state","players":[{"name":"Anna","rematch":false},null],"game":)"
+                            R"({"number":2147483647,"white":0,"from":0,"moves":[],"names":["Anna","Host"]}})"));
+    m_time.advance({});
     QCOMPARE(m_participant->problem(), RoomProblem::InvalidMessage);
 }
 
