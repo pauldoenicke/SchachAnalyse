@@ -456,8 +456,18 @@ void TestEngineUpdater::canBeCancelled()
     } else {
         release = newest(updater);
         checked.clear();
+        bool wasReached = false;
+        connect(&updater, &EngineUpdater::stateChanged, this, [&] {
+            if (int(updater.state()) != state)
+                return;
+            wasReached = true;
+            // Is over within milliseconds, so nobody could look often enough.
+            if (state == int(State::Verifying))
+                updater.cancel();
+        });
         updater.install(release);
-        QTRY_COMPARE(int(updater.state()), state);
+        QTRY_VERIFY(wasReached);
+        disconnect(&updater, &EngineUpdater::stateChanged, this, nullptr);
         if (state == int(State::Downloading))
             QTRY_COMPARE(updater.downloadedBytes(release), 100);
         if (state == int(State::Testing) && childProcesses() >= 0)
