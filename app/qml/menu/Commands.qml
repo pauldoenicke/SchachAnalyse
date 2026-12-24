@@ -142,11 +142,12 @@ QtObject {
         }
     }
     // Moves that decide the game, or only the weak ones of the lower side. Begins again after the last one.
+    // From moves tried out, it continues behind the move of the game that was shown last.
     readonly property Command keyMove: Command {
         readonly property bool own: AnalysisSettings.onlyOwnMistakes
         // -1 if there is none. The one on the board if it is the only one.
         readonly property int node: available && GameAnalysis.evaluatedCount > 0
-            ? GameAnalysis.moves.next(GameSession.currentNode, own ? root.bottomSide : -1, own ? MoveClasses.weak : MoveClasses.important) : -1
+            ? GameAnalysis.moves.next(GameSession.lastPlayedNode, own ? root.bottomSide : -1, own ? MoveClasses.weak : MoveClasses.important) : -1
         readonly property string explanation: own ? qsTr("Springt zum nächsten schwachen Zug von %1.").arg(sideName)
                                                   : qsTr("Springt zum nächsten brillanten, großartigen oder schwachen Zug.")
         readonly property string sideName: root.bottomSide === 0 ? qsTr("Weiß") : qsTr("Schwarz")

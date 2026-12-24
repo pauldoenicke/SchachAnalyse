@@ -77,7 +77,7 @@ public:
     // Points for White in every row, -1 without an evaluation. Much faster than asking for each row.
     Q_INVOKABLE QList<double> whitePoints() const;
     // The next move of one of these classes after the node, starting again at the beginning. -1 if there is none.
-    // In a variation, the move of the game that it replaces counts as the current one.
+    // For a variation, the search begins where it leaves the game.
     // side: 0 for White, 1 for Black, -1 for both
     Q_INVOKABLE int next(int node, int side, const QList<int> &classes) const;
     // side: 0 for White, 1 for Black

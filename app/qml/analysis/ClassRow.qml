@@ -18,7 +18,7 @@ RowLayout {
         return GameAnalysis.evaluatedCount > 0 ? GameAnalysis.moves.count(side, moveClass) : 0;
     }
     function jump(side: int) {
-        GameSession.goTo(GameAnalysis.moves.next(GameSession.currentNode, side, [moveClass]));
+        GameSession.goTo(GameAnalysis.moves.next(GameSession.lastPlayedNode, side, [moveClass]));
     }
 
     component Cell: AbstractButton {

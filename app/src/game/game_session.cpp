@@ -148,9 +148,10 @@ void GameSession::follow(const MovePath &path)
     // First where the line begins, so that its first move can be followed with the eyes.
     if (path.node != currentNode())
         show(static_cast<core::Game::NodeId>(path.node));
-    explore(line, static_cast<std::size_t>(path.count));
-    if (!game_.node(current_).played)
+    // The beginning of the line was only shown on the way.
+    if (path.count > 0)
         lastPlayed_ = origin;
+    explore(line, static_cast<std::size_t>(path.count));
 }
 
 void GameSession::explore(const std::vector<core::Move> &line, std::size_t shown)

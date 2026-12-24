@@ -56,8 +56,7 @@ int MoveEvaluationModel::rowOf(int node) const
 int MoveEvaluationModel::next(int node, int side, const QList<int> &classes) const
 {
     const int size = static_cast<int>(rows_.size());
-    const int known = rowOf(node);
-    const int start = rows_[known].node == node ? known : qMin(known + 1, size - 1);
+    const int start = rowOf(node);
     for (int step = 1; step <= size; ++step) {
         const int row = (start + step) % size;
         if (row > 0 && classes.contains(rows_[row].moveClass) && (side < 0 || sideOf(row) == side))

@@ -20,6 +20,8 @@ class GameSession : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(int currentNode READ currentNode NOTIFY positionChanged FINAL)
+    // Position of the game that was shown last. The same as currentNode, except among moves tried out
+    Q_PROPERTY(int lastPlayedNode READ lastPlayedNode NOTIFY positionChanged FINAL)
     Q_PROPERTY(bool atStart READ atStart NOTIFY positionChanged FINAL)
     Q_PROPERTY(bool atEnd READ atEnd NOTIFY positionChanged FINAL)
     // Move that led to the shown position, with its number, for example 6… Sf6. Empty at the start
@@ -48,6 +50,7 @@ public:
     bool isReplacementPending() const { return pending_.has_value(); }
 
     int currentNode() const { return static_cast<int>(current_); }
+    int lastPlayedNode() const { return static_cast<int>(lastPlayed_); }
     bool atStart() const { return current_ == core::Game::kStart; }
     bool atEnd() const { return game_.node(current_).children.empty(); }
     QString lastMove() const;
@@ -79,7 +82,7 @@ public:
     Q_INVOKABLE void exploreLine(const QStringList &moves) { follow({currentNode(), moves, 1}); }
     // Adds the whole line in the same way and shows the position that the path leads to.
     Q_INVOKABLE void follow(const MovePath &path);
-    // Leads from moves tried out to the position of the game that was shown last.
+    // Leads from moves tried out to lastPlayedNode.
     Q_INVOKABLE void returnToGame() { show(lastPlayed_); }
 
 signals:

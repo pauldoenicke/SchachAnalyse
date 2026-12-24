@@ -463,7 +463,7 @@ void TestCoachView::onlyOwnMistakes()
     QVERIFY(!restarted.singleton<AnalysisSettings>("AnalysisSettings")->onlyOwnMistakes());
 }
 
-// The move of the game that a variation replaces counts as the current one.
+// Continues behind the move of the game that was shown last, so no mistake is skipped and none is shown twice.
 void TestCoachView::keyMoveFromAVariation()
 {
     showOpera(kWeakMove);
@@ -478,6 +478,12 @@ void TestCoachView::keyMoveFromAVariation()
     press(Qt::Key_Right);
     press(Qt::Key_N);
     QCOMPARE(shownPly(), kGoodMove);
+    // The better move was tried out before the mistake was shown.
+    goToPly(kWeakMove - 1);
+    app_->session()->exploreLine({"e8d8"});
+    QCOMPARE(shownPly(), -1);
+    press(Qt::Key_N);
+    QCOMPARE(shownPly(), kWeakMove);
     // Two moves before the mistake, it is still ahead.
     goToPly(kWeakMove - 2);
     app_->session()->exploreLine({"a2a3"});
