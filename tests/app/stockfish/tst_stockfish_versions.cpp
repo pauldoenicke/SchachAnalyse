@@ -447,9 +447,11 @@ void TestStockfishVersions::continuesACancelledDownload()
     QVERIFY(app_->waitFor(Versions::Idle));
     github_->storageAnswer = [&](const TestRequest &) { return TestResponse{.body = github_->archive.first(2'000'000), .stalls = true}; };
     install();
-    QVERIFY(AppWindow::waitUntil([&] { return app_->versions()->text() == "Stockfish 20 wird geladen, 2 von 4 MB."; }));
+    // The text is rounded, so it already says that before everything has arrived.
+    const double half = 2'000'000.0 / static_cast<double>(github_->archive.size());
+    QVERIFY(AppWindow::waitUntil([&] { return qFuzzyCompare(app_->versions()->progress(), half); }));
+    QCOMPARE(app_->versions()->text(), "Stockfish 20 wird geladen, 2 von 4 MB.");
     app_->window()->grabWindow();
-    QVERIFY(qAbs(app_->versions()->progress() - 0.5) < 0.01);
     QVERIFY(app_->item("ProgressLine"));
     QVERIFY(app_->press("Abbrechen"));
     QCOMPARE(app_->versions()->state(), Versions::Idle);

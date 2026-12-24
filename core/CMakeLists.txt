@@ -91,6 +91,9 @@ add_library(SchachCore STATIC
   notation/clock.h
   notation/fen.cpp
   notation/fen.h
+  notation/nag.h
+  notation/pgn_comparison.cpp
+  notation/pgn_comparison.h
   notation/pgn_reader.cpp
   notation/pgn_reader.h
   notation/pgn_tokenizer.cpp

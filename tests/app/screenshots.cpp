@@ -3,6 +3,7 @@
 #include "album.h"
 #include "analysis_screenshots.h"
 #include "coach_screenshots.h"
+#include "desktop_screenshots.h"
 #include "fake_chesscom.h"
 #include "search_screenshots.h"
 #include "stockfish_screenshots.h"
@@ -103,6 +104,16 @@ int main(int argc, char **argv)
     const QString part = application.arguments().value(2);
     if (part.isEmpty() || part == QStringLiteral("stockfish")) {
         saveStockfish(folder);
+        if (!part.isEmpty())
+            return 0;
+        QSettings().clear();
+    }
+    if (part.isEmpty() || part == QStringLiteral("desktop")) {
+        {
+            Album album(folder);
+            saveDesktop(album);
+            qWarning().noquote() << album.app().errors().join(u'\n');
+        }
         if (!part.isEmpty())
             return 0;
         QSettings().clear();

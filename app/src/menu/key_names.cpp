@@ -2,6 +2,7 @@
 #include "menu/key_names.h"
 
 #include <QKeySequence>
+#include <QRegularExpression>
 
 QString KeyNames::text(const QVariant &keys) const
 {
@@ -29,4 +30,10 @@ QString KeyNames::text(const QVariant &keys) const
     }
     return parts.join(QLatin1Char('+'));
 #endif
+}
+
+QString KeyNames::withoutMark(const QString &name) const
+{
+    static const QRegularExpression mark(QStringLiteral("&(.)"));
+    return QString(name).replace(mark, QStringLiteral("\\1"));
 }

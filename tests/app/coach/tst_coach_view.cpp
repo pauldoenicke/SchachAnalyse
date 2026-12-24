@@ -762,8 +762,8 @@ void TestCoachView::arrowNeverWithoutItsMeaning()
         app_->appearance()->setTextSize(textSize);
         for (const QSize size : {QSize(360, 640), QSize(480, 640), QSize(375, 812), QSize(812, 375), QSize(1024, 768)}) {
             app_->resize(size);
-            // Large text leaves no space for it in the smallest window.
-            const bool fits = textSize == 100 || size != QSize(360, 640);
+            // Large text leaves no space for it in the smallest windows, on the desktop because of the menu.
+            const bool fits = textSize == 100 || (size != QSize(360, 640) && size != QSize(480, 640));
             for (const char *tab : {"moves", "coach", "lines", "overview"}) {
                 const QByteArray where = describe(size, textSize) + ' ' + tab;
                 setTab(tab);

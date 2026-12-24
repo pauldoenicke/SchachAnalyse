@@ -4,7 +4,10 @@ include(AppleBundle)
 set(icon "${CMAKE_CURRENT_LIST_DIR}/app.icns")
 target_sources(SchachAnalyse PRIVATE "${icon}")
 set_source_files_properties("${icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-set_target_properties(SchachAnalyse PROPERTIES MACOSX_BUNDLE_ICON_FILE app.icns)
+set_target_properties(SchachAnalyse PROPERTIES
+  MACOSX_BUNDLE_ICON_FILE app.icns
+  MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_LIST_DIR}/Info.plist.in"
+)
 
 # Not into Contents/MacOS, where macdeployqt would sign it again. The Intel slice reads the
 # network from the ARM slice at a fixed file offset, which a new signature would shift.

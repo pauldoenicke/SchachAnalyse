@@ -82,6 +82,7 @@ public:
     // Games arrive after the call has returned. These wait for the result.
     void load(const QString &text) { loader()->loadText(text); waitForLoader(); }
     void loadFile(const QUrl &url) { loader()->loadFile(url); waitForLoader(); }
+    void openArguments(const QStringList &arguments) { ::openArguments(engine_, arguments); }
     void loadExample() { loader()->loadExample(); waitForLoader(); }
     void waitForLoader()
     {
@@ -143,7 +144,12 @@ public:
     {
         QTest::mouseClick(window_, button, modifiers, square(name));
     }
-    void click(QQuickItem *item) { QTest::mouseClick(window_, Qt::LeftButton, {}, center(item)); }
+    void click(QQuickItem *item)
+    {
+        // Layouts settle when drawing. Something that has just opened may still move.
+        window_->grabWindow();
+        QTest::mouseClick(window_, Qt::LeftButton, {}, center(item));
+    }
 
     void drag(const char *from, const char *to, Qt::MouseButton button = Qt::LeftButton, Qt::KeyboardModifiers modifiers = {})
     {

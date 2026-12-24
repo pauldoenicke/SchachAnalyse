@@ -169,7 +169,7 @@ ScrollPage {
     // Only the desktop app contains this file.
     Loader {
         Layout.fillWidth: true
-        active: root.commands.canAddEngines
+        active: root.commands.desktop
         visible: active
         Component.onCompleted: if (active) setSource("../stockfish/StockfishLink.qml", { command: root.commands.stockfish })
     }

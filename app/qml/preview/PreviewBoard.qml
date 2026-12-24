@@ -24,10 +24,13 @@ Rectangle {
     readonly property int gap: 8
     readonly property real spaceAbove: moveArea.top - 2 * gap
     readonly property real spaceBelow: parent.height - moveArea.bottom - 2 * gap
+    readonly property real spaceBeside: Math.max(moveArea.left, parent.width - moveArea.right) - 2 * gap
     // Above, because what comes next is below. On a lying phone, there is only space beside the move.
     readonly property bool above: spaceAbove >= height
     readonly property bool below: !above && spaceBelow >= height
-    readonly property int squareSize: Math.floor(Math.min(Math.max(26, Math.min(Theme.px(26), 40)) * 8, parent.width * 0.6, parent.height * 0.6) / 8)
+    // Smaller if it would not fit on any side, but never too small to recognize the pieces.
+    readonly property real largest: Math.max(spaceAbove, spaceBelow, spaceBeside, 8 * 20 + 2 * border.width) - 2 * border.width
+    readonly property int squareSize: Math.floor(Math.min(Math.max(26, Math.min(Theme.px(26), 40)) * 8, parent.width * 0.6, parent.height * 0.6, largest) / 8)
 
     x: {
         const right = parent.width - width - gap;

@@ -2,6 +2,7 @@
 #include "application.h"
 
 #include "analysis/analysis_settings.h"
+#include "load/file_open_listener.h"
 #include "load/game_loader.h"
 #include "pieces/piece_image_provider.h"
 #include "pieces/piece_sets.h"
@@ -10,8 +11,11 @@
 #include "stockfish/stockfish_versions.h"
 #endif
 
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+
+#include <algorithm>
 
 void setApplicationInfo()
 {
@@ -36,4 +40,18 @@ void loadWindow(QQmlApplicationEngine &engine, const GameSourceSettings &sources
     engine.singletonInstance<StockfishVersions *>("SchachAnalyse", "StockfishVersions");
 #endif
     engine.loadFromModule("SchachAnalyse", "Main");
+    new FileOpenListener(engine.singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader"));
+}
+
+void openArguments(QQmlApplicationEngine &engine, const QStringList &arguments)
+{
+    // Options may precede the file.
+    const QStringList given = arguments.mid(1);
+    const auto file = std::ranges::find_if(given, [](const QString &argument) { return !argument.isEmpty() && !argument.startsWith(u'-'); });
+    if (file == given.cend())
+        return;
+    // Some programs pass an address instead of a path.
+    const bool isAddress = file->startsWith(QStringLiteral("file://"), Qt::CaseInsensitive);
+    engine.singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader")
+        ->loadFile(isAddress ? QUrl(*file) : QUrl::fromLocalFile(QFileInfo(*file).absoluteFilePath()));
 }

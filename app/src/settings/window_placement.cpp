@@ -2,56 +2,116 @@
 #include "settings/window_placement.h"
 
 #include <QGuiApplication>
+#include <QRegion>
 #include <QScreen>
 #include <QSettings>
+
+#include <algorithm>
 
 namespace {
 
 constexpr QSize kDefaultSize(1360, 860);
+// The height is unknown before a window was shown for the first time.
+constexpr int kTitleBar = 40;
 
-QRect available()
+// The main screen first
+QList<QRect> screenAreas()
 {
-    return QGuiApplication::primaryScreen()->availableGeometry();
+    QList<QRect> areas;
+    for (const QScreen *screen : QGuiApplication::screens())
+        areas << screen->availableGeometry();
+    return areas;
 }
 
-void place(QWindow *window, QSize size)
+QRect centered(const QSize &size, const QSize &minimum, const QRect &screen)
 {
-    const QRect screen = available();
-    size = size.boundedTo(screen.size()).expandedTo(window->minimumSize());
-    QRect geometry({}, size);
-    geometry.moveCenter(screen.center());
-    window->setGeometry(geometry);
+    QRect area({}, size.boundedTo(screen.size()).expandedTo(minimum));
+    area.moveCenter(screen.center());
+    return area;
 }
 
 } // namespace
 
-void WindowPlacement::restore(QWindow *window) const
+WindowPlacement::WindowPlacement(QObject *parent) : QObject(parent)
+{
+    settled_.setSingleShot(true);
+    settled_.setInterval(300);
+}
+
+QRect WindowPlacement::visibleArea(const QRect &stored, int titleBar, const QSize &minimum, const QList<QRect> &screens)
+{
+    const QRect area(stored.topLeft(), stored.size().expandedTo(minimum));
+    QRegion hidden(area.adjusted(0, -titleBar, 0, 0));
+    for (const QRect &screen : screens)
+        hidden -= screen;
+    if (hidden.isEmpty())
+        return area;
+
+    const auto overlap = [&area](const QRect &screen) {
+        const QRect common = screen & area;
+        return qint64(common.width()) * common.height();
+    };
+    const QRect screen = *std::ranges::max_element(screens, {}, overlap);
+    if (overlap(screen) == 0)
+        return centered(area.size(), minimum, screens.constFirst());
+    const QRect space = screen.adjusted(0, titleBar, 0, 0);
+    QRect moved(area.topLeft(), area.size().boundedTo(space.size()).expandedTo(minimum));
+    // The title bar matters most, so left and top come last.
+    moved.moveRight(std::min(moved.right(), space.right()));
+    moved.moveBottom(std::min(moved.bottom(), space.bottom()));
+    moved.moveLeft(std::max(moved.left(), space.left()));
+    moved.moveTop(std::max(moved.top(), space.top()));
+    return moved;
+}
+
+void WindowPlacement::restore(QWindow *window)
 {
     const QSettings settings;
     const QRect stored = settings.value("window/geometry").toRect();
-    // The screen it was on may be gone.
-    const QScreen *screen = QGuiApplication::screenAt(stored.center());
-    if (stored.isValid() && screen && screen->availableGeometry().contains(stored.center()))
-        window->setGeometry(QRect(stored.topLeft(), stored.size().expandedTo(window->minimumSize())));
-    else
-        place(window, stored.isValid() ? stored.size() : kDefaultSize);
-    if (settings.value("window/maximized").toBool())
-        window->setWindowStates(Qt::WindowMaximized);
+    const QList<QRect> screens = screenAreas();
+    normal_ = stored.isValid() ? visibleArea(stored, settings.value("window/titleBar", kTitleBar).toInt(), window->minimumSize(), screens)
+                               : centered(kDefaultSize, window->minimumSize(), screens.constFirst());
+    window->setGeometry(normal_);
+    Qt::WindowStates states;
+    states.setFlag(Qt::WindowMaximized, settings.value("window/maximized").toBool());
+    states.setFlag(Qt::WindowFullScreen, settings.value("window/fullScreen").toBool());
+    if (states)
+        window->setWindowStates(states);
+    follow(window);
 }
 
-void WindowPlacement::store(QWindow *window) const
+void WindowPlacement::follow(QWindow *window)
+{
+    for (const auto signal : {&QWindow::xChanged, &QWindow::yChanged, &QWindow::widthChanged, &QWindow::heightChanged})
+        connect(window, signal, &settled_, qOverload<>(&QTimer::start));
+    connect(&settled_, &QTimer::timeout, window, [this, window] {
+        if (window->windowStates() == Qt::WindowNoState)
+            normal_ = window->geometry();
+    });
+}
+
+void WindowPlacement::store(QWindow *window)
 {
     QSettings settings;
     const Qt::WindowStates states = window->windowStates();
     settings.setValue("window/maximized", states.testFlag(Qt::WindowMaximized));
-    // Keeps the last normal size, which applies again after leaving the maximized state.
+    settings.setValue("window/fullScreen", states.testFlag(Qt::WindowFullScreen));
+    // Full screen has none.
     if (states == Qt::WindowNoState)
-        settings.setValue("window/geometry", window->geometry());
+        settings.setValue("window/titleBar", window->frameMargins().top());
+    // The normal size applies again after leaving the other states.
+    settings.setValue("window/geometry", states == Qt::WindowNoState ? window->geometry() : normal_);
 }
 
-void WindowPlacement::reset(QWindow *window) const
+void WindowPlacement::reset(QWindow *window)
 {
     QSettings().remove("window");
     window->setWindowStates(Qt::WindowNoState);
-    place(window, kDefaultSize);
+    normal_ = centered(kDefaultSize, window->minimumSize(), screenAreas().constFirst());
+    window->setGeometry(normal_);
+}
+
+void WindowPlacement::toggleFullScreen(QWindow *window) const
+{
+    window->setWindowStates(window->windowStates() ^ Qt::WindowFullScreen);
 }

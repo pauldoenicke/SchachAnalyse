@@ -101,7 +101,7 @@ private:
     QString menuTitles()
     {
         QObject *bar = app_->window()->property("menuBar").value<QObject *>();
-        return QQmlExpression(qmlContext(bar), bar, "Array.from({length: count}, (_, i) => menuAt(i).title).join(' ')").evaluate().toString();
+        return QQmlExpression(qmlContext(bar), bar, "Array.from({length: count}, (_, i) => menuAt(i).title.replace('&', '')).join(' ')").evaluate().toString();
     }
 
     QString mode_;

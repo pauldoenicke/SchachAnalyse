@@ -12,64 +12,97 @@ QtObject {
     property bool blocked: false
     // Who sits at the lower side of the board: 0 for White, 1 for Black
     property int bottomSide: 0
-    // Only the desktop app can add versions of Stockfish.
-    property bool canAddEngines: false
+    // Phones and browsers neither have files that stay in their place nor further versions of Stockfish.
+    property bool desktop: false
 
     signal openRequested
     signal saveRequested
+    signal saveAsRequested
     signal inputRequested
     signal resultsRequested
     signal filterRequested
     signal appearanceRequested
     signal analysisSettingsRequested
     signal stockfishRequested
+    // coach, moves or overview
+    signal tabRequested(name: string)
     signal fullScreenRequested
     signal quitRequested
     signal flipRequested
+
+    // During a game against a friend, no other one takes its place. While a question about the game is open, nothing
+    // may change what it is about, also not from the menu of macOS, which stays usable.
+    readonly property bool canLoad: !GameAnalysis.locked && !blocked
 
     readonly property Command newGame: Command {
         text: qsTr("Neue Partie")
         keys: StandardKey.New
         listening: !root.blocked
+        enabled: root.canLoad
         onTriggered: GameSession.newGame()
     }
     readonly property Command open: Command {
         text: qsTr("PGN öffnen …")
         keys: StandardKey.Open
         listening: !root.blocked
+        enabled: root.canLoad
         onTriggered: root.openRequested()
     }
     readonly property Command input: Command {
         text: qsTr("Name, Link, PGN oder FEN eingeben …")
         keys: "Ctrl+L"
         listening: !root.blocked
+        enabled: root.canLoad
         onTriggered: root.inputRequested()
     }
     readonly property Command paste: Command {
         text: qsTr("Aus Zwischenablage laden")
         keys: StandardKey.Paste
         listening: root.listening
+        enabled: root.canLoad
         onTriggered: GameLoader.loadClipboard()
+    }
+    readonly property Command example: Command {
+        text: qsTr("Beispielpartie laden")
+        keys: "Ctrl+B"
+        listening: !root.blocked
+        enabled: root.canLoad
+        onTriggered: GameLoader.loadExample()
+    }
+    // Rarely needed and next to the list, so without a shortcut
+    readonly property Command clearRecentGames: Command {
+        text: qsTr("Liste leeren")
+        enabled: !root.blocked
+        keys: ""
+        onTriggered: RecentGames.clear()
     }
     readonly property Command results: Command {
         text: qsTr("Gefundene Partien")
         keys: "Ctrl+G"
         listening: !root.blocked
-        enabled: PlayerSearch.player
+        enabled: PlayerSearch.player && root.canLoad
         onTriggered: root.resultsRequested()
     }
     readonly property Command filter: Command {
         text: qsTr("Partien filtern …")
         keys: StandardKey.Find
         listening: !root.blocked
-        enabled: PlayerSearch.player
+        enabled: PlayerSearch.player && root.canLoad
         onTriggered: root.filterRequested()
     }
     readonly property Command save: Command {
-        text: qsTr("Als PGN speichern …")
+        text: GameSession.ownsFile ? qsTr("Speichern") : qsTr("Als PGN speichern …")
         keys: StandardKey.Save
         listening: !root.blocked
         onTriggered: root.saveRequested()
+    }
+    readonly property Command saveAs: Command {
+        text: qsTr("Speichern unter …")
+        keys: StandardKey.SaveAs
+        listening: !root.blocked
+        available: root.desktop
+        enabled: available && !root.blocked
+        onTriggered: root.saveAsRequested()
     }
     readonly property Command copy: Command {
         text: qsTr("PGN kopieren")
@@ -81,6 +114,8 @@ QtObject {
         text: qsTr("Beenden")
         keys: "Ctrl+Q"
         listening: !root.blocked
+        available: root.desktop
+        enabled: available && !root.blocked
         onTriggered: root.quitRequested()
     }
 
@@ -115,6 +150,13 @@ QtObject {
         listening: root.listening
         enabled: !GameSession.atEnd
         onTriggered: GameSession.goToEnd()
+    }
+    readonly property Command backToGame: Command {
+        text: qsTr("Zurück zur Partie")
+        keys: "P"
+        listening: root.listening
+        enabled: GameSession.currentNode !== GameSession.lastPlayedNode
+        onTriggered: GameSession.returnToGame()
     }
 
     // Nothing about the evaluation works while it is locked.
@@ -190,6 +232,14 @@ QtObject {
         enabled: node >= 0 && node !== GameSession.currentNode
         onTriggered: GameSession.goTo(node)
     }
+    // Tries out what would have been better.
+    readonly property Command betterMove: Command {
+        text: qsTr("Besseren Zug zeigen")
+        keys: "Shift+B"
+        listening: root.listening
+        enabled: root.canAnalyze && !root.blocked && BestMove.kind === BestMove.Instead
+        onTriggered: GameSession.follow(BestMove.path)
+    }
     readonly property Command lines: Command {
         text: GameAnalysis.followsBoard ? qsTr("Varianten ausblenden") : qsTr("Varianten anzeigen")
         keys: "V"
@@ -212,6 +262,26 @@ QtObject {
         enabled: root.canAnalyze
         onTriggered: AnalysisSettings.showsBar = !AnalysisSettings.showsBar
     }
+    readonly property Command coach: Command {
+        text: qsTr("Coach zeigen")
+        keys: "C"
+        listening: root.listening
+        enabled: root.canAnalyze
+        onTriggered: root.tabRequested("coach")
+    }
+    readonly property Command moves: Command {
+        text: qsTr("Zugliste zeigen")
+        keys: "L"
+        listening: root.listening
+        onTriggered: root.tabRequested("moves")
+    }
+    readonly property Command overview: Command {
+        text: qsTr("Übersicht zeigen")
+        keys: "U"
+        listening: root.listening
+        enabled: root.canAnalyze
+        onTriggered: root.tabRequested("overview")
+    }
     readonly property Command analysisSettings: Command {
         text: qsTr("Analyse einstellen …")
         icon.source: "qrc:/icons/analysis/settings.svg"
@@ -224,7 +294,8 @@ QtObject {
         text: qsTr("Stockfish-Versionen …")
         keys: "Ctrl+E"
         listening: !root.blocked
-        enabled: root.canAnalyze && root.canAddEngines
+        available: root.desktop
+        enabled: root.canAnalyze && available
         onTriggered: root.stockfishRequested()
     }
 
@@ -242,10 +313,20 @@ QtObject {
         listening: root.listening
         checkable: true
     }
+    readonly property Command clearDrawing: Command {
+        text: qsTr("Alle Markierungen löschen")
+        keys: "Shift+Z"
+        listening: root.listening
+        enabled: !GameSession.drawing.empty
+        onTriggered: GameSession.drawing.clear()
+    }
     readonly property Command fullScreen: Command {
         text: qsTr("Vollbild")
-        keys: StandardKey.FullScreen
+        // Qt knows no key for it on every Linux desktop.
+        keys: Qt.platform.os === "osx" ? StandardKey.FullScreen : "F11"
         listening: !root.blocked
+        available: root.desktop
+        enabled: available
         onTriggered: root.fullScreenRequested()
     }
     readonly property Command appearance: Command {

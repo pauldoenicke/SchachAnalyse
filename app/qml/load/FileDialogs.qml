@@ -11,17 +11,40 @@ Item {
     // The file picker of iOS can only open files.
     readonly property bool canSave: Qt.platform.os !== "ios"
 
+    // While the user chooses a file, the game must stay the one that is meant.
+    readonly property bool choosing: openDialog.visible || saveDialog.visible
+
     signal saved(problem: string)
+    // Saving would destroy something. overwrite() or saveAs() goes on.
+    signal overwriteQuestioned(reason: string)
     signal piecesImported(problem: string)
 
     function open() {
         openDialog.open();
     }
 
+    // Into the file that the game comes from if nothing is lost there, otherwise the user decides.
     function save() {
         if (Qt.platform.os === "wasm") {
             GameSaver.download();
             saved("");
+        } else if (!GameSession.fileName) {
+            saveAs();
+        } else if (GameSaver.overwriteProblem()) {
+            overwriteQuestioned(GameSaver.overwriteProblem());
+        } else {
+            overwrite();
+        }
+    }
+
+    function overwrite() {
+        saved(GameSaver.overwrite());
+    }
+
+    function saveAs() {
+        if (GameSession.fileName) {
+            saveDialog.selectedFile = GameSaver.suggestedFile();
+            saveDialog.open();
             return;
         }
         const folder = saveDialog.currentFolder.toString();
@@ -36,6 +59,14 @@ Item {
             pieceFiles.open();
     }
 
+    Connections {
+        target: GameSession
+
+        // The dialog was about another game.
+        function onGameChanged() {
+            saveDialog.close();
+        }
+    }
     FileDialog {
         id: openDialog
 

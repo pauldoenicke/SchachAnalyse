@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- As in the list that Qt brings along for Windows and macOS: a PGN is not known to be a text. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/plain"><glob pattern="*.txt"/></mime-type>
+  <mime-type type="application/x-chess-pgn"><glob pattern="*.pgn"/></mime-type>
+  <mime-type type="application/x-zerosize"/>
+  <mime-type type="image/png">
+    <magic priority="50"><match type="string" value="\x89PNG" offset="0"/></magic>
+    <glob pattern="*.png"/>
+  </mime-type>
+</mime-info>

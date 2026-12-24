@@ -4,7 +4,7 @@ For a new session that does not know the previous chat. Rules are in [CLAUDE.md]
 
 ## Where we stand
 
-- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 8 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Next: work package 9 (room), ask the user first where the server runs.
+- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 8 and 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Next: work package 9 (room), ask the user first where the server runs.
 - The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
 - The repo is still private. The user will make it public themselves later. Until then, we work as if it already were.
 - "Keep my email addresses private" is on, according to the user. The check at every merge is in CLAUDE.md.
@@ -77,7 +77,10 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Stable results:** Positions of a game are searched with a fixed number of nodes, one thread and an empty hash, several engines side by side. The same game gets the same classes with the same Stockfish network. The variant "lite" in the browser has another network and can differ. Even two searches with 20 million nodes agree on only 78 % of the classes, so "Normal" with 73 % is close to what is possible.
 - **Coach texts:** An independent reading of 120 sentences found 84 % correct. The coach only claims what `core/coach` has verified on the board, so prefer silence to a doubtful sentence. A check by a script of the same author is not enough, it had claimed 89 % when 64 % were correct.
 - **Stockfish updates:** Tested against the real GitHub on Linux. Open on Windows and macOS: Gatekeeper, virus scanners, renaming while the program runs. File and checksum both come from GitHub, so a compromised account of the Stockfish project would not be noticed. Child processes of a trial run are not ended.
+- **Desktop:** Every file opens in a window of its own on Linux and Windows, macOS passes it to the running app. Open on Windows and macOS: file types, installer, menu of the program, drag and drop with the list of file types that Qt brings along. The AppImage may show dialogs of Qt instead of the system under KDE, check that at the package build.
+- **Saving:** "Speichern" only overwrites a file if `core::keepsEverything()` proves that nothing gets lost. Keep that rule for every new way to save.
 - **Fonts:** The GitHub machine has other fonts than the computer of the user. Run the tests of `app` with Liberation Sans, DejaVu Sans and a font with high lines such as Adwaita Sans before a push, each alone in its own `FONTCONFIG_FILE`.
+- **Slow machine:** GitHub is much slower than the computer of the user. Before a push, also run all tests once on two cores: `taskset -c 0,1 ctest --test-dir <build> --parallel 4`. Wait for the state that a test needs, never for a rounded text or a fixed time.
 - **Never end processes by name** (`pkill stockfish`), the user runs the app at the same time.
 
 ## Decisions by the user

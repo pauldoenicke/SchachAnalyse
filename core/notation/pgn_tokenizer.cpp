@@ -78,6 +78,7 @@ PgnToken PgnTokenizer::next()
             continue;
         }
         if (c == '%' && position_ == lineStart_) {
+            hasSkippedText_ = true;
             skipLine();
             continue;
         }
@@ -224,6 +225,7 @@ void PgnTokenizer::readLineComment(PgnToken &token)
     token.kind = PgnToken::Kind::Comment;
     token.text = trimmed(text_.substr(start, position_ - start));
     // Comments are always written in braces, where this character would end the text.
+    hasSkippedText_ = hasSkippedText_ || token.text.find('}') != std::string::npos;
     std::replace(token.text.begin(), token.text.end(), '}', ')');
 }
 

@@ -4,6 +4,7 @@
 #include "board/board_drawing.h"
 #include "board/board_model.h"
 #include "core/game/game.h"
+#include "game/game_file.h"
 #include "game/move_list_model.h"
 #include "game/move_path.h"
 #include "game/player.h"
@@ -34,6 +35,10 @@ class GameSession : public QObject
     Q_PROPERTY(bool modified READ isModified NOTIFY modifiedChanged FINAL)
     // A new game waits because the user has to decide about those moves.
     Q_PROPERTY(bool replacementPending READ isReplacementPending NOTIFY replacementPendingChanged FINAL)
+    // Where the game comes from or was saved to, empty if there is no such file
+    Q_PROPERTY(QString fileName READ fileName NOTIFY fileChanged FINAL)
+    // The file holds nothing but this game, so saving can replace it.
+    Q_PROPERTY(bool ownsFile READ ownsFile NOTIFY fileChanged FINAL)
     Q_PROPERTY(BoardModel *board READ board CONSTANT FINAL)
     Q_PROPERTY(BoardDrawing *drawing READ drawing CONSTANT FINAL)
     Q_PROPERTY(MoveListModel *moves READ moves CONSTANT FINAL)
@@ -42,12 +47,20 @@ public:
     explicit GameSession(QObject *parent = nullptr);
 
     const core::Game &game() const { return game_; }
-    // Replaces the game and shows its start. Every way to load a game ends here.
+    // Replaces the game and shows its start. Every way to load a game ends here. The file belongs to the game: both
+    // wait together, and both change together.
     // If unsaved moves would be lost, this waits for confirmReplacement() or cancelReplacement().
-    void setGame(core::Game game);
+    void setGame(core::Game game, GameFile file = {});
 
     bool isModified() const { return modified_; }
     bool isReplacementPending() const { return pending_.has_value(); }
+    GameFile pendingFile() const { return pending_ ? pending_->file : GameFile(); }
+
+    const GameFile &file() const { return file_; }
+    QString fileName() const { return file_.url.fileName(); }
+    bool ownsFile() const { return !file_.url.isEmpty() && file_.obstacle.isEmpty(); }
+    // The game is in this file now.
+    void markSavedTo(const GameFile &file);
 
     int currentNode() const { return static_cast<int>(current_); }
     int lastPlayedNode() const { return static_cast<int>(lastPlayed_); }
@@ -90,11 +103,18 @@ signals:
     void replacementCancelled();
     void modifiedChanged();
     void replacementPendingChanged();
+    void fileChanged();
     void positionChanged();
     void promotionSquareChanged();
 
 private:
-    void replaceGame(core::Game game);
+    struct Replacement {
+        core::Game game;
+        GameFile file;
+    };
+
+    void replaceGame(Replacement replacement);
+    void setFile(const GameFile &file);
     void setModified(bool modified);
     // Shows the position after so many moves of the line.
     void explore(const std::vector<core::Move> &line, std::size_t shown);
@@ -102,8 +122,9 @@ private:
     void announceRelocations(core::Game::NodeId before);
 
     core::Game game_;
-    std::optional<core::Game> pending_;
+    std::optional<Replacement> pending_;
     bool modified_ = false;
+    GameFile file_;
     core::Game::NodeId current_ = core::Game::kStart;
     core::Game::NodeId lastPlayed_ = core::Game::kStart;
     std::optional<core::Move> promotion_;

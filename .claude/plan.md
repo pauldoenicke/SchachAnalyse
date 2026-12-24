@@ -190,7 +190,7 @@ One subagent and one feature branch per work package.
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | implemented, open on Windows and macOS |
 | 9 | `server/` and `room/`: room and game | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end | open |
 | 10 | Presentation mode | 6, 9 | Desktop, phone and browser in the same room | open |
-| 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | open |
+| 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | implemented, open on Windows and macOS |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
 | 13 | Phone integration: share and open, back gesture, background, restore, instructions for installing the `.ipa` | 4, 5, 6, 9 | UI rules H1 to H7 on an Android phone and an iPhone | open |
 | 20 | Profile pictures from Chess.com beside the players | 4, 5 | With and without a picture, offline, damaged image, foreign host, private mode of the setting, all window sizes | open |

@@ -47,6 +47,7 @@ flowchart LR
 |---|---|
 | `GameSession` | The game on the board: position, navigation, moves tried out, drawings |
 | `GameLoader`, `GameSaver` | Games from text, file, clipboard and Chess.com, and back to PGN |
+| `RecentGames` | Files and games from Chess.com that were opened last. Only used on the desktop |
 | `PlayerSearch` | Search for the games of a player: results, progress, messages, filter |
 | `GameAnalysis`, `AnalysisSettings` | Analysis of the game and of the position on the board, and its settings |
 | `StockfishVersions` | Search for new versions of Stockfish, their installation and removal. Only part of the desktop app |
@@ -81,16 +82,52 @@ flowchart LR
 - **Themes:** `settings/theme_catalog.cpp` is the only list of themes. An entry has the colors of board, accent and areas in light and dark, a set of pieces and a motif from `assets/backdrops/`. Weaker texts and lines are calculated from them. `Appearance` stores the theme and, separately, board, pieces and accent, which the user can change afterwards.
 - **Moves on the board** go through `Game::explore()`. They never change the played moves.
 - **Layout:** `Main.qml` positions three permanent parts: navigation, board and panel. Turning a phone or resizing the window therefore keeps every state. The limits are 980 and 1120 pixels, divided by the text size. A window that is wider than high and lower than 500 pixels counts as a lying phone.
-- **Commands:** `menu/Commands.qml` defines every action once, with text, icon and shortcut. Menu and buttons only refer to it.
+- **Commands:** `menu/Commands.qml` defines every action once, with text, icon and shortcut. Menu and buttons only refer to it. `tst_menu` fails if a command is missing in the menu or shares its shortcut. While a text field has the focus, single keys belong to it.
 - **Texts** are German in the source code, wrapped in `qsTr()`, `tr()` or `translate()`. Names and comments from games are always shown as plain text, never as markup.
 - **Pieces** are drawn by an image provider in the exact size of the screen pixels. A set consists of twelve files named `wK`, `wQ`, `wR`, `wB`, `wN`, `wP` and the same with `b`. Imported SVG files are checked first, because Qt Svg would load local files they refer to. An imported set is copied into the app data, in the browser into the settings.
 
 | Platform | Difference in the user interface |
 |---|---|
-| macOS | Menu at the top of the screen |
+| macOS | Menu at the top of the screen. The entries for settings and quitting are in the menu of the app |
+| Linux, Windows | Menu in the window, also in the narrowest one |
 | Android, iOS | No menu, own pieces are chosen as twelve files instead of a folder |
 | iOS | No dialog for saving, the PGN can be copied. Closing the app does not ask about unsaved moves |
 | Browser | Saving is a download, own pieces are chosen as twelve files. Closing the tab does not ask about unsaved moves |
+
+### Desktop integration
+
+```mermaid
+flowchart LR
+  dialog[dialog, drag and drop] --> loadFile["GameLoader::loadFile()"]
+  argument["argument (Linux, Windows)"] --> openArguments["openArguments()"] --> loadFile
+  event["QFileOpenEvent (macOS)"] --> listener[FileOpenListener] --> loadFile
+  menu[opened last] --> recent[RecentGames] --> loadFile
+  loadFile --> lock{game against a friend?} -- no --> source[GameSource]
+```
+
+- **One window per file:** On Linux and Windows, every double click starts the app once more, with a window of its own. So a file never touches moves in another window, two games can be compared, and no program has to talk to another one. The title names the file, with "(geändert)" while moves are not saved. macOS always hands the file to the running app, which then asks about unsaved moves like for every other game.
+- **Shared by all windows:** settings, the list of games opened last, the versions of Stockfish. Whoever changes the list reads it again before. The window that is closed last decides about size and position.
+- **Saving** never destroys anything without asking. "Speichern" replaces a file only if it is certain that nothing in it is lost. Otherwise it explains the reason and offers another name:
+
+| What is found | When | Overwriting is offered |
+|---|---|---|
+| Several games, no `.pgn`, not UTF-8, not completely readable | reading, `saveObstacle()` | no |
+| Something that `writePgn()` leaves out, for example lines with `%` or a header that exists twice | reading, `core::keepsEverything()` compares the file with what would be written | no |
+| Another program or window has changed the file | saving, `GameSaver::overwriteProblem()` compares the fingerprint | yes |
+
+  The new content replaces the old one at once with `QSaveFile`, so a failure leaves the old file as it was.
+- **Game and file belong together:** `GameSession` holds both, and `setGame()` takes both. While a game waits for the decision about unsaved moves, its file waits with it, so no other command can separate them. `GameLoader::confirmReplacement()` reads the file again if it has changed in the meantime, for example because the moves were just saved into it. While a question or a dialog is open, all commands that change the game or its file are disabled.
+- **Opened last:** at most eight, stored with `QSettings`. Games from Chess.com are stored as a link with the name of one player, so nobody has to be asked again. Files with the same name in folders with the same name are shown with their whole path. A file that is gone is explained and removed from the list.
+- **Only files:** Folders, pipes and devices are refused, because reading them might never end.
+- **Drag and drop:** `GameLoader::dropProblem()` says why something cannot be dropped, for example several files or a picture. The window shows the reason, and the system shows that a drop is not possible. Browsers reveal the content only after the drop, so there it is checked while loading.
+- **Lock:** During a game against a friend, `GameLoader` refuses every way to another game and explains it. `RunningGame` tells the other windows, so that they refuse as well: every window that plays holds a lock file of its own. It belongs to a process, so neither a crash nor a damaged file locks anything. Only one window may play at a time. Whoever starts a game has to look at `RunningGame::exists()` first.
+- **Window:** `WindowPlacement` stores the normal area and whether the window was maximized or full screen. If the screens no longer show the whole area with its title bar, it is moved and made smaller. Wayland does not tell windows their position, so there only the size returns.
+
+| Platform | How the package offers the app for `.pgn` |
+|---|---|
+| Linux | `MimeType` in the `.desktop` file. The type `application/vnd.chess-pgn` itself is part of shared-mime-info |
+| Windows | `packaging/windows/file-types.iss` adds an entry for "Open with" and for the settings of the default apps. It never changes the default, and the uninstaller removes everything |
+| macOS | `CFBundleDocumentTypes` in `packaging/macos/Info.plist.in`, with the rank `Alternate`, so another default app stays |
 
 ### Chess logic
 

@@ -12,13 +12,13 @@ GameSession::GameSession(QObject *parent) : QObject(parent)
     moves_.show(game_);
 }
 
-void GameSession::setGame(core::Game game)
+void GameSession::setGame(core::Game game, GameFile file)
 {
     if (!modified_) {
-        replaceGame(std::move(game));
+        replaceGame({std::move(game), std::move(file)});
         return;
     }
-    pending_ = std::move(game);
+    pending_ = {std::move(game), std::move(file)};
     emit replacementPendingChanged();
 }
 
@@ -26,9 +26,9 @@ void GameSession::confirmReplacement()
 {
     if (!pending_)
         return;
-    core::Game game = *std::exchange(pending_, std::nullopt);
+    Replacement replacement = *std::exchange(pending_, std::nullopt);
     emit replacementPendingChanged();
-    replaceGame(std::move(game));
+    replaceGame(std::move(replacement));
 }
 
 void GameSession::cancelReplacement()
@@ -48,13 +48,26 @@ void GameSession::setModified(bool modified)
     emit modifiedChanged();
 }
 
-void GameSession::replaceGame(core::Game game)
+void GameSession::markSavedTo(const GameFile &file)
+{
+    setFile(file);
+    setModified(false);
+}
+
+void GameSession::setFile(const GameFile &file)
+{
+    file_ = file;
+    emit fileChanged();
+}
+
+void GameSession::replaceGame(Replacement replacement)
 {
     setModified(false);
-    game_ = std::move(game);
+    game_ = std::move(replacement.game);
     current_ = core::Game::kStart;
     lastPlayed_ = core::Game::kStart;
     moves_.show(game_);
+    setFile(replacement.file);
     show(current_);
     emit gameChanged();
 }
