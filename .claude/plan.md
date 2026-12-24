@@ -51,11 +51,10 @@ The app is under GPL-3.0-or-later and can therefore become open source. Checked 
 
 | Folder | Contents |
 |---|---|
-| `core/` | Position, moves, PGN/FEN, evaluation, coach. Without GUI, also used by the server |
+| `core/` | Position, moves, PGN/FEN, evaluation, coach. Without GUI |
 | `engine/` | Interface `Engine` with UCI process (desktop, Android), built-in library (iOS) and Web Worker (browser) |
 | `sources/` | Interface `GameSource` with Chess.com PubAPI, links, PGN/FEN |
-| `room/` | Client for rooms, game and presentation |
-| `server/` | Room server (Qt WebSockets) |
+| `room/` | Rooms, game and presentation: the host with the rules, the guest, and the replaceable connection between them |
 | `app/` | QML user interface, themes, settings, platform integration (menus, files, sharing, back gesture) |
 | `tests/` | Tests, structured like the modules: `tests/core/`, `tests/app/` and so on |
 | `packaging/` | One folder per system with everything that is only needed for packaging |
@@ -164,15 +163,17 @@ The mockup marks three moves of the Opera Game as brilliant. In a position that 
 
 ## Room, game and presentation
 
-Two instances find each other through a room code only with a mediation server. `server/` is a small WebSocket service with the same chess logic as the app.
+Decision of the user on 2026-12-24: two apps connect directly, whoever creates the room is the host. There is no server of our own, because the app is for private use among friends at first. This must not be built in firmly, so that it can be replaced later without touching the rest.
 
-- **Code:** six characters without easily confused ones such as 0/O and 1/I, random, with a limit on failed attempts. The room expires after inactivity.
+- **Layers:** The room knows only an interface for the connection (send and receive messages, connected, lost). The host with the rules and the clock is an object without network and user interface. Today it lives in the app of the creator, later the same object can run in a server. A direct connection is the first implementation of the interface, a server with short codes can become a second one.
+- **Invitation:** Who joins needs an invitation from the host. A code of six characters is only possible with a server that knows the address behind it, a direct connection needs a longer text to copy. It contains a random secret, with a limit on failed attempts. The room ends with the app of the host.
+- **Trust:** The host decides about moves and clock, and could cheat with a changed app. That is accepted among friends. The guest checks every move as well.
 - **Room:** two seats, nickname, no account. Nothing is stored permanently.
-- **Game:** The server checks moves and runs the clock. Resigning, draw, rematch and reconnecting are part of it.
-- **Fairness:** The analysis exists only after the end by checkmate, draw, time or resignation. Until then, the engine, evaluation bar, coach and loading other games are locked in both apps. The server reports the end, only then does the app open the analysis. A disconnection does not lift the lock. The app cannot prevent third-party programs.
+- **Game:** The host checks moves and runs the clock. Resigning, draw, rematch and reconnecting are part of it.
+- **Fairness:** The analysis exists only after the end by checkmate, draw, time or resignation. Until then, the engine, evaluation bar, coach and loading other games are locked in both apps. The host reports the end, only then does the app open the analysis. A disconnection does not lift the lock. The app cannot prevent third-party programs.
 - **Presentation:** only for finished games. One person leads. Position, variations, arrows and marked squares appear for the other. The control can be handed over, whoever watches can look around freely and follow again.
 - **Analysis:** The leading app calculates and shares the result, so that both see the same values. If it goes to the background on the phone, the analysis pauses, and the other person sees that.
-- **Connection:** on the internet only encrypted (WSS). The server address is adjustable.
+- **Connection:** always encrypted, and the secret of the invitation proves that the right two are talking. How two apps behind home routers reach each other is open, see "Open". A browser cannot accept connections, so there it depends on that decision who can host.
 
 ## Work packages
 
@@ -188,7 +189,7 @@ One subagent and one feature branch per work package.
 | 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | implemented, open on devices |
 | 7 | Coach, arrow for the best move, preview board for variations | 6 | One test position per motif | implemented, open on devices |
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | implemented, open on Windows and macOS |
-| 9 | `server/` and `room/`: room and game | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end | open |
+| 9 | `room/`: room and game, direct connection | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end | open |
 | 10 | Presentation mode | 6, 9 | Desktop, phone and browser in the same room | open |
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | implemented, open on Windows and macOS |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
@@ -239,7 +240,7 @@ All run in CTest, in every PR under Linux, without internet and without real wai
 **Content of the documentation (work package 14)**
 
 - **README:** what the app can do, images, download and installation per system (also `.apk` and `.ipa` without a store), quick start, license.
-- **Developer docs:** structure of the repo, building and testing per system, interfaces `Engine` and `GameSource`, running the room server, CI, versions and releases, contributing.
+- **Developer docs:** structure of the repo, building and testing per system, interfaces `Engine` and `GameSource`, the connection of rooms, CI, versions and releases, contributing.
 
 Every work package already records its part in bullet points, so that nothing is written from memory at the end. Only what the app really can do is described.
 
@@ -279,7 +280,7 @@ Every work package already records its part in bullet points, so that nothing is
 
 - **Access for friends:** With a private repo, only whoever has read access to the repo sees the releases. This belongs to the decision whether it becomes public.
 - **Android developer verification:** Before the first Android release, the user chooses one of the three ways under "Phone".
-- **Location of the room server:** For games over the internet, it needs a host. Decision before work package 9.
+- **Way through home routers:** Either the host listens and the router forwards a port (one invitation, but often a setting in the router), or WebRTC with a public STUN server (mostly without a setting, but the guest has to send an answer back). Decision of the user before the first connection over the internet is built. The room itself does not depend on it.
 - **Location of the browser version:** GitHub Pages needs a public repo with GitHub Free. Until then, it lies as a ZIP on the release.
 
 ## CI and release

@@ -4,7 +4,7 @@ For a new session that does not know the previous chat. Rules are in [CLAUDE.md]
 
 ## Where we stand
 
-- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 8 and 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Next: work package 9 (room), ask the user first where the server runs.
+- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 8 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Work package 11 (desktop) is in work on `feature/desktop-integration`, work package 9 (room) on `feature/room`. There is no room server: the app of the creator is the host, see the plan.
 - The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
 - The repo is still private. The user will make it public themselves later. Until then, we work as if it already were.
 - "Keep my email addresses private" is on, according to the user. The check at every merge is in CLAUDE.md.
@@ -98,7 +98,7 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 **Open**
 
 - Way for the Android developer verification and signing key (before the first Android release)
-- Location of the room server (before work package 9) and of the browser version, both postponed to later
+- Way through home routers for rooms, see the plan. Location of the browser version, postponed to later
 
 ## Review of the branches
 

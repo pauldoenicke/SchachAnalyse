@@ -38,7 +38,7 @@ The repo will become public later, with its full history. Every commit is writte
 - No credentials in the repo: no passwords, tokens, API keys, certificates, private keys or `.env` files, not even in tests, examples or logs. They live in GitHub Secrets or locally outside the repo.
 - Commits only with the GitHub noreply address. Before the first commit in a new clone, check `git config user.email` and set it for this repo.
 - No personal data: no private addresses, local paths or names of fellow players. Test games are historical or invented.
-- The app itself needs no secret keys. Everything that is inside the app counts as public, including the address of the room server.
+- The app itself needs no secret keys. Everything that is inside the app counts as public, including addresses of servers.
 - A key that was committed by mistake counts as known: first revoke and replace it, then remove it.
 - New dependencies only with a GPL-3.0-compatible license. License and source go into the table in `docs/architecture.md`.
 
