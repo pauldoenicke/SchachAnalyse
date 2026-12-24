@@ -63,7 +63,7 @@ jobs:
           engine='^(engine|tests/engine|packaging/ios|packaging/web)/|^cmake/(Stockfish|Compiler)|^\.github/(workflows/ci\.yml|actions/)|^scripts/check\.sh$'
           # These two concern everything, except for lines that only add a module or a part of Qt.
           # Whatever is not listed here counts as a change of the engine.
-          harmless='^.[[:space:]]*(#.*)?$|^.add_subdirectory\((app|core|room|sources)\)$|^.target_link_libraries\(SchachAnalyse [A-Za-z ]+\)$|^.find_package\(Qt6 6\.12 REQUIRED COMPONENTS [A-Za-z0-9 ]+\)$'
+          harmless='^.[[:space:]]*(#.*)?$|^.add_subdirectory\((app|connections|core|room|sources)\)$|^.target_link_libraries\(SchachAnalyse [A-Za-z ]+\)$|^.find_package\(Qt6 6\.12 REQUIRED COMPONENTS [A-Za-z0-9 ]+\)$'
           shared=$(git diff --no-renames -U0 HEAD^1 HEAD -- CMakeLists.txt tests/CMakeLists.txt |
             sed -nE '/^(\+\+\+|---) /!{/^[+-]/p}' | grep -vE "$harmless" || true)
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$shared" ] || grep -qE "$engine" <<<"$files"; then
@@ -75,13 +75,13 @@ jobs:
         if: steps.change.outputs.code
         with:
           windows: "false"
-      - name: Restore Stockfish from the cache
+      - name: Restore Stockfish and WebRTC from the cache
         if: steps.change.outputs.code
         uses: actions/cache@v6
         with:
           path: build/downloads
           # Without the engine tests, the archive for the browser is missing.
-          key: stockfish-${{ steps.change.outputs.engine && 'all' || 'desktop' }}-${{ hashFiles('cmake/StockfishVersion.cmake') }}
+          key: downloads-${{ steps.change.outputs.engine && 'all' || 'desktop' }}-${{ hashFiles('cmake/StockfishVersion.cmake', 'cmake/WebRtc.cmake') }}
       # Pull requests see their own caches and those of main. No run on main is started for that, it
       # would cost as much as it saves. Start this workflow on main by hand to fill the cache there.
       - name: Restore compiled files from the cache
@@ -103,6 +103,7 @@ jobs:
           scripts/check.sh "${options[@]}"
         env:
           ENGINE: ${{ steps.change.outputs.engine }}
+          CMAKE_C_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
           CCACHE_DIR: /home/runner/.cache/ccache
           CCACHE_MAXSIZE: 300M

@@ -54,6 +54,7 @@ The app is under GPL-3.0-or-later and can therefore become open source. Checked 
 | `core/` | Position, moves, PGN/FEN, evaluation, coach. Without GUI |
 | `engine/` | Interface `Engine` with UCI process (desktop, Android), built-in library (iOS) and Web Worker (browser) |
 | `sources/` | Interface `GameSource` with Chess.com PubAPI, links, PGN/FEN |
+| `connections/` | Ways for two apps to reach each other: WebRTC, exchange of the invitation, connection within the app |
 | `room/` | Rooms, game and presentation: the host with the rules, the guest, and the replaceable connection between them |
 | `app/` | QML user interface, themes, settings, platform integration (menus, files, sharing, back gesture) |
 | `tests/` | Tests, structured like the modules: `tests/core/`, `tests/app/` and so on |
@@ -61,7 +62,7 @@ The app is under GPL-3.0-or-later and can therefore become open source. Checked 
 | `cmake/`, `scripts/` | CMake modules and helper scripts |
 | `assets/`, `licenses/` | Icons, pieces and sounds, license texts |
 
-- Dependencies point in one direction only: `app/` uses `core/`, `engine/`, `sources/` and `room/`, never the other way round. `core/` knows no user interface and no network.
+- Dependencies point in one direction only: `app/` uses `core/`, `engine/`, `sources/`, `room/` and `connections/`, `connections/` uses only the interface of `room/`, never the other way round. `core/` knows no user interface and no network.
 - In `app/`, C++ lies under `src/` and QML under `qml/`, there separated by view, for example `board/`, `analysis/`, `room/`, `settings/`.
 - A folder is created only with the work package that needs it.
 
