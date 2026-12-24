@@ -166,12 +166,7 @@ The mockup marks three moves of the Opera Game as brilliant. In a position that 
 Decision of the user on 2026-12-24: two apps connect directly, whoever creates the room is the host. There is no server that knows the game, because the app is for private use among friends at first. This must not be built in firmly, so that it can be replaced later without touching the rest.
 
 - **Layers:** The room knows only an interface for the connection (send and receive messages, connected, lost). The host with the rules and the clock is an object without network and user interface. Today it lives in the app of the creator, later the same object can run in a server. A direct connection is the first implementation of the interface, a server that runs the host can become a second one.
-- **Invitation** (decision of the user on 2026-12-24): a short code instead of a long text if possible, built into the app, without a hoster and without an account. There is no mediator of our own.
-  - **Limit:** A short code cannot contain the connection data of WebRTC. Over the internet, both apps need a place where they find each other. Without one, invitation and answer are exchanged as longer texts.
-  - **Same network:** The apps can find each other by the code alone, without anybody else.
-  - **Open:** whether the app may use a public service of somebody else over the internet, see "Open".
-  - **Replaceable:** Exchanging the connection data is an interface of its own. Text is the first implementation.
-  - **Safe:** Short codes can be guessed. So a code is valid once and only for a short time, attempts are limited, and a method such as a PAKE keeps others from reading or exchanging the connection data. The room ends with the app of the host.
+- **Invitation** (decision of the user on 2026-12-24): for now, invitation and answer are exchanged as longer texts, without a hoster and without an account. Exchanging the connection data is an interface of its own, and text is its first implementation. Short codes and where the host runs are planned together at the end, see work package 21.
 - **Trust:** The host decides about moves and clock, and could cheat with a changed app. That is accepted among friends. The guest checks every move as well.
 - **Room:** two seats, nickname, no account. Nothing is stored permanently.
 - **Game:** The host checks moves and runs the clock. Resigning, draw, rematch and reconnecting are part of it.
@@ -211,8 +206,9 @@ One subagent and one feature branch per work package.
 | 17 | Code reduction: look for unnecessary code, remove it only after confirmation by the user | 1–16 | List with proposals, implementation only after OK, all tests stay green, behavior unchanged | open |
 | 18 | Current design artifacts for easier changes of the user interface | 1–17 | Every view of the app is shown, comparison with screenshots of the app, a new session finds and uses them on its own | open |
 | 19 | Check of the analysis against Chess.com, adjustments only after confirmation by the user | 1–18 | Accuracy on several hundred games, move classes on games that the user reviewed on Chess.com, report with deviations and proposals | open |
+| 21 | Short code for rooms and place of the host: plan together with the user first, then build | 9, 10 | Decisions of the user are written down, two apps in different networks find each other by the code, wrong and expired codes, no way to the other side | open, to be planned |
 
-After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 20, 16, 14, 15, 17, 18 and 19 follow in this order.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 20, 16, 14, 15, 17, 18, 19 and 21 follow in this order.
 
 **Profile pictures (work package 20)**
 
@@ -286,11 +282,35 @@ Every work package already records its part in bullet points, so that nothing is
 - **Adjustments:** Only what the user confirms. Tune on one half of the games and check on the other, so that the rules do not only fit the sample. Exact equality cannot be reached, because the formula of Chess.com is secret.
 - **Known candidate:** Lasker–Bauer 1889, 15. Bxh7+, see the handover.
 
+**Short code and place of the host (work package 21)**
+
+To be planned with the user before anything is built. Until then, rooms use the longer texts.
+
+Todo, decisions of the user:
+
+- [ ] May the app use a public service of somebody else to find the other app over the internet? Wish so far: a short code, no hoster and no account of our own.
+- [ ] Does the host stay in the app of the creator, or does it move into a server later?
+- [ ] How long is a code valid, and does it also bring the players together again after an interruption?
+
+Options for a short code. It cannot contain the connection data of WebRTC, so over the internet both apps need a place to find each other:
+
+| Option | Short code over the internet | Needs | Drawback |
+|---|---|---|---|
+| Only in the same network | no, texts stay | nothing | helps only at home |
+| Public relays of the Nostr network, several at the same time (proposal) | yes | nothing, the library Trystero does the same | strangers run them and see the internet addresses, but never the game |
+| Small mediator of our own | yes | account at a hoster | the user does not want a hoster at the moment |
+| Server that also runs the host | yes | server | costs and care, but both players trust the same neutral clock |
+
+Todo, implementation after the decisions:
+
+- [ ] A second implementation of the exchange of connection data. The room, its rules and the connection stay as they are.
+- [ ] A code is valid once and only for a short time, attempts are limited. Short codes can be guessed, so a method such as a PAKE keeps others from reading or exchanging the connection data.
+- [ ] The texts stay as a fallback.
+
 ## Open
 
 - **Access for friends:** With a private repo, only whoever has read access to the repo sees the releases. This belongs to the decision whether it becomes public.
 - **Android developer verification:** Before the first Android release, the user chooses one of the three ways under "Phone".
-- **Short codes over the internet:** Proposal: public relays of the Nostr network, several at the same time. They need no account and are not run by us, the library Trystero uses the same way for WebRTC. The relays would only see encrypted connection data and the internet address of the app, never the game. Alternative: only texts over the internet, codes only in the same network. Decision of the user before it is built. Until then, texts are used.
 - **Location of the browser version:** GitHub Pages needs a public repo with GitHub Free. Until then, it lies as a ZIP on the release.
 
 ## CI and release
