@@ -45,6 +45,9 @@ EXTRA = [
     # Same commit as in core/CMakeLists.txt.
     ("Names of chess openings from lichess-org/chess-openings, 2026-11-20\nLicense: CC0 1.0 Universal",
      GITHUB + "lichess-org/chess-openings/48a8c0e733facfdc9a3723fe882e51ec28014074/COPYING.txt"),
+    # Same version as in engine/update/CMakeLists.txt.
+    ("miniz 3.1.2 (only Linux, Windows and macOS)\nLicense: MIT\nSource code: https://github.com/richgel999/miniz",
+     GITHUB + "richgel999/miniz/3.1.2/LICENSE"),
     (f"Stockfish {VERSIONS['STOCKFISH_VERSION']}\nLicense: GNU General Public License 3 or later\n"
      "Copyright (C) 2004-2026 The Stockfish developers\n"
      f"Source code: https://github.com/official-stockfish/Stockfish/tree/sf_{VERSIONS['STOCKFISH_VERSION']}",

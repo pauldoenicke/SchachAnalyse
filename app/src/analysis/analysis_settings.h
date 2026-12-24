@@ -39,7 +39,10 @@ class AnalysisSettings : public QObject
     Q_PROPERTY(QList<int> lineCounts READ lineCounts CONSTANT FINAL)
     Q_PROPERTY(QList<int> threadChoices READ threadChoices CONSTANT FINAL)
     Q_PROPERTY(QList<int> memoryChoices READ memoryChoices CONSTANT FINAL)
-    Q_PROPERTY(QList<EngineChoice> engines READ engines CONSTANT FINAL)
+    // On the desktop, the user can add versions.
+    Q_PROPERTY(QList<EngineChoice> engines READ engines NOTIFY enginesChanged FINAL)
+    // Why another engine than the chosen one is used. Stays until dismissNotice().
+    Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged FINAL)
 
 public:
     explicit AnalysisSettings(QObject *parent = nullptr);
@@ -61,6 +64,17 @@ public:
     int gameEngines() const;
     QString engine() const { return engine_; }
     void setEngine(const QString &id);
+    // Replaces the choices after a version was added or removed. A chosen one that is gone falls back to the default.
+    void setVariants(const QList<EngineVariant> &variants);
+    const QList<EngineVariant> &variants() const { return provider_.variants; }
+    bool hasVariant(const QString &id) const;
+    // Gives up the chosen version because it does not start, and explains that. Does nothing and returns false if
+    // there is no other one: only versions that the user has added have the bundled one to fall back to.
+    bool fallBack();
+    QString notice() const { return notice_; }
+    Q_INVOKABLE void dismissNotice() { setNotice({}); }
+    // During a game against a friend, the choice stays as it is.
+    void setLocked(bool locked) { locked_ = locked; }
 
     QList<int> lineCounts() const;
     QList<int> threadChoices() const;
@@ -72,6 +86,8 @@ public:
 signals:
     void changed();
     void engineChanged();
+    void enginesChanged();
+    void noticeChanged();
 
 private:
     struct Values
@@ -95,8 +111,12 @@ private:
         apply(values);
     }
     void apply(Values values);
+    void setNotice(const QString &notice);
+    void explainMissing(const QString &version);
 
     EngineProvider provider_;
     Values values_;
     QString engine_;
+    QString notice_;
+    bool locked_ = false;
 };

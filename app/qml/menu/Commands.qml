@@ -12,6 +12,8 @@ QtObject {
     property bool blocked: false
     // Who sits at the lower side of the board: 0 for White, 1 for Black
     property int bottomSide: 0
+    // Only the desktop app can add versions of Stockfish.
+    property bool canAddEngines: false
 
     signal openRequested
     signal saveRequested
@@ -20,6 +22,7 @@ QtObject {
     signal filterRequested
     signal appearanceRequested
     signal analysisSettingsRequested
+    signal stockfishRequested
     signal fullScreenRequested
     signal quitRequested
     signal flipRequested
@@ -216,6 +219,13 @@ QtObject {
         listening: !root.blocked
         enabled: root.canAnalyze
         onTriggered: root.analysisSettingsRequested()
+    }
+    readonly property Command stockfish: Command {
+        text: qsTr("Stockfish-Versionen …")
+        keys: "Ctrl+E"
+        listening: !root.blocked
+        enabled: root.canAnalyze && root.canAddEngines
+        onTriggered: root.stockfishRequested()
     }
 
     readonly property Command flip: Command {

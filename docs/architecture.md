@@ -26,6 +26,9 @@ flowchart LR
   sources --> network[Qt Network]
   ui --> sources
   engine --> qtCore[Qt Core]
+  ui -. desktop .-> update[SchachAnalyseEngineUpdate]
+  update --> engine
+  update --> network
   tests[tests/app] --> ui
   ui --> qt[Qt Quick, Qt Svg]
   ui --> core
@@ -46,6 +49,7 @@ flowchart LR
 | `GameLoader`, `GameSaver` | Games from text, file, clipboard and Chess.com, and back to PGN |
 | `PlayerSearch` | Search for the games of a player: results, progress, messages, filter |
 | `GameAnalysis`, `AnalysisSettings` | Analysis of the game and of the position on the board, and its settings |
+| `StockfishVersions` | Search for new versions of Stockfish, their installation and removal. Only part of the desktop app |
 | `Appearance`, `PieceSets`, `WindowPlacement` | Settings, stored with `QSettings` |
 | `Coach`, `BestMove` | What the coach says about the move on the board, and the arrow for the best move |
 | `MovePreview` | Small board with the position after a move of a line |
@@ -149,9 +153,10 @@ A pawn that the opponent may promote is not an offered piece.
 - **Order:** The position on the board always goes first, then the game follows backwards. Moves that were only tried out are evaluated during and after the analysis, or always if the variations are switched on. An interrupted position is searched again.
 - **Class of a move:** Needs the positions before and after it and the one before the opponent's move. As soon as these three are evaluated, the class appears, and it does not change any more.
 - **Finished games only:** Classes and accuracy exist only if `core::Game::isFinished()` is true. The functions in `core/` check that themselves.
-- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends all engines and removes all results. Nothing arrives from them any more, but the user interface does not wait until the processes are gone. Whoever does not exit within a second is killed. Only quitting the app waits, for all of them together. `AnalyzerPool` is the only place that creates engines, and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
+- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends all engines and removes all results. Nothing arrives from them any more, but the user interface does not wait until the processes are gone. Whoever does not exit within a second is killed. Only quitting the app waits, for all of them together. `AnalyzerPool` is the only place that creates engines, apart from the [trial of a new version](#versions-of-stockfish), and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
 - **Failures:** After a crash the engine restarts and repeats its position, at most twice in a row. If another engine than the first one then still fails, the analysis goes on with fewer, for example because the memory is not enough for all. If the first one fails, the state is `Failed`, and `start()` tries again. A search that does not reach its number of nodes in a very generous time counts as a crash, and its result is dropped. If only a move that was tried out fails, the state stays, `errorText` explains it, and `retry()` tries again.
 - **Another level or engine:** A running analysis begins again. Results that are complete or paused stay, `outdated` is true, and only `start()` replaces them.
+- **An added version that no longer starts:** `AnalysisSettings::fallBack()` chooses the bundled one again and explains that in `notice`. A running analysis begins again, a finished one keeps its results. The same happens if the chosen version is gone. The bundled version has no replacement, so its failures are reported as usual.
 - **Signals:** Whoever receives one may read and call everything, so all values are final before the first signal. Results from the cache are taken over in batches of a few milliseconds with one `progressChanged()` each, otherwise a long game that is opened again would take seconds.
 - **Cache:** Results are stored in one file of at most 8 MB in the cache folder of the system, separately for each engine version, limit and number of variations. Searches for the board that ran out of time before they reached their depth are not stored. Damaged parts are dropped. In the browser, results only stay in memory.
 
@@ -272,7 +277,7 @@ The app only knows the interface `Engine`. Positions are passed as FEN plus move
 - **Searches** have a number. A new search replaces the running one, nothing more arrives for the old one.
 - **Limits** are depth, time or nodes. Before a search with a number of nodes, the engine forgets everything from earlier ones.
 - **Positions** are checked for their form before the engine gets them. Stockfish exits on an impossible position. The process then restarts, and the search fails with `InvalidPosition`.
-- **Variants:** `engineVariants()` lists what the user can choose, `createEngine(id)` creates it. The browser has `lite` (default) and `full`, which is stronger and only downloaded when it is chosen. All other platforms have exactly one.
+- **Variants:** `engineVariants()` lists what the user can choose, `createEngine(id)` creates it. The browser has `lite` (default) and `full`, which is stronger and only downloaded when it is chosen. On the desktop, the versions that the user has added follow the bundled one. Android and iOS have exactly one.
 
 | Platform | Location of Stockfish in the package |
 |---|---|
@@ -283,6 +288,37 @@ The app only knows the interface `Engine`. Positions are passed as FEN plus move
 | Browser | `stockfish/lite/` and `stockfish/full/` |
 
 The official Android program is aligned to 4 KB memory pages. It is not expected to start on devices with 16 KB pages.
+
+#### Versions of Stockfish
+
+The desktop app finds newer versions of Stockfish and installs them. Phones only start programs that are part of the app, and in the browser a version consists of other files, so `ENGINE_UPDATES` leaves all of this out there, including the user interface.
+
+| Part | Responsible for |
+|---|---|
+| `engine/uci/installed_engines.*` | Folder of the added versions: `<data of the app>/stockfish/<version>/` with program and license text |
+| `engine/update/` | Library `SchachAnalyseEngineUpdate`: list of releases, download, checksum, unpacking, trial |
+| `app/src/stockfish/` | `StockfishVersions`: when to look, what to offer, all texts |
+| `app/qml/stockfish/` | Page with the versions, questions before a download and a removal |
+
+**Looking for versions:** The app reads the list of releases from the GitHub API. Drafts, previews and development builds do not count. This happens when the user asks for it, or at most once a day if the user has agreed to that. Without an answer to that question, the app never contacts GitHub on its own. A search that nobody has asked for does not report failures.
+
+**Installing** a version goes through these steps. The version only gets its final name at the end, so an interruption never leaves an incomplete one behind.
+
+```mermaid
+flowchart LR
+  ask[question] --> download --> checksum[SHA-256] --> unpack --> trial --> rename[final name] --> choose[chosen for the analysis]
+```
+
+- **Servers:** Only https, and only `api.github.com`, `github.com` and the two servers for its files, also after redirects. Addresses are built from the version, no address from an answer is used. The User-Agent contains only name and version of the app.
+- **Checksum:** The one that GitHub states for the file in the field `digest`. Without it, nothing is downloaded. The archive is not opened before the comparison.
+- **Archive:** An archive with links, devices or paths that lead outside is refused as a whole. Only two files are ever written, the program and the license text, and the app decides about their paths. Everything has a limit for its size. [miniz](https://github.com/richgel999/miniz) decompresses, no other program is started.
+- **Trial:** The program has to report the expected name and version and to find a move. Otherwise it is deleted.
+- **Interruptions:** An incomplete download stays and is continued, the checksum applies to the whole file. Another file, for example of a newer version, replaces it.
+- **Several windows:** A lock file lets only one window at a time change the versions. The others see the changes once they open the page.
+- **Removing** is possible for every added version that is not chosen. If the results on the screen come from it, they stay, but an unfinished analysis begins again.
+- **Lock:** During a game against a friend, `StockfishVersions` ends everything at once, including a trial, and does nothing until the lock is removed. `AnalysisSettings` keeps the chosen version.
+- **Protection of the system:** The app neither sets nor removes the quarantine attribute of macOS and does not sign anything. If Gatekeeper, a virus scanner or a missing right to execute files prevents the start, the trial fails, and the previous version stays.
+- **Rights:** For every version there are links to its source code and to its license text. The text of an added version comes from its archive and is available offline.
 
 ### Sources of games
 
@@ -362,6 +398,7 @@ New dependencies need a license that is compatible with GPL-3.0.
 | Qt | LGPL-3.0, Qt for WebAssembly GPL-3.0 | all platforms |
 | [chess-library](https://github.com/Disservin/chess-library) 0.9.13 | MIT | all platforms |
 | [chess-openings](https://github.com/lichess-org/chess-openings) of 2026-11-20 | CC0-1.0 | all platforms |
+| [miniz](https://github.com/richgel999/miniz) 3.1.2 | MIT | Linux, Windows, macOS |
 | Stockfish 19 with incbin | GPL-3.0-or-later, Unlicense | all platforms |
 | Stockfish.js 19.0.2 | GPL-3.0 | browser |
 | [OpenSSL](https://openssl-library.org) 3.5.10, on Linux 3.0.13 from Ubuntu 24.04 | Apache-2.0 | Android, Linux |

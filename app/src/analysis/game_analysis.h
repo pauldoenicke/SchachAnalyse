@@ -123,6 +123,8 @@ private:
     void reset();
     void resetIfReplaced();
     void adoptChoice();
+    void abandonEngine();
+    bool replaceBrokenEngine(const EngineError &error);
     void useRemembered();
     void finishProgress();
     int engineCount() const;
@@ -154,6 +156,7 @@ private:
     // What the results come from
     Level usedLevel_ = Normal;
     QString usedEngine_;
+    QString runningEngine_; // of AnalyzerPool. Differs from usedEngine_ if that one no longer exists.
     bool followsBoard_ = false;
     double download_ = -1;
     bool bundling_ = false; // progressChanged() has to wait

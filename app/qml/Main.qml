@@ -17,7 +17,7 @@ ApplicationWindow {
     readonly property bool stacked: !lyingPhone && textWidth <= 980
     readonly property bool iconsOnly: lyingPhone || textWidth <= 1120
 
-    // Name of the view next to or below the board: analysis, load, appearance or analysisSettings
+    // Name of the view next to or below the board: analysis, load, appearance, analysisSettings or stockfish
     property string view: "analysis"
     // Height of the keyboard on the screen, which covers the lower part of the window
     property real keyboardHeight: Qt.inputMethod.visible
@@ -62,6 +62,8 @@ ApplicationWindow {
             GameLoader.cancel();
         else if (view === "load" && loadPage.showsResults)
             loadPage.leaveResults();
+        else if (view === "stockfish")
+            view = "analysisSettings";
         else if (view !== "analysis")
             view = "analysis";
         else if (coversBoard)
@@ -138,7 +140,8 @@ ApplicationWindow {
 
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave
-        blocked: question.visible || loadPage.filterOpen
+        blocked: question.visible || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
+        canAddEngines: root.desktop
         bottomSide: board.flipped ? 1 : 0
         listening: !blocked && !menu.open && GameSession.promotionSquare < 0
         onOpenRequested: dialogs.open()
@@ -154,6 +157,7 @@ ApplicationWindow {
         }
         onAppearanceRequested: root.view = "appearance"
         onAnalysisSettingsRequested: root.view = "analysisSettings"
+        onStockfishRequested: root.view = "stockfish"
         onFlipRequested: board.flip()
         onFullScreenRequested: root.visibility = root.visibility === Window.FullScreen ? Window.AutomaticVisibility : Window.FullScreen
         onQuitRequested: root.close()
@@ -206,7 +210,7 @@ ApplicationWindow {
         target: GameAnalysis
 
         function onLockedChanged() {
-            if (GameAnalysis.locked && root.view === "analysisSettings")
+            if (GameAnalysis.locked && ["analysisSettings", "stockfish"].includes(root.view))
                 root.view = "analysis";
         }
     }
@@ -295,7 +299,7 @@ ApplicationWindow {
         visible: !(root.stacked && root.keyboardHeight > 0)
         atBottom: root.stacked
         iconsOnly: root.iconsOnly && !root.stacked
-        current: root.view === "analysisSettings" ? "analysis" : root.view
+        current: ["analysisSettings", "stockfish"].includes(root.view) ? "analysis" : root.view
         showsResults: loadPage.showsResults
         onChosen: view => root.view = view
     }
@@ -417,6 +421,21 @@ ApplicationWindow {
                 commands: actions
                 onBack: root.goBack()
             }
+            // Only the desktop app contains this file.
+            Loader {
+                id: stockfishPage
+
+                anchors { fill: parent; bottomMargin: panel.reserved }
+                active: root.view === "stockfish"
+                onActiveChanged: if (active) setSource("stockfish/StockfishPage.qml", { commands: actions })
+            }
+            Connections {
+                target: stockfishPage.item
+
+                function onBack() {
+                    root.goBack();
+                }
+            }
             LoadingNotice {
                 id: loading
 
@@ -436,6 +455,14 @@ ApplicationWindow {
         anchors { left: parent.left; right: parent.right; bottom: content.bottom; margins: 12 }
         visible: text
         onDismissed: text = ""
+    }
+    // Another Stockfish than the chosen one is used.
+    MessageBox {
+        anchors { left: parent.left; right: parent.right; bottom: saveProblem.visible ? saveProblem.top : content.bottom; margins: 12 }
+        height: Math.min(implicitHeight, content.height / 2)
+        visible: text && !GameAnalysis.locked
+        text: AnalysisSettings.notice
+        onDismissed: AnalysisSettings.dismissNotice()
     }
     DropTarget {
         anchors.fill: parent

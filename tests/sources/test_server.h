@@ -22,6 +22,7 @@ struct TestResponse {
     QList<QByteArray> headers = {}; // complete lines
     bool hangs = false; // accept the request, but never answer
     bool breaksOff = false; // close the connection in the middle of the body
+    bool stalls = false; // keep the connection, but stop in the middle of the body
 };
 
 // Local HTTP server with invented answers
@@ -94,9 +95,10 @@ private:
         QByteArray data = "HTTP/1.1 " + QByteArray::number(response.status) + " Test\r\nConnection: close\r\n";
         for (const QByteArray &header : response.headers)
             data += header + "\r\n";
-        data += "Content-Length: " + QByteArray::number(response.body.size() + (response.breaksOff ? 1000 : 0)) + "\r\n\r\n";
+        data += "Content-Length: " + QByteArray::number(response.body.size() + (response.breaksOff || response.stalls ? 1000 : 0)) + "\r\n\r\n";
         socket->write(data + response.body);
-        socket->disconnectFromHost();
+        if (!response.stalls)
+            socket->disconnectFromHost();
     }
 
     quint16 m_port = 0;

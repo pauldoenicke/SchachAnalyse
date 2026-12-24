@@ -166,6 +166,13 @@ ScrollPage {
             + " " + qsTr("Das Ergebnis der Partie bleibt gleich, nur die Dauer ändert sich.")
     }
 
+    // Only the desktop app contains this file.
+    Loader {
+        Layout.fillWidth: true
+        active: root.commands.canAddEngines
+        visible: active
+        Component.onCompleted: if (active) setSource("../stockfish/StockfishLink.qml", { command: root.commands.stockfish })
+    }
     AppButton {
         Layout.fillWidth: true
         Layout.topMargin: 8
