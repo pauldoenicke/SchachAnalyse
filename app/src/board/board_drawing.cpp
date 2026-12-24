@@ -31,10 +31,12 @@ QPointF left(QPointF direction)
 
 } // namespace
 
-QList<QPointF> DrawnShape::outline() const
+QList<QPointF> DrawnShape::outlineOf(double thickness) const
 {
     if (from == to)
         return {};
+    const double halfShaft = kHalfShaft * thickness;
+    const double halfHead = kHalfHead * thickness;
     const QPointF start = center(from);
     const QPointF tip = center(to);
     const QPointF distance = tip - start;
@@ -45,16 +47,16 @@ QList<QPointF> DrawnShape::outline() const
     const QPointF first = direction(start, knight ? corner : tip);
     const QPointF last = direction(knight ? corner : start, tip);
     const QPointF begin = start + first * kStartGap;
-    const QPointF neck = tip - last * kHeadLength;
+    const QPointF neck = tip - last * kHeadLength * thickness;
 
-    QList<QPointF> outline{begin + left(first) * kHalfShaft};
+    QList<QPointF> outline{begin + left(first) * halfShaft};
     if (knight)
-        outline << corner + (left(first) + left(last)) * kHalfShaft;
-    outline << neck + left(last) * kHalfShaft << neck + left(last) * kHalfHead << tip
-            << neck - left(last) * kHalfHead << neck - left(last) * kHalfShaft;
+        outline << corner + (left(first) + left(last)) * halfShaft;
+    outline << neck + left(last) * halfShaft << neck + left(last) * halfHead << tip
+            << neck - left(last) * halfHead << neck - left(last) * halfShaft;
     if (knight)
-        outline << corner - (left(first) + left(last)) * kHalfShaft;
-    outline << begin - left(first) * kHalfShaft << outline.constFirst();
+        outline << corner - (left(first) + left(last)) * halfShaft;
+    outline << begin - left(first) * halfShaft << outline.constFirst();
     return outline;
 }
 

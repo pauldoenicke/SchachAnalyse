@@ -53,6 +53,7 @@ void GameSession::replaceGame(core::Game game)
     setModified(false);
     game_ = std::move(game);
     current_ = core::Game::kStart;
+    lastPlayed_ = core::Game::kStart;
     moves_.show(game_);
     show(current_);
     emit gameChanged();
@@ -118,7 +119,7 @@ void GameSession::moveSelectedTo(int square)
         emit promotionSquareChanged();
         return;
     }
-    explore({move});
+    explore({move}, 1);
 }
 
 void GameSession::promote(const QString &piece)
@@ -127,7 +128,7 @@ void GameSession::promote(const QString &piece)
         return;
     const std::string text = core::writeUci(*promotion_) + piece.toLower().toStdString();
     if (const auto move = core::readUci(board_.position(), text))
-        explore({*move});
+        explore({*move}, 1);
 }
 
 void GameSession::cancelPromotion()
@@ -138,48 +139,50 @@ void GameSession::cancelPromotion()
     emit promotionSquareChanged();
 }
 
-void GameSession::exploreLine(const QStringList &moves)
+void GameSession::follow(const MovePath &path)
 {
-    std::vector<core::Move> line;
-    core::Position position = board_.position();
-    for (const QString &text : moves) {
-        const auto move = core::readUci(position, text.toStdString());
-        if (!move)
-            break;
-        line.push_back(*move);
-        position = *position.after(*move);
-    }
-    explore(line);
+    if (!path.leadsThrough(game_))
+        return;
+    const std::vector<core::Move> line = path.movesIn(game_);
+    const auto origin = lastPlayed_;
+    // First where the line begins, so that its first move can be followed with the eyes.
+    if (path.node != currentNode())
+        show(static_cast<core::Game::NodeId>(path.node));
+    // The beginning of the line was only shown on the way.
+    if (path.count > 0)
+        lastPlayed_ = origin;
+    explore(line, static_cast<std::size_t>(path.count));
 }
 
-void GameSession::explore(const std::vector<core::Move> &line)
+void GameSession::explore(const std::vector<core::Move> &line, std::size_t shown)
 {
-    std::optional<core::Game::NodeId> first;
+    auto target = current_;
     auto last = current_;
     bool added = false;
-    for (const core::Move &move : line) {
+    for (std::size_t index = 0; index < line.size(); ++index) {
         const std::size_t before = game_.node(last).children.size();
-        const auto id = game_.explore(last, move);
+        const auto id = game_.explore(last, line[index]);
         if (!id)
             break;
         added = added || game_.node(last).children.size() != before;
         last = *id;
-        if (!first)
-            first = id;
+        if (index < shown)
+            target = last;
     }
-    if (!first)
-        return;
     if (added) {
         moves_.show(game_);
         setModified(true);
     }
-    show(*first);
+    if (target != current_)
+        show(target);
 }
 
 void GameSession::show(core::Game::NodeId id)
 {
     const auto before = current_;
     current_ = id;
+    if (id == core::Game::kStart || game_.node(id).played)
+        lastPlayed_ = id;
     cancelPromotion();
     drawing_.clear();
     board_.show(game_.node(id).position, game_.node(id).move);

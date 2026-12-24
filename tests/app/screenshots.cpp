@@ -2,6 +2,7 @@
 // Saves pictures of the user interface to the folder given as argument. Not a test: people look at them.
 #include "album.h"
 #include "analysis_screenshots.h"
+#include "coach_screenshots.h"
 #include "fake_chesscom.h"
 #include "search_screenshots.h"
 
@@ -100,6 +101,13 @@ int main(int argc, char **argv)
     const QString folder = application.arguments().value(1, QStringLiteral("screenshots"));
     const QString part = application.arguments().value(2);
 #ifdef STOCKFISH_PROGRAM
+    if (part.isEmpty() || part == QStringLiteral("coach")) {
+        Album album(folder, AppWindow::withoutInternet(), engineProgram(QStringLiteral(STOCKFISH_PROGRAM)));
+        saveCoach(album);
+        qWarning().noquote() << album.app().errors().join(u'\n');
+        if (!part.isEmpty())
+            return 0;
+    }
     if (part.isEmpty() || part == QStringLiteral("analysis")) {
         {
             Album album(folder, AppWindow::withoutInternet(), engineProgram(QStringLiteral(STOCKFISH_PROGRAM)));

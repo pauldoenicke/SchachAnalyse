@@ -2,15 +2,16 @@
 import QtQuick
 import QtQuick.Layouts
 
-// The move that led to the position on the board: class, evaluation, and what would have been better.
+// The move that led to the position on the board: class, evaluation, and what the arrow for the best move means.
 RowLayout {
     id: root
 
     readonly property moveEvaluation move: GameAnalysis.evaluatedCount > 0
         ? GameAnalysis.moves.ofNode(GameSession.currentNode) : none
     property moveEvaluation none
-    readonly property string detail: MoveClasses.weak.includes(move.moveClass) && move.bestMove
-        ? qsTr("Besser war %1.").arg(move.bestMove) : GameAnalysis.openingName
+
+    // Behind the score
+    property color plate: Theme.raised
 
     spacing: 10
 
@@ -32,10 +33,14 @@ RowLayout {
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 11
         }
+        BestMoveNote {
+            Layout.fillWidth: true
+            visible: BestMove.active
+        }
         AppText {
             Layout.fillWidth: true
-            visible: text
-            text: root.detail
+            visible: text && !BestMove.active
+            text: GameAnalysis.openingName
             color: Theme.dim
             font.pixelSize: Theme.px(14)
             wrapMode: Text.NoWrap
@@ -60,7 +65,7 @@ RowLayout {
             anchors.fill: parent
             z: -1
             radius: 5
-            color: Theme.raised
+            color: root.plate
         }
     }
 }

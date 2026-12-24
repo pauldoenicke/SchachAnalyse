@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 84">
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <path d="M10 30C8 12 14 8 18 14c8-6 24-6 32 0 4-6 10-2 8 16v26c0 16-10 24-24 24S10 72 10 56z" fill="#a9713f"/>
+  <path d="M20 52c0-8 28-8 28 0v10c0 9-6 14-14 14s-14-5-14-14z" fill="#f0d9b5"/>
+  <path d="M26 58l4 4 4-4 4 4 4-4M26 66l4 4 4-4 4 4 4-4" fill="none" stroke="#a9713f" stroke-width="2"/>
+  <circle cx="24" cy="32" r="11" fill="#fff"/>
+  <circle cx="44" cy="32" r="11" fill="#fff"/>
+  <circle cx="26" cy="33" r="5" fill="#23211f"/>
+  <circle cx="42" cy="33" r="5" fill="#23211f"/>
+  <circle cx="28" cy="31" r="1.6" fill="#fff"/>
+  <circle cx="44" cy="31" r="1.6" fill="#fff"/>
+  <path d="M30 40h8l-4 8z" fill="#f0a63a"/>
+  <path d="M10 50c-6 8-4 18 4 22zM58 50c6 8 4 18-4 22z" fill="#7d4f28"/>
+</svg>

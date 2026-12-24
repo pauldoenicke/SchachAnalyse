@@ -171,6 +171,14 @@ void TestThemes::highlights()
         QVERIFY(difference(over(classSquares.at(i), square), over(color("check"), square)) >= 15);
     }
     QVERIFY(contrast(color("bestMoveLine"), color("bestMove")) >= 4.5);
+    // The hints of the coach consist of a dark and a light line, so one of them stands out on every square.
+    QVERIFY(contrast(color("coach"), over(color("coachLine"), square)) >= 4.5);
+    QVERIFY(contrast(color("coach"), square) >= 3 || contrast(over(color("coachLine"), square), square) >= 3);
+    // The arrow for a better move is white with a frame, the arrows of the user have the colors of their marks.
+    for (const QColor &drawn : drawing) {
+        for (const char *arrow : {"bestMove", "bestMoveLine", "coach"})
+            QVERIFY2(difference(drawn, color(arrow)) >= 25, arrow);
+    }
     // The selection has the color of the last move and a frame around it.
     QVERIFY(contrast(color("selectionLine"), over(color("selection"), square)) >= 2);
     // Body of the black and outline of the white pieces

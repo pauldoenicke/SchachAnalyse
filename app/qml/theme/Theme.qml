@@ -44,6 +44,9 @@ QtObject {
     readonly property list<color> moveClassLines: moveClasses.map(color => Qt.darker(color, 2.2))
     readonly property color bestMove: "#7a3fc0"
     readonly property color bestMoveLine: "#ffffff"
+    // Squares and arrows that belong to the text of the coach
+    readonly property color coach: "#1d3f5e"
+    readonly property color coachLine: "#e6ffffff"
 
     readonly property color lightSquare: Appearance.lightSquares
     readonly property color darkSquare: Appearance.darkSquares

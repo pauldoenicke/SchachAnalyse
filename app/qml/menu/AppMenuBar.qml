@@ -17,6 +17,7 @@ MenuBar {
         title: qsTr("Analyse")
 
         AppMenuItem { command: root.commands.analyze }
+        AppMenuItem { command: root.commands.keyMove }
 
         MenuSeparator {}
         AppMenuItem { command: root.commands.bestMove }

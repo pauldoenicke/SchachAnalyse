@@ -76,9 +76,10 @@ public:
     Q_INVOKABLE MoveEvaluation at(int row) const { return rows_.value(row); }
     // Points for White in every row, -1 without an evaluation. Much faster than asking for each row.
     Q_INVOKABLE QList<double> whitePoints() const;
-    // The next move of this class after the node, starting again at the beginning. -1 if there is none.
+    // The next move of one of these classes after the node, starting again at the beginning. -1 if there is none.
+    // For a variation, the search begins where it leaves the game.
     // side: 0 for White, 1 for Black, -1 for both
-    Q_INVOKABLE int next(int node, int side, MoveEvaluation::Class moveClass) const;
+    Q_INVOKABLE int next(int node, int side, const QList<int> &classes) const;
     // side: 0 for White, 1 for Black
     Q_INVOKABLE int count(int side, MoveEvaluation::Class moveClass) const;
 
@@ -87,6 +88,8 @@ public:
     void show(const core::Game &game);
     void setAnalysis(int row, const Analysis &analysis);
     int evaluatedCount() const { return evaluatedCount_; }
+    // One entry per row. Only valid until the next call of show().
+    core::Evaluations evaluations() const { return evaluations_; }
     core::GameAccuracy accuracy() const { return core::reviewAccuracy(*game_, evaluations_); }
 
 private:

@@ -7,6 +7,8 @@ Button {
 
     // The most important button of a view
     property bool primary: false
+    // Shrinks its text instead of wrapping it
+    property bool singleLine: false
     property color ink: primary ? Theme.accentInk : Theme.ink
 
     implicitHeight: Math.max(Theme.touchSize, implicitContentHeight + 16)
@@ -21,6 +23,9 @@ Button {
         color: control.ink
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
+        wrapMode: control.singleLine ? Text.NoWrap : Text.Wrap
+        fontSizeMode: control.singleLine ? Text.HorizontalFit : Text.FixedSize
+        minimumPixelSize: 11
     }
     background: Rectangle {
         radius: Theme.radius

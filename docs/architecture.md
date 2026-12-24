@@ -7,7 +7,7 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 | Folder | Contents |
 |---|---|
 | `app/` | Application: QML user interface in `qml/`, C++ in `src/` |
-| `core/` | Chess logic: positions, moves, games, FEN, PGN and the evaluation of moves. Plain C++ without Qt |
+| `core/` | Chess logic: positions, moves, games, FEN, PGN, the evaluation of moves and the reasons behind it. Plain C++ without Qt |
 | `engine/` | Chess engine: interface `Engine` and one implementation per kind of platform |
 | `sources/` | Where games come from: Chess.com, links, PGN and FEN |
 | `tests/` | Tests, structured like the modules |
@@ -47,6 +47,8 @@ flowchart LR
 | `PlayerSearch` | Search for the games of a player: results, progress, messages, filter |
 | `GameAnalysis`, `AnalysisSettings` | Analysis of the game and of the position on the board, and its settings |
 | `Appearance`, `PieceSets`, `WindowPlacement` | Settings, stored with `QSettings` |
+| `Coach`, `BestMove` | What the coach says about the move on the board, and the arrow for the best move |
+| `MovePreview` | Small board with the position after a move of a line |
 | `MoveClasses` (QML) | Name and symbol of every class of moves |
 | `Theme` (QML) | All colors, sizes and durations. Components contain none of their own |
 
@@ -175,14 +177,86 @@ A further engine needs about 50 MB on desktop systems, where all processes share
 
 | Space in the panel | What is shown |
 |---|---|
-| At least 520 pixels high | Class of the move, graph, controls, and two tabs: moves with variations, overview |
-| At least 230 pixels | Controls and three tabs: moves, variations, overview with the graph |
-| Less | Moves and controls. A button shows variations and overview instead of the board until a move is chosen |
+| At least 640 pixels high | Coach, graph, controls, and two tabs: moves with variations, overview |
+| At least 520 pixels | Class of the move, graph, controls, and three tabs: coach, moves with variations, overview |
+| At least 230 pixels | Class of the move, controls and four tabs: coach, moves, variations, overview with the graph |
+| Less | Moves and controls. A button shows coach, variations and overview instead of the board until a move is chosen |
 
 The pixels are multiplied by the text size. The evaluation bar stands beside the board. On narrow windows it lies above it if the board would become smaller otherwise.
 
 - **Colors of the classes** are part of the SVG files, because the symbols look the same in every theme. `Theme.moveClasses` repeats them for the board, and `tst_themes` compares both. On the board, best, excellent and good moves share a lighter green, because their own color would hardly be visible on a green board. A dark frame helps on boards in a similar color.
+- **Arrow for the best move:** `BestMove` decides what it means. After a move of the game that is rated good or worse, it shows the first choice of the engine in the position before, "Besser war …". After an excellent or best move, theory, a brilliant or great move, in open games and in lines of the user, it shows the best way to go on, "Am besten ist …". `core::hadBetterMove()` draws this line for the arrow, its text, the button "Besseren Zug zeigen" and the sentences of the coach. While the class of a move is still being calculated, there is no arrow, because its meaning is unknown. The first kind is white with a colored frame, the second one is filled with color. The text next to the board says which one it is, also where only moves and controls fit. If there is no space for the text either, the board leaves out the first kind. Arrows of the user have no frame. The arrow is shown by default, and the choice is stored.
+- **Small board:** `MovePreview` holds the position after the move under the mouse, the keyboard focus or a resting finger, `PreviewBoard.qml` draws it. It opens after 300 ms, but at once if it is already open, and closes 150 ms after the mouse has left. It lies above the move, otherwise below it, otherwise beside it. A finger that rests keeps the list from scrolling and chooses among all moves in view, which `MovePreview` finds by their property `path`. A second finger ends that without playing anything. In a text, the nearest move counts for a finger. While the engine improves a line, its moves stay the same items and only the end grows or shrinks, so whoever is on a move stays there. Any change of the position, a new game and the lock close it.
+- **Next key move:** `Commands.keyMove` leads to the next brilliant, great or weak move and begins again after the last one. With the setting "Nur eigene Fehler", only the weak moves of the side at the bottom of the board count, so turning the board changes the side. In a variation, the move of the game that it replaces counts as the current one, so after "Besseren Zug zeigen" it does not lead back to the same mistake. `MoveEvaluationModel::next()` searches what is already evaluated, so it works during the analysis as well. Without such a move, the button is disabled and `problem` says why: as a tooltip for the mouse, on the button itself for a finger. In a small panel, this button and "Besserer Zug" stay in view below the text of the coach, which scrolls. Open games, plain positions and the lock have neither button nor shortcut.
 - **In the background** a phone pauses the analysis and continues it afterwards.
+
+### Coach
+
+The coach explains in words why a move was good or bad. It works offline, with rules instead of a language model. `core/coach/` finds the reasons as data, `app/src/coach/` puts them into sentences.
+
+```mermaid
+flowchart LR
+  evaluations[Evaluations of the game] --> explain["explainMove()"]
+  explain --> mistake["findMistake()"]
+  explain --> explanation[MoveExplanation: motifs, pieces, moves, numbers]
+  mistake --> explanation
+  explanation --> text["explanationText()"]
+  explanation --> hints[squares and arrows]
+  text --> comment[CoachComment]
+  hints --> comment
+  comment --> coach[Coach, for QML]
+```
+
+**A claim must be proven** by the position and the engine's line. Otherwise the coach says something simpler. `PlayedLine` holds what is needed for that: the last positions before the move, the move, and at most ten half-moves of the continuation.
+
+- **Material at once** only counts in positions without an open exchange, and with the smallest gain after the first one. It is compared with the best of the last five positions, so taking back is not a gain. The text only names what is captured in the line and in an exchange that is still running.
+- **Material later on** counts if one side still has it at the end of the line, with at least one more reply in between. It must happen within four moves, and the score has to agree: whoever stands 2.5 pawns worse than the pieces are worth has paid for them.
+- **Threats** are found by letting the same side move twice.
+- **Standing** divides the score into lost, worse, equal, better and won. The limits are 0.7 and 3 pawns.
+- **Mates** are only mentioned up to four moves. A longer one means "won", because nobody can follow it, and the visible reason goes first.
+
+| Motif | Mentioned only if |
+|---|---|
+| Fork, double attack | The piece attacks two targets that are worth more than itself or not protected, takes one of them within its next two moves, and the material stays won |
+| Discovered attack, skewer | The piece behind takes its target in the line, and the material stays won |
+| Removed or overloaded defender | The second piece was safe before, falls with the next move, and the material stays won |
+| Loose piece | Nobody can take back, and the line keeps the gain |
+| Pin | King, or a piece worth more than the pinned one and the attacker, on the same line. The attacker is safe, cannot be taken by the pinned piece, and the pinned piece does not simply leave |
+| Sacrifice | Same rule as for brilliant moves, and the player is not worse afterwards. Not for a piece that hangs while the player answers a check |
+| Offered pawn | The pawn can be taken for nothing, and the best reply does so |
+| Only good move | Class great, with the score of the second-best move |
+| Weakened king | The reply is a check that was impossible before the pawn move |
+| Lost castling | The right is gone for good, and the opponent still has a queen |
+| Lost time | A developed piece moves again without need, two others wait at home, and the best move would have developed one or castled |
+| Escaped attack | The piece was really in danger, is safe now, and could not simply have taken its attacker |
+| Aim at the king, knight in the center | The piece is not taken within the next three moves |
+| Passed pawn | No pawn can stop it, and the opponent does not take it in the next three moves |
+| Escape square | A rook or queen of the opponent could give check on the first rank at once |
+| Prepared move or advance | The move was impossible before, or needs the protection. The engine plays it within its next three moves |
+
+The remaining motifs are facts of the position, for example castling, development, an open file, or a threatened mate in one. The enum `Motif` lists all of them, the most important first.
+
+**Good moves** get at most two reasons, the only good move three. Two motifs about the same topic do not go together. If a move says little by itself, `findNextStep()` adds how it goes on and what for: the player's next move after the best reply, or the reply itself if the player is lost.
+
+**Weak moves** answer three questions: what does the move do, what did the player overlook, what was better? `findMistake()` looks for the cause in this order and stops at the first one:
+
+1. The best reply mates soon or wins material at once.
+2. The opponent wins material later in the line, or hunts the king with at least three checks. Checks that only trade pieces do not count.
+3. The reply is strong without winning anything yet, for example a threat, a pin or a sacrifice.
+4. Something arises in the line that does not arise after the best move: a threat of mate, an attack on a piece, a passed pawn, a lost endgame with only kings and pawns, a king that comes in, more developed pieces, pieces that have to run, a lost right to castle. `consequencesOf()` finds these for one line, and only the difference between the two lines counts.
+5. Smaller damage, and at last what the best reply does.
+
+If only one or two pawns fall in the middlegame but much more is lost, the pawns are not named as the cause. If nothing can be proven, the text says how the standing changed and names the best reply. The reason for the better move is found the same way from the player's point of view. If it only stops the punishment, the text says so. Damage that the best move would not have avoided either is not blamed on the move. A move of a better class that allows or misses a quick mate is explained in the same way, but the last sentence is "Mit … war sofort Matt möglich." or similar, never "Besser war …".
+
+**Texts:** At most three sentences. Every sentence is a complete template in `tr()`, with a hint for translators about every placeholder if there are several. Pieces are inserted as complete phrases, for example „den Springer auf %1“, and the template only chooses the role: subject, object or recipient. A translation therefore never deals with German articles or cases. English gives all roles the same text, "the knight on %1", and every template may put its parts in another order. `asSentence()` adds the capital letter at the end. Where a whole sentence follows a colon, both parts are sentences of their own. The number of the move chooses between equivalent sentences, so the same move always gets the same text, and a series of quiet moves varies. `Coach` writes its texts again when the language changes. Names of openings are English, as in the list they come from.
+
+**Moves in the text:** Every move in a text carries an invisible mark with its position while the text is made. `MoveLinks` removes the marks and looks the moves up in the engine's lines and in the game. What it finds can be previewed and played. A mere threat stays a word, because nobody could play it.
+
+**Display:** The height of the coach does not depend on the text, longer ones scroll, so the controls below stay in place. Squares and arrows of the comment are only on the board while its text is in view. The app shows at most two arrows by itself: the best move first, then the answer of the opponent or what the piece attacks. The coach's own arrow for the better move is left out, because `BestMove` already draws it.
+
+**Fairness:** `reviewMove()` in `core/` returns nothing for open games and plain positions, and so do `explainMove()` and `summarize()`. `Coach` checks the end of the game and the lock again whenever somebody reads it. Moves that the user tried out are not explained. `BestMove` and `MovePreview` have nothing to show during the lock either, not even for lines that were added to the game before.
+
+**Limit:** The texts are as good as the search. Quiet moves in closed positions often have a plan that reaches further than the line. Then the coach names the next move, not the idea behind it. If a deeper search changes the score, statements such as "White is winning" can change as well.
 
 ### Engine
 

@@ -7,6 +7,12 @@
 
 namespace core {
 
+// Worth in pawns. The king has none.
+int pieceValue(PieceType type);
+
+// Material that the side to move can win at once by captures and promotions, in pawns. 0 if there is none.
+int winnableMaterial(const Position &position);
+
 // Material that a move wins immediately, in pawns: what it captures minus what the opponent can win by
 // capturing next, including all further captures. Negative if it loses material.
 int materialGain(const Position &position, const Move &move);

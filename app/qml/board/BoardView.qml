@@ -8,7 +8,8 @@ Item {
     property alias flipped: board.flipped
     property alias drawingMode: board.drawingMode
     property alias drawingColor: board.drawingColor
-    property alias showsBestMove: board.showsBestMove
+    property alias showsCoach: board.showsCoach
+    property alias explainsBestMove: board.explainsBestMove
     property bool compact: false
     property bool dense: false
 

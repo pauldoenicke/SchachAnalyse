@@ -53,13 +53,13 @@ int MoveEvaluationModel::rowOf(int node) const
     }
 }
 
-int MoveEvaluationModel::next(int node, int side, MoveEvaluation::Class moveClass) const
+int MoveEvaluationModel::next(int node, int side, const QList<int> &classes) const
 {
-    const int start = rowOf(node);
     const int size = static_cast<int>(rows_.size());
+    const int start = rowOf(node);
     for (int step = 1; step <= size; ++step) {
         const int row = (start + step) % size;
-        if (row > 0 && rows_[row].moveClass == moveClass && (side < 0 || sideOf(row) == side))
+        if (row > 0 && classes.contains(rows_[row].moveClass) && (side < 0 || sideOf(row) == side))
             return rows_[row].node;
     }
     return -1;

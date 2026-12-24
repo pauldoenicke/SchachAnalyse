@@ -553,7 +553,7 @@ void TestGameAnalysis::lockDuringRememberedResults()
         readable += setup.analysis.position().valid || !setup.analysis.openingName().isEmpty() || setup.analysis.progress() > 0
             || setup.analysis.state() != GameAnalysis::Idle || setup.analysis.whiteAccuracy() >= 0
             || setup.analysis.moves()->whitePoints() != QList<double>(5, -1)
-            || setup.analysis.moves()->next(0, -1, MoveEvaluation::Theory) >= 0;
+            || setup.analysis.moves()->next(0, -1, {MoveEvaluation::Theory}) >= 0;
     });
     watcher.watch(&setup.analysis);
     watcher.watch(setup.analysis.moves());
@@ -648,10 +648,12 @@ void TestGameAnalysis::findsMovesOfAClass()
     const MoveEvaluationModel *moves = setup.analysis.moves();
     QCOMPARE(moves->count(0, MoveEvaluation::Miss), 2);
     QCOMPARE(moves->count(1, MoveEvaluation::Miss), 3);
-    QCOMPARE(moves->next(0, -1, MoveEvaluation::Miss), moves->at(2).node);
-    QCOMPARE(moves->next(moves->at(3).node, 1, MoveEvaluation::Miss), moves->at(4).node);
-    QCOMPARE(moves->next(moves->at(5).node, 0, MoveEvaluation::Miss), moves->at(3).node); // starts again
-    QCOMPARE(moves->next(0, 0, MoveEvaluation::Great), -1);
+    QCOMPARE(moves->next(0, -1, {MoveEvaluation::Miss}), moves->at(2).node);
+    QCOMPARE(moves->next(moves->at(3).node, 1, {MoveEvaluation::Miss}), moves->at(4).node);
+    QCOMPARE(moves->next(moves->at(5).node, 0, {MoveEvaluation::Miss}), moves->at(3).node); // starts again
+    QCOMPARE(moves->next(0, 0, {MoveEvaluation::Great}), -1);
+    QCOMPARE(moves->next(0, -1, {MoveEvaluation::Great, MoveEvaluation::Miss}), moves->at(2).node);
+    QCOMPARE(moves->next(0, -1, {}), -1);
     QCOMPARE(moves->at(0).scoreText, "M3");
     QCOMPARE(moves->at(1).scoreText, "-M3");
     QCOMPARE(setup.analysis.position().scoreName, "Matt in 3 für Weiß");

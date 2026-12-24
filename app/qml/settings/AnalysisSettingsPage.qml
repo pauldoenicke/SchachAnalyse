@@ -69,11 +69,39 @@ ScrollPage {
     }
     SwitchRow {
         Layout.fillWidth: true
+        text: qsTr("Pfeil für den besten Zug")
+        checked: BestMove.shown
+        onToggled: root.commands.bestMove.trigger()
+    }
+    SwitchRow {
+        Layout.fillWidth: true
         text: qsTr("Varianten")
         checked: GameAnalysis.followsBoard
         onToggled: root.commands.lines.trigger()
     }
     Hint { text: qsTr("Stockfish bewertet dann jede Stellung auf dem Brett, auch ohne Analyse der Partie.") }
+
+    Heading { text: qsTr("Nächster Schlüsselzug") }
+    Flow {
+        Layout.fillWidth: true
+        spacing: 8
+
+        ChoiceButton {
+            text: qsTr("Alle wichtigen Züge")
+            chosen: !AnalysisSettings.onlyOwnMistakes
+            onClicked: AnalysisSettings.onlyOwnMistakes = false
+        }
+        ChoiceButton {
+            text: qsTr("Nur eigene Fehler")
+            chosen: AnalysisSettings.onlyOwnMistakes
+            onClicked: AnalysisSettings.onlyOwnMistakes = true
+        }
+    }
+    Hint {
+        text: AnalysisSettings.onlyOwnMistakes
+            ? qsTr("Das sind Ungenauigkeiten, Fehler, verpasste Chancen und Patzer der Seite, die unten am Brett sitzt.")
+            : qsTr("Das sind brillante und großartige Züge, Ungenauigkeiten, Fehler, verpasste Chancen und Patzer beider Seiten.")
+    }
 
     Heading { text: qsTr("Zahl der Varianten") }
     Numbers {
@@ -145,6 +173,7 @@ ScrollPage {
         onClicked: {
             AnalysisSettings.reset();
             GameAnalysis.followsBoard = false;
+            BestMove.shown = true;
             GameAnalysis.level = GameAnalysis.Normal;
         }
     }

@@ -22,3 +22,10 @@ core_test(evaluation.accuracy evaluation/tst_accuracy.cpp)
 core_test(evaluation.sacrifice evaluation/tst_sacrifice.cpp)
 core_test(evaluation.opening_book evaluation/tst_opening_book.cpp)
 core_test(evaluation.move_class evaluation/tst_move_class.cpp evaluation/known_moves.h)
+
+foreach(name IN ITEMS motifs explanation game_summary)
+  core_test(coach.${name} coach/tst_${name}.cpp coach/analyzed_game.h)
+  target_compile_definitions(tst_core_coach_${name} PRIVATE
+    ANALYZED_GAMES="${CMAKE_CURRENT_SOURCE_DIR}/coach/games")
+endforeach()
+core_test(coach.random_games coach/tst_random_games.cpp coach/plain_board.h)

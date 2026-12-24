@@ -8,6 +8,7 @@
 | `src/application.h`, `src/application.cpp` | `setApplicationInfo()` sets name, version and ID, `loadWindow()` loads the main window |
 | `src/game/game_session.*` | `GameSession`: the game on the board, navigation, moves by the user, promotion |
 | `src/game/move_list_model.*` | `MoveListModel`: moves, variations, comments and result as rows |
+| `src/game/move_path.*` | `MovePath`: way from a position of the game along a line, to show or play it |
 | `src/game/move_text.*` | Moves with German piece letters, comments without embedded commands |
 | `src/game/player.*` | `Player`: name, rating, clock and captured pieces at one position |
 | `src/analysis/game_analysis.*` | `GameAnalysis`: order of the searches, progress, lock, results for QML |
@@ -15,12 +16,23 @@
 | `src/analysis/position_evaluation.*` | `PositionEvaluation`: score and variations of the position on the board as texts |
 | `src/analysis/analyzer_pool.*` | `AnalyzerPool`: several positions at the same time, cache, lock. The only place that creates engines |
 | `src/analysis/position_analyzer.*` | `PositionAnalyzer`: one engine with one search at a time, its start and restart |
+| `src/analysis/move_preview.*` | `MovePreview`: position after one move of a line for the small board, opens and closes it |
 | `src/analysis/analysis_cache.*` | `AnalysisCache`: results in memory and on disk |
 | `src/analysis/analysis_level.*` | What each level searches: a number of nodes for the game, a time for the board, and how many engines fit |
-| `src/analysis/analysis_settings.*` | `AnalysisSettings`: bar, number of variations, threads, memory and choice of Stockfish |
+| `src/analysis/analysis_settings.*` | `AnalysisSettings`: bar, number of variations, choice of the key moves, threads, memory and choice of Stockfish |
 | `src/analysis/engine_provider.h` | Where the engines come from and what they may use, replaced by the tests |
 | `src/analysis/engine_result.*` | Converts between the types of `core/` and `engine/` |
 | `src/analysis/engine_error_text.*` | Explains errors of the engine in German |
+| `src/coach/coach.*` | `Coach`: comment on the move on the board and summary of the game for QML, silent when it has to be |
+| `src/coach/best_move.*` | `BestMove`: the arrow for the best move, its meaning, the way to it and the setting for it |
+| `src/coach/move_links.*` | `MoveLinks`: finds the moves in a text of the coach, so that they can be shown and played |
+| `src/coach/coach_comment.h` | `CoachComment`: text, class, squares and arrows |
+| `src/coach/explanation_text.*` | Puts the whole explanation of a move into at most three sentences |
+| `src/coach/reason_text.*` | One sentence for every motif |
+| `src/coach/noun_phrase.*` | Pieces, sides and material with article and case |
+| `src/coach/move_name.*` | Moves with German piece letters outside of the game, and how a text writes them |
+| `src/coach/board_hints.*` | Squares and arrows that belong to the text |
+| `src/coach/summary_text.*` | Key moment and most frequent problem of each side |
 | `src/board/board_model.*` | `BoardModel`: the 64 squares with piece, highlights and name for screen readers |
 | `src/board/board_drawing.*` | `BoardDrawing`: marked squares and arrows with their outline |
 | `src/board/piece_name.*` | File name and full name of a piece |
@@ -47,8 +59,10 @@
 | `src/menu/key_names.*` | Shortcuts as they are printed on a German keyboard |
 | `qml/Main.qml` | Main window with the layout for desktop, tablet and phone |
 | `qml/theme/` | `Theme.qml` with colors, sizes and durations, `Backdrop.qml` for the background |
-| `qml/board/` | Evaluation bar and board with input by mouse, touch and keyboard, pieces, arrows, promotion, rows of the players |
+| `qml/board/` | Evaluation bar and board with input by mouse, touch and keyboard, pieces, arrows of the user and automatic ones, promotion, rows of the players |
 | `qml/analysis/` | Move list, controls, tools for drawing, and everything the analysis shows apart from the bar. `MoveClasses.qml` has names and symbols of the classes, `ClassIcon.qml` is the only component that draws them |
+| `qml/coach/` | What the coach says, the buttons for the better and the next key move, and the note about the arrow. `CoachText.qml` shows a text with its moves |
+| `qml/preview/` | `PreviewButton.qml` is the base of every move with a small board, `PreviewBoard.qml` is that board |
 | `qml/load/` | Loading and saving, choice of a game, questions about unsaved moves and the player of a linked game, file dialogs, drag and drop |
 | `qml/search/` | Games of a player on Chess.com, progress and messages. `QuickFilters.qml` lies above the list, `FilterSheet.qml` has all filters |
 | `qml/settings/` | Pages for the appearance and for the analysis |
@@ -90,6 +104,35 @@ Repeater {
 
 `GameAnalysis.moves.count(0, MoveEvaluation.Brilliant)` counts the moves of White, `count(1, …)` those of Black. Both values have to be read again after `progressChanged()`, which bundles results from the cache. `moves` reports every single one with `dataChanged()`. Unknown numbers are -1. A binding only does that if it really uses a property with this signal: `GameAnalysis.evaluatedCount > 0 ? GameAnalysis.moves.count(0, …) : 0`.
 
+Coach in QML:
+
+```qml
+CoachText { text: Coach.comment.text; words: Coach.comment.words; visible: Coach.state === Coach.Ready }
+Repeater { model: Coach.comment.squares } // from 0 for a1 to 63 for h8, for the board after the move
+Repeater { model: Coach.comment.arrows } // from, to and kind: Effect, Reply or Better
+Button { text: BestMove.text; onClicked: GameSession.follow(BestMove.path) } // Besser war Sf3, or Am besten ist Sf3
+CoachText { text: Coach.summary; words: Coach.summaryWords } // empty until the whole game is evaluated
+```
+
+`GameAnalysis.moves.next(node, side, classes)` finds the next move of some classes, for one or both sides:
+
+```qml
+onClicked: GameSession.goTo(GameAnalysis.moves.next(GameSession.currentNode, -1, MoveClasses.important)) // -1 if there is none
+```
+
+The coach needs the evaluations that `GameAnalysis` has collected. `Coach::create()` passes them as a function, because they are replaced with every new game. The tests pass those of a file instead.
+
+`Coach.state` tells why there is no comment: `NotFinished`, `Locked`, `NoMove` at the start, `TriedOut` for moves outside the game, `NotEvaluated` while the analysis is running.
+
+A move with a small board only needs a path. `GameSession.follow()` adds the whole line to the game and shows the position that the path leads to:
+
+```qml
+PreviewButton {
+    path: ({ node: GameSession.currentNode, moves: ["e2e4", "e7e5", "g1f3"], count: 2 }) // after 1. e4 e5
+    onClicked: GameSession.follow(path)
+}
+```
+
 `APP_VERSION` and `APP_ID` come from the top-level `CMakeLists.txt` as compile definitions.
 
 ## Chess logic (`core/`)
@@ -108,11 +151,23 @@ Repeater {
 | `evaluation/accuracy.h` | Accuracy of moves and players |
 | `evaluation/opening_book.h`, `evaluation/opening_list.h` | `isTheory()` and `findOpening()`, the list itself is generated by CMake |
 | `evaluation/game_review.h` | Applies all of this to a `Game`: `reviewMove()`, `reviewAccuracy()`, `openingAt()` |
+| `coach/explanation.h` | `explainMove()`: reasons, next step, punishment and better move as data |
+| `coach/mistake.h` | `findMistake()`: what the player overlooked, and what the better move achieves |
+| `coach/consequences.h` | What one side gets out of the next moves of a line, to compare two lines |
+| `coach/game_summary.h` | `summarize()`: key moment and most frequent problem of each side |
+| `coach/reason.h` | `Motif` and `Reason`, with the meaning of the pieces for every motif |
+| `coach/effects.h` | Everything a move does, sorted by importance, and what goes together |
+| `coach/drawbacks.h` | Damage that does not cost material at once |
+| `coach/played_line.h`, `coach/material_gain.h` | A move with its line, and what it wins there |
+| `coach/tactics.h`, `coach/threats.h`, `coach/exchanges.h`, `coach/king_play.h`, `coach/pawns.h`, `coach/endgame_king.h`, `coach/activity.h`, `coach/plans.h` | One function per motif |
+| `coach/attacks.h`, `coach/loose_piece.h`, `coach/castling_rights.h`, `coach/standing.h` | Facts about a position |
 | `notation/fen.h` | `readFen()` with the reason for a rejection |
 | `notation/uci.h`, `notation/san.h` | Read and write moves. SAN is read tolerantly, but only unambiguous legal moves are accepted |
 | `notation/pgn_reader.h`, `notation/pgn_tokenizer.h` | `readPgn()` returns all readable games and a list of issues |
 | `notation/pgn_writer.h` | `writePgn()` |
 | `notation/clock.h` | Clock times in `[%clk]` comments |
+
+A new motif needs an entry in `Motif` at the place of its importance, a function that finds it in a `PlayedLine`, a call in `effectsOf()`, a sentence in `reason_text.cpp`, and a position with a counterexample in `tst_motifs.cpp`.
 
 `Game` has four functions for adding moves:
 
@@ -218,15 +273,22 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `app/tst_unsaved.cpp` | Question about unsaved moves before a new game, loading and quitting |
 | `app/tst_search.cpp` | Search by name, loading more, filter, opening a game and going back, every message, links, keyboard and touch, every window size |
 | `app/tst_layout.cpp` | Arrangement in all important window sizes, large text, rotation, safe areas |
-| `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
+| `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp`, `app/coach_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
 | `app/analysis/tst_game_analysis.cpp` | Course of the analysis with `engine/test_engine.cpp`: pause, crash, new game, lock, cache, use in QML |
 | `app/analysis/tst_analysis_view.cpp` | Bar, symbols, overview, graph, variations, errors, lock and settings in the real window, every window size |
 | `app/analysis/tst_analysis_cache.cpp` | Stored results, damaged and foreign files, size limit |
 | `app/analysis/tst_several_engines.cpp` | Several engines at the same time: failures of single ones, pause, change of their number, lock, no process is left |
 | `app/analysis/tst_opera_game.cpp` | The Opera Game from PGN to accuracy with the real Stockfish, the same classes on every device |
 | `app/analysis/tst_stable_results.cpp` | The same results with one and four engines, under load, in another order and after interruptions, with the real Stockfish |
+| `app/coach/tst_reason_text.cpp` | Grammar of every sentence with every piece and color, use with another language |
+| `app/coach/tst_explanation_text.cpp` | Length and form of all texts of four historical games, some of them word by word |
+| `app/coach/tst_coach.cpp` | Comment, squares, arrows and moves in the text, another language, silence for open games, positions, tried out moves and during the lock |
+| `app/coach/tst_coach_view.cpp` | Coach, arrow, next key move and small board in the real window: every state and class, special moves, turned board, mouse, touch, keyboard, changing lines, new game, lock, every arrangement |
 | `core/rules/` | Move generation against published perft results, special moves, ends of the game |
 | `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples from historical games (`known_moves.h`), openings, accuracy against the tests of Lichess |
+| `core/coach/tst_motifs.cpp` | Every motif with at least one position and one counterexample, mostly from historical games |
+| `core/coach/tst_explanation.cpp`, `core/coach/tst_game_summary.cpp` | Selection of the reasons, causes of weak moves, missed and allowed mates, next steps, draws, finished games only |
+| `core/coach/tst_random_games.cpp` | Random games and last moves of endgames with every length of the engine's line: attacks and material that the coach claims, checked again with the simple `plain_board.h` |
 | `core/game/` | Tree of moves, repetitions, draw claims and when a game is finished |
 | `core/notation/` | FEN, UCI, SAN and PGN, damaged and huge input, random changes with a fixed seed |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
@@ -244,6 +306,9 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them. Requests to Chess.com fail at once, unless a test uses `app/fake_chesscom.h`, the local server with invented games.
+The tests of the coach need no engine. `core/coach/games/` holds four historical games with the results of Stockfish for every position, `core/coach/analyzed_game.h` reads them. For the test in the real window, `app/coach/engine_script.h` lets the test engine answer with them.
+
+The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them.
 
 The tests in `sources/` use a local HTTP server (`test_server.h`) and invented games (`fake_archive.h`). They never contact Chess.com.
 

@@ -1,10 +1,10 @@
 # Handover
 
-For a new session that does not know the previous chat. Rules are in [CLAUDE.md](CLAUDE.md), architecture and work packages in the [plan](plan.md), the checklist in the [UI rules](ui-rules.md). This file holds what does not belong there. Status: 2026-12-22.
+For a new session that does not know the previous chat. Rules are in [CLAUDE.md](CLAUDE.md), architecture and work packages in the [plan](plan.md), the checklist in the [UI rules](ui-rules.md). This file holds what does not belong there. Status: 2026-12-24.
 
 ## Where we stand
 
-- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 6 are implemented and reviewed.** The Chess.com search has its view. Work package 6 is implemented: move classes, accuracy, openings, bar, graph, engine lines, quick filters above the list of games. Next: work package 7 (coach), its logic is in work on `feature/coach`.
+- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 7 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 (Stockfish updates) is in work on `feature/engine-update`. Next: work package 9 (room), ask the user first where the server runs.
 - The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
 - The repo is still private. The user will make it public themselves later. Until then, we work as if it already were.
 - "Keep my email addresses private" is on, according to the user. The check at every merge is in CLAUDE.md.
@@ -75,6 +75,8 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Known limit of the move classes:** A sacrifice whose material comes back within nine half-moves counts as a sham sacrifice. Lasker–Bauer 1889, 15. Bxh7+ is therefore only "best move". Tune the rules with more games later.
 
 - **Stable results:** Positions of a game are searched with a fixed number of nodes, one thread and an empty hash, several engines side by side. The same game gets the same classes with the same Stockfish network. The variant "lite" in the browser has another network and can differ. Even two searches with 20 million nodes agree on only 78 % of the classes, so "Normal" with 73 % is close to what is possible.
+- **Coach texts:** An independent reading of 120 sentences found 84 % correct. The coach only claims what `core/coach` has verified on the board, so prefer silence to a doubtful sentence. A check by a script of the same author is not enough, it had claimed 89 % when 64 % were correct.
+- **Fonts:** The GitHub machine has other fonts than the computer of the user. Run the tests of `app` with Liberation Sans, DejaVu Sans and a font with high lines such as Adwaita Sans before a push, each alone in its own `FONTCONFIG_FILE`.
 - **Never end processes by name** (`pkill stockfish`), the user runs the app at the same time.
 
 ## Decisions by the user

@@ -52,6 +52,7 @@ Item {
 
                     MoveButton {
                         node: part.modelData.node
+                        path: ({ node: node })
                         text: part.modelData.text
                         font.weight: Font.Normal
                     }

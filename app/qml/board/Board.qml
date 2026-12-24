@@ -10,8 +10,11 @@ Item {
     property bool flipped: false
     property bool drawingMode: false
     property int drawingColor: 0
-    // Arrow for the first choice of the engine
-    property bool showsBestMove: false
+    // The text of the coach is in view, so the squares and arrows that belong to it help.
+    property bool showsCoach: false
+    property bool explainsBestMove: false
+    // Asked for once and not by every square. While moving a piece, its possible squares matter more.
+    readonly property list<int> hints: showsCoach && GameSession.board.selected < 0 ? Coach.comment.squares : []
     // Class of the last move
     readonly property int moveClass: GameAnalysis.evaluatedCount > 0
         ? GameAnalysis.moves.ofNode(GameSession.currentNode).moveClass : MoveEvaluation.Unrated
@@ -87,6 +90,7 @@ Item {
             width: root.squareSize
             height: root.squareSize
             dropTarget: mouse.dragging && mouse.over === index && target
+            hint: !lastMove && root.hints.includes(index)
             keyboardFocus: root.activeFocus && keyboard.square === index
             rankLabel: Appearance.coordinates && root.columnOf(index) === 0 ? Math.floor(index / 8) + 1 : ""
             fileLabel: Appearance.coordinates && root.rowOf(index) === 7 ? "abcdefgh"[index % 8] : ""
@@ -136,6 +140,11 @@ Item {
         height: width
         rotation: root.flipped ? 180 : 0
 
+        AutomaticArrows {
+            showsCoach: root.showsCoach
+            explainsBestMove: root.explainsBestMove
+            squareSize: root.squareSize
+        }
         Repeater {
             model: GameSession.drawing.arrows
 
@@ -146,18 +155,6 @@ Item {
                 color: Theme.drawing[modelData.color]
                 squareSize: root.squareSize
             }
-        }
-        BoardArrow {
-            readonly property evaluationLine best: GameAnalysis.position.lines[0] ?? none
-            property evaluationLine none
-            readonly property bool active: root.showsBestMove && best.from >= 0
-
-            visible: active
-            outline: active ? GameSession.drawing.shape(best.from, best.to, 0).outline : []
-            color: Theme.bestMove
-            line: Theme.bestMoveLine
-            opacity: 1
-            squareSize: root.squareSize
         }
         BoardArrow {
             readonly property bool active: mouse.drawingFrom >= 0 && mouse.over >= 0 && mouse.over !== mouse.drawingFrom

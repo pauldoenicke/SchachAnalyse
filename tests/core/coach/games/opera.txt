@@ -1,0 +1,40 @@
+[White "Paul Morphy"]
+[Black "Duke Karl / Count Isouard"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0
+
+cp 37 alt cp 26 pv e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 e1g1 f6e4 f1e1 e4d6 f3e5 f8e7
+cp 38 alt cp 44 pv e7e5 g1f3 b8c6 f1b5 g8f6 e1g1 f6e4 f1e1 e4d6 b5f1 f8e7 f3e5
+cp 40 alt cp 26 pv g1f3 b8c6 f1b5 g8f6 e1g1 f6e4 f1e1 e4d6 b5f1 f8e7 f3e5 c6e5
+cp 37 alt cp 41 pv b8c6 f1b5 g8f6 e1g1 f6e4 f1e1 e4d6 b5f1 f8e7 f3e5 c6e5 e1e5
+cp 73 alt cp 40 pv d2d4 g8f6 d4e5 f6e4 d1d5 e4c5 c1g5 f8e7 e5d6 d8d6 b1c3 b8c6
+cp 54 alt cp 74 pv g8f6 d4e5 f6e4 f1c4 c7c6 b1d2 e4d2 c1d2 d6d5 c4e2 f8e7 e1g1
+cp 124 alt cp 118 pv d4e5 b8c6 e5d6 f8d6 b1c3 d8d7 c1e3 g8f6 h2h3 g4h5 g2g4 h5g6
+cp 113 alt cp 130 pv b8c6 e5d6 f8d6 b1c3 d8d7 c1e3 e8c8 d1d3 g8f6 e1c1 d7e6 d3c4
+cp 223 alt cp 120 pv d1f3 d6e5 f3b3 b7b6 f1c4 d8d7 b1c3 f8d6 c1g5 b8c6 b3a4 f7f6
+cp 212 alt cp 214 pv b8d7 e5d6 f8d6 b1c3 g8f6 c1d2 c7c6 g2g4
+cp 192 alt cp 137 pv f3b3 b8d7 c1e3 f8c5 e3c5 d7c5 b3b5 c5d7 b5b7 g8e7 b7b3 e8g8
+cp 155 alt cp 212 pv d8f6 f3b3 b8d7 b3b7 a8b8 b7d5 f6g6 e1g1 g8f6 d5c6 g6e4 c6c7
+cp 312 alt cp 112 pv f3b3 d8e7 b1c3 c7c6 c1g5 e8d8 e1c1 d8c7 c4f7 b8d7 a2a4 a7a5
+cp 312 alt cp 349 pv d8e7 b1c3 c7c6 c1g5 e8d8 c4f7 b8d7 e1c1 d8c7 a2a4 a7a5 f2f3
+cp 309 alt cp 295 pv b1c3 c7c6 c1g5 e8d8 e1c1 d8c7 c4f7 b8d7 a2a4 a7a5 f2f3 d7c5
+cp 314 alt cp 403 pv c7c6 c1g5 b8a6 g5f6 g7f6 c4a6 b7a6 e1g1 e7b4 f1d1 f8c5 b3b4
+cp 306 alt cp 276 pv c1g5 e8d8 e1c1 d8c7 c4f7 b8d7 a2a4 a7a5 f2f3 d7c5 b3a2 b7b6
+cp 284 alt cp 316 pv e8d8 e1c1 d8c7 c4f7 b8d7 a2a4 h7h6 g5h4 a7a5 f2f3 g7g5 h4f2
+cp 566 alt cp 177 pv c3b5 e7b4 b3b4 f8b4 c2c3 c6b5 c4b5 e8e7 c3b4 a7a6 b5d3 h8g8
+cp 556 alt cp 742 pv e7b4 b3b4 f8b4 c2c3 c6b5 c4b5 e8e7 c3b4 h8c8 e1g1 a7a6 b5d3
+cp 855 alt cp 66 pv c4b5 b8d7 e1c1 a8b8 d1d7 e7d7 b5d7 f6d7 b3a4 f8c5 h1d1 c5d4
+cp 869 alt cp 873 pv b8d7 e1c1 a8b8 d1d7 e7d7 b5d7 f6d7 b3a4 f8c5 h1d1 c5d4 c2c3
+cp 868 alt cp 409 pv e1c1 a8b8 d1d7 e7d7 b5d7 f6d7 b3a4 f8c5 h1d1 c5d4 c2c3 e8g8
+cp 857 alt cp 858 pv a8b8 d1d7 e7d7 b5d7 f6d7 b3a4 f8c5 h1d1 c5d4 c2c3 h7h6 g5e3
+cp 880 alt cp 644 pv d1d7 f6d7 g5e7 f8e7 b3a4 e8g8 b5d7 d8b8 c2c3 b8b6 h1d1 f8b8
+cp 874 alt cp 886 pv f6d7 g5e7 f8e7 h1d1 e8g8 b5d7 d8b8 b3a4 b8b7 c2c3
+cp 880 alt cp 474 pv h1d1 e7b4 g5f6 f8c5 b5d7 e8f8 b3d5 g7f6 d7e8 c5e3 f2e3 b4e7
+cp 886 alt cp 901 pv e7b4 g5f6 f8c5 b5d7 e8f8 b3d5 g7f6 d7e8 c5e3 f2e3 b4e7 e8d7
+cp 1175 alt cp 844 pv b5d7 e6d7 b3b8 e8e7 b8e5 e7d8 g5f6 g7f6 e5f6 d8c8 d1d7 c8d7
+cp 992 alt mate 4 pv e6d7 b3b8 e8e7 b8e5 e7d8 d1d7 d8d7 e5b5 d7e7 b5c6 h7h6 g5d2
+mate 2 alt cp 416 pv b3b8 d7b8 d1d8
+mate 1 pv d7b8 d1d8
+mate 1 alt cp -905 pv d1d8
+end
