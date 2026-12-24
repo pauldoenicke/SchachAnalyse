@@ -140,7 +140,7 @@ private:
         QUrl url;
         QByteArray content;
     } file_;
-    bool replaces_ = false; // The user has already decided about unsaved moves.
+    bool replaces_ = false; // The user has already decided about unsaved moves. Only counts for the result that comes next.
     QString link_; // text with the last link, to try again with another name
     QString nextUsername_; // for the moment when the source asks for it
     bool usernameWasWrong_ = false;

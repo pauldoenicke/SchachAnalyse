@@ -16,6 +16,7 @@ class TestWindow : public QObject
     Q_OBJECT
 
 private slots:
+    void cleanup() { QSettings().clear(); } // even after a failure
     void version();
     void everyViewLoadsWithoutQmlErrors();
     void commandsWorkByKeyboard();
@@ -144,19 +145,28 @@ void TestWindow::stateSurvivesRestart()
     app.window()->close();
 }
 
+// Longer than WindowPlacement waits. A slow computer may take longer than that for a single frame, but timers of one
+// event loop always fire in their order, unlike those that QTest::qWait() has just missed.
+static void waitUntilSettled()
+{
+    QCoreApplication::processEvents();
+    QEventLoop loop;
+    QTimer::singleShot(400, &loop, &QEventLoop::quit);
+    loop.exec();
+}
+
 void TestWindow::normalSizeSurvivesTheMaximizedState()
 {
     {
         AppWindow app;
         QVERIFY(app.open());
         app.window()->setGeometry(40, 50, 600, 700);
-        QTest::qWait(400); // until it counts as settled
+        waitUntilSettled();
         app.window()->setWindowStates(Qt::WindowMaximized);
-        QTest::qWait(400);
+        waitUntilSettled();
         app.window()->close();
     }
     QCOMPARE(QSettings().value("window/geometry").toRect(), QRect(40, 50, 600, 700));
-    QSettings().clear();
 }
 
 void TestWindow::fullScreenKeepsTheMaximizedState()

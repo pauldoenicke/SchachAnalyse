@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/notation/pgn_comparison.h"
 
+#include "core/notation/clock.h"
+#include "core/notation/fen.h"
 #include "core/notation/nag.h"
 #include "core/notation/pgn_tokenizer.h"
 
@@ -15,14 +17,41 @@ namespace {
 // How often everything occurs. The first character tells its kind.
 using Inventory = std::unordered_map<std::string, int>;
 
+// There are many ways to write the same time, such as 01:30:00 and 1:30:00.
+std::string sameForSameTime(std::string_view word)
+{
+    std::string command = "[%clk " + std::string(word) + ']';
+    const auto time = takeClock(command);
+    return time ? writeClock(*time) : std::string(word);
+}
+
 void addWords(Inventory &inventory, std::string_view text)
 {
     constexpr std::string_view kBlanks = " \t\r\n\v\f";
+    constexpr std::string_view kEnds = " \t\r\n\v\f[]"; // Commands may follow each other without a blank.
+    bool isTime = false;
     for (std::size_t start = 0; (start = text.find_first_not_of(kBlanks, start)) != std::string_view::npos;) {
-        const std::size_t end = std::min(text.find_first_of(kBlanks, start), text.size());
-        ++inventory['c' + std::string(text.substr(start, end - start))];
+        const std::size_t end = std::max(start + 1, std::min(text.find_first_of(kEnds, start), text.size()));
+        const std::string_view word = text.substr(start, end - start);
+        ++inventory['c' + (isTime ? sameForSameTime(word) : std::string(word))];
+        isTime = word == "%clk";
         start = end;
     }
+}
+
+void addHeader(Inventory &inventory, const PgnToken &header)
+{
+    std::string text = header.text;
+    if (header.name == "FEN") {
+        // The writer leaves out the usual start and en passant squares without a pawn that could capture.
+        if (const FenResult read = readFen(text); read.position)
+            text = read.position->fen();
+        if (text == Position().fen())
+            return;
+    } else if (header.name == "SetUp" && text == "1") {
+        return; // Only announces the FEN.
+    }
+    ++inventory['h' + header.name + '\0' + text];
 }
 
 void addWord(Inventory &inventory, std::string_view word)
@@ -54,7 +83,7 @@ std::optional<Inventory> inventoryOf(std::string_view text)
             if (tokenizer.hasSkippedText())
                 return std::nullopt;
             return inventory;
-        case Kind::Header: ++inventory['h' + token.name + '\0' + token.text]; break;
+        case Kind::Header: addHeader(inventory, token); break;
         case Kind::Comment: addWords(inventory, token.text); break;
         case Kind::Nag: ++inventory['n' + token.text]; break;
         case Kind::Word: addWord(inventory, token.text); break;

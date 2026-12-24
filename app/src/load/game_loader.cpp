@@ -228,6 +228,7 @@ void GameLoader::loadSearchResult(int row)
     if (row < 0 || row >= source_->search()->rowCount() || refuses())
         return;
     fromNetwork_ = true;
+    replaces_ = false;
     file_ = {};
     rowOpened_ = true;
     usernameGiven_ = false;
@@ -254,6 +255,7 @@ void GameLoader::submitUsername(const QString &username)
 
 void GameLoader::cancel()
 {
+    replaces_ = false;
     usernameWasWrong_ = false;
     nextUsername_.clear();
     source_->cancel();
@@ -344,6 +346,7 @@ void GameLoader::useError(const SourceError &error)
     using enum SourceError::Code;
     const bool isWrongName = error.code == PlayerNotFound || error.code == AccountClosed || error.code == GameNotFound
         || error.code == GameNotAmongRecent;
+    replaces_ = false;
     file_ = {};
     usernameWasWrong_ = usernameGiven_ && !link_.isEmpty() && !rowOpened_ && isWrongName;
     emit stateChanged();

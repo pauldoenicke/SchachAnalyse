@@ -97,6 +97,7 @@ private slots:
     void questionSavesIntoTheFile();
     void sameFileIsReadAfterSaving();
     void discardingReadsAChangedFile();
+    void discardingOnlyCountsOnce();
     void fileAlwaysBelongsToTheGame();
     void openQuestionBlocksCommands();
     void choiceReplacesTheQuestion();
@@ -676,6 +677,31 @@ void TestFiles::discardingReadsAChangedFile()
     app_->click(app_->itemWithText("Verwerfen"));
     app_->waitForLoader();
     QVERIFY(app_->loader()->error().contains("nicht öffnen"));
+    QVERIFY(app_->session()->isModified());
+}
+
+void TestFiles::discardingOnlyCountsOnce()
+{
+    FakeChessCom site;
+    site.addMonths(1);
+    app_ = std::make_unique<AppWindow>(site.settings());
+    QVERIFY(app_->open());
+    app_->load("TestPlayer");
+    QVERIFY(AppWindow::waitUntil([this] { return !app_->search()->isLoading(); }));
+    app_->session()->newGame();
+    app_->drag("e2", "e4");
+    app_->loadFile(file("a.pgn", "1. d4 d5 *"));
+    QTRY_VERIFY(app_->itemWithText("Verwerfen"));
+    // It cannot be read any more, so the moves stay.
+    file("a.pgn", "1. Ke5 *");
+    app_->click(app_->itemWithText("Verwerfen"));
+    app_->waitForLoader();
+    QTRY_VERIFY(!app_->loader()->error().isEmpty());
+    QVERIFY(app_->session()->isModified());
+    // The next game asks again.
+    app_->loader()->loadSearchResult(0);
+    app_->waitForLoader();
+    QTRY_VERIFY(app_->itemWithText("Verwerfen"));
     QVERIFY(app_->session()->isModified());
 }
 
