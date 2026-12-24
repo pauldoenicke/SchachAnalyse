@@ -10,6 +10,8 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 | `core/` | Chess logic: positions, moves, games, FEN, PGN, the evaluation of moves and the reasons behind it. Plain C++ without Qt |
 | `engine/` | Chess engine: interface `Engine` and one implementation per kind of platform |
 | `sources/` | Where games come from: Chess.com, links, PGN and FEN |
+| `room/` | Games against a friend: host, participants, protocol, fair play checks. Without network and user interface |
+| `connections/` | Connections between the apps for a room: WebRTC, the exchange before it, and one within the app |
 | `tests/` | Tests, structured like the modules |
 | `packaging/` | One folder per platform with everything that is only needed for packages |
 | `cmake/` | Shared CMake modules |
@@ -24,6 +26,13 @@ flowchart LR
   sourcesTests[tests/sources] --> sources[SchachAnalyseSources]
   sources --> core
   sources --> network[Qt Network]
+  roomTests[tests/room] --> room[SchachAnalyseRoom]
+  room --> core
+  room --> qtCore
+  connectionsTests[tests/connections] --> connections[SchachAnalyseConnections]
+  connections --> room
+  connections --> network
+  connections -. not in the browser .-> webrtc[libdatachannel]
   ui --> sources
   engine --> qtCore[Qt Core]
   ui -. desktop .-> update[SchachAnalyseEngineUpdate]
@@ -397,7 +406,191 @@ flowchart LR
 
 **Browser:** Qt sends requests with `XMLHttpRequest`. The API allows this for every website, but only without additional headers, so the browser sends its own User-Agent and uses its own cache. `Retry-After` is not visible there, the client then waits ten seconds. The unofficial request is not allowed, so links always need a username.
 
+### Rooms
+
+`room/` is the library `SchachAnalyseRoom` in the namespace `room`: a game against a friend, without network and user interface. The app does not use it yet. The connections are in [`connections/`](#connections).
+
+One `RoomHost` holds the only valid state of a room. Both players are a `Participant`, also the one in the same app as the host. The host treats both alike, so it can move into a server without a change.
+
+```mermaid
+flowchart LR
+  subgraph creator[app of the creator]
+    p1[Participant] <-- Connection --> host[RoomHost]
+  end
+  subgraph guest[app of the guest]
+    p2[Participant]
+  end
+  host <-- Connection --> p2
+```
+
+| Folder | Responsible for | Knows |
+|---|---|---|
+| `room/connection/` | Interface `Connection`: send, `opened`, `received`, `lost` | nothing else |
+| `room/time/` | Interface `TimeSource`, replaced by the tests | nothing else |
+| `room/access/` | Secrets and nicknames | nothing else |
+| `room/rules/` | `LiveGame` with clock, offers and all ends of a game | `core/`, `time/` |
+| `room/protocol/` | Messages, their JSON format, common time limits | `rules/`, `access/` |
+| `room/fairplay/` | Fair play checks | `protocol/`, `rules/`, `access/` |
+| `room/host/`, `room/participant/` | The two sides, which put everything together | all of the above |
+
+How two apps find each other and what an invitation looks like is not part of `room/`, see [Connections](#connections). An invitation only has to contain the secret from `createSecret()`.
+
+**Protocol:** Every message is a JSON object with the field `type`. Reading is strict: a message that is too long, incomplete, unknown or out of range is invalid, and so is one at the wrong time. Then the host refuses the connection, or the participant leaves the room. The first message is the greeting of the host with its version, the time control, and whether there are checks. If the version differs, the participant says which of the two apps is too old, and does not send the secret. Every change of a message needs a new `kProtocolVersion`.
+
+**Joining:** A participant shows the greeting and waits for `join()`. The host compares the secret in constant time. After ten wrong ones nobody can join any more, except for players who already have a seat. A third player is refused. So is a player who joins again while the host has not noticed yet that the old connection is gone, which takes up to 15 seconds. If the connection breaks at the very moment of joining, before the token has arrived, the seat of the second player is only free again once the game has ended by absence. The first game begins when both seats are taken, every further one when both want a rematch, with changed colors. Whoever joins after a game sees nothing of it, because it belongs to those who played it. Only somebody who comes back with a token still learns how it ended.
+
+**Rules of the game**
+
+- The clocks start with the first move of White, which is free and gets no increment. A move that arrives at zero is too late. Out of time is a draw if the opponent has too little material to checkmate. The time that a message needs counts as time to think.
+- Resigning, leaving or staying away before both have made a move ends the game as `Aborted`, without a loser and without a result. Running out of time counts as always.
+- An offer of a draw is declined by the next move of the opponent. A move of the player who offers does not take it back. Two offers at the same time are an agreement.
+- Threefold repetition and 50 moves need a claim by the player to move.
+- Moves show at once and are taken back if the host refuses them. After a lost connection an unconfirmed move is sent again.
+- The participant checks every news of the host with `core/`. If a move is illegal, was never made by its own player, or contradicts what was known, or if the end does not fit the board, it leaves with `ImpossibleGame`. It cannot check the clock of the host, or a claim that somebody has resigned or agreed to a draw.
+
+**Interruptions**
+
+| Situation | What happens |
+|---|---|
+| Nothing heard for 15 seconds, or connection lost | The player counts as away. The clock goes on, because otherwise pulling the plug would be free time to think |
+| Nothing heard for 60 seconds | The connection is given up and a new one is made |
+| Back within 5 minutes | Same seat by a token, complete state. A connection that is older than the last one of the player cannot take the seat |
+| Away for 5 minutes | The game is lost, as with time. If both are away, it ends without a result |
+| Host cannot be reached for 5:15 minutes | The participant gives up its seat for good. The game stays without a result, because nobody knows it |
+| The device of the host was asleep | The time of the game stood still, because nobody could move. A player who does not come back afterwards does not lose, the game ends without a result. After 5 minutes of sleep it does so at once, because the other player has given up by then |
+
+The limit of 5 minutes is long enough for a restart of a router or an app, or for a new exchange of invitation texts, and also ends games without a clock.
+
+**One window for a seat:** The token is all that leads back to a seat, and `room/` cannot see other windows. If two windows hold the same token, and one of them leaves while it is not connected, it unlocks, although the other one can still play. So the app has to make sure that only one window at a time has a `Participant` with a token, for example with a lock file next to the stored `access()`, and that it takes the token only from there.
+
+**Lock:** `Participant::isPlaying()` is the only thing that decides whether engine, evaluation, coach and other games are locked. It ends when the host reports the end, or when the participant gives up its seat. That is safe because the token is deleted at the same time: whoever may analyze cannot make a move in that game any more (with one window for a seat, see above), and the host counts the player as away. So a player whose opponent or host has disappeared can wait or leave at once with `leave()`. After a restart of the app, the lock is on from the first moment, because the app stores `access()` during a game. Only the host can end it earlier. Starting the app again and again only makes it longer. If a second window takes over the seat with the stored `access()`, the first one stays locked, because the game goes on. The room itself ends with the app of its host.
+
+#### Fair play checks
+
+`FairPlayReferee` belongs to the host and asks both apps the same questions, also the one of the creator, at the start of a game, every 20 seconds, and after an interruption. `FairPlayWitness` answers for the participant. They use the connection of the game. `LiveGame` does not know about them, so they can be changed or removed without touching the rules.
+
+| Part of the answer | Hint if |
+|---|---|
+| Random value of the question | It belongs to no open question, for example because an older answer was used again |
+| Checksum of this value, the version of the protocol, the starting position and all moves | It differs from the game of the host |
+| Clocks | They differ by more than two seconds and the time that question and answer took |
+| Lock | Engine or analysis are not locked |
+| Background | The app was not in front during the game: how often and how long |
+
+- **Nothing ends a game.** Hints are only counted. After the end, both sides receive the same `FairPlayReport` with numbers. It accuses nobody, and the user interface must not do so either.
+- **Slow connections** are not suspicious. An answer after more than 30 seconds only counts as late. An answer is missing if it does not come although the player can be heard. Questions during an interruption do not count.
+- **Before joining**, the greeting says whether there are checks. This cannot change later in the room. The host switches them off with `RoomTerms::fairPlayChecks`. Then no question is asked or answered.
+- **Privacy:** `AppStatus` is everything that the checks learn about the app: the lock and the time in the background. Nothing about other programs, windows, files or the device is read or sent.
+- **Limits:** The source code is open, and every app runs on the device of its player. A changed app can answer whatever it wants, and a changed host can write any report. A second device, another program in front of the app's window on a large screen, or a second copy of the app is not noticed. The checks find accidents and make cheating less convenient, no more. What happens between the last question and the end of the game is not part of the report.
+
+#### Another connection or a server
+
+`Connection` promises only one thing: messages arrive complete and in order. [`connections/`](#connections) has the direct connection with WebRTC. To use another way, for example a WebSocket or TCP:
+
+1. Derive a class from `Connection`. Emit `opened()`, `received()` and `lost()`, never from within `send()`. Report `lost()` if an attempt fails or the connection is gone for good. Short interruptions that the implementation repairs itself need no signal.
+2. The object is deleted with `deleteLater()`, so it lives until control returns to the event loop, even if the user interface deletes a `Participant` or a `RoomHost` within one of its signals.
+3. Encrypt it, and make sure that it leads to the host of the invitation, for example with the fingerprint of its certificate. The secret and the tokens are sent through it.
+4. Give every incoming connection to `RoomHost::add()`, and a function that makes a new connection to `Participant`. The participant calls it again after a loss. It may take any time, for example until the user has passed on another text. The player in the app of the host needs a connection as well, `dialWithinApp()` makes a simple one within the process.
+
+If a new connection needs an exchange of texts between the players, that has to happen within the 5 minutes. A connection that recovers by itself after a change of the network is therefore better.
+
+Only the code of the app that creates `HostPairing` and `GuestPairing` then has to change. `room/` and the user interface of the game stay the same, and `connections/` can be deleted except for `local/`.
+
+For a server, create the `RoomHost` there with the `RoomTerms` and the secret from the creator, and call `add()` for every connection. It needs `room/`, `core/` and Qt Core, and an event loop. Short codes, the end of unused rooms and a limit on requests per address are tasks of the server around it. The app then only needs a `Connection` to the server for both players.
+
+### Connections
+
+`connections/` is the library `SchachAnalyseConnections` in the namespace `connections`. It connects two apps directly, without a server in between. Three things are separate, so that each can be replaced without the others:
+
+```mermaid
+flowchart LR
+  room[RoomHost, Participant] -- room::Connection --> pairing[HostPairing, GuestPairing]
+  pairing -- HostExchange, GuestExchange --> exchange[how the data get to the other app: texts, later a server]
+  pairing -- Link --> link[how the apps are connected: WebRTC]
+  exchange --> data[Offer, Answer]
+  pairing --> data
+```
+
+| Folder | Responsible for | Knows |
+|---|---|---|
+| `connections/data/` | `Offer` and `Answer`: what both apps have to know about each other, as bytes. Strict when reading | nothing else |
+| `connections/exchange/` | Interfaces `HostExchange` and `GuestExchange`: bring these data to the other app | `data/` |
+| `connections/exchange/text/` | First implementation: the players pass on two texts | `data/` |
+| `connections/pairing/` | `HostPairing`, `GuestPairing`: connect once and again after every loss. Interface `Link` | `data/`, the interfaces |
+| `connections/webrtc/` | `Link` with libdatachannel (`native/`) or with the WebRTC of the browser (`web/`) | `data/`, `Link` |
+| `connections/local/` | Connection within the app, for the player who is the host | nothing else |
+
+**Steps:** The host describes itself: a random password for the search, the fingerprint of its certificate, and its addresses. This and the secret of the room are the offer. The guest creates its own description from it, the answer. As soon as the host has the answer, both look for a way to each other. One offer is for one guest. The limits are in `PairingLimits`: 15 minutes for the exchange and 60 seconds for the search. Then everything stops, including the requests to the STUN server.
+
+**Encryption:** The data channel uses DTLS. Both sides only accept the certificate whose fingerprint is in the offer or answer. So the connection is as safe as the way of these data: whoever can read and change them, for example the operator of a messenger, could step in between.
+
+**Messages** are split into chunks of 64 KiB, because Chrome does not receive more than 256 KiB at once. The limits for whole messages are those of the protocol. Whoever sends much faster than the other side reads loses the connection after 4 MiB.
+
+#### After a loss
+
+- An interruption of up to about 25 seconds is bridged. The messages arrive afterwards.
+- After that, the connection is lost, and `Participant` calls `dial()` again. Two things then happen at the same time. Both apps try the data that they already have, because certificate, password and port stay the same during a pairing. And the host hands a new offer to the exchange, in case that its address has changed. Both wait for at most 15 minutes, longer than any game can.
+- **One room only:** After the first invitation, a `GuestPairing` ignores those of other rooms, and `TextProblem::OtherRoom` says so. Otherwise a guest who pastes the wrong text during an interruption would lose the seat and send its token to a stranger. For another room, the app creates a new pairing. After a restart, it passes the secret of the stored `Access` to `start()`.
+
+| Situation, measured with simulated routers | What happens |
+|---|---|
+| No network for 20 seconds | Bridged |
+| No network for 50 seconds, same address afterwards | Lost, then back without a new exchange |
+| One side changes its network, the other one can be reached from outside | Goes on after about 6 seconds with the known data, half a minute later interrupted once more for a second |
+| One side changes its network, the other one is behind a normal router | Lost. Needs a new exchange, or the way back to the old network. Routers only let in packets from addresses that have been contacted before |
+| The app of one side was closed | Needs a new exchange, because the certificate is gone |
+| Browser | Every loss needs a new exchange, because a web page cannot choose its password and port |
+
+With texts, a new exchange means that the players have to pass on two of them again. An exchange that needs nobody makes all of these cases invisible.
+
+#### Another exchange
+
+An implementation for a server that keeps the data for a moment derives from `HostExchange` and `GuestExchange`:
+
+1. Transport the bytes of `writeOffer()` and `writeAnswer()`, and read them with `readOffer()` and `readAnswer()`, which check everything. Keep them secret and unchanged on the way, for example encrypted with a key that the server does not know. `Offer::secret` opens the room.
+2. `publish()` replaces the offer before, ends with `answered()` or `failed()`, and respects the limit. Only pass on an answer whose `offer` is the `offerId()` of the last offer, and only one per offer.
+3. `fetch()` only accepts offers with the given secret, once there is one. It also waits for an offer that comes later: after a loss, the guest often asks before the host has noticed anything. An offer that was already used does not count again.
+4. `cancel()` stops everything. No signal comes from within a function, or after `cancel()`.
+5. Everything can happen again at any time during a game. Remember what is needed for that, such as a code.
+6. A new reason for a failure needs a value in `PairingProblem`.
+
+`tests/connections/direct_exchange.h` is the smallest example.
+
+#### Texts
+
+`TextHostExchange` and `TextGuestExchange` work without any server. A text is the word `ChessRoom`, its length, and letters and digits (Base62) with the end of its validity, the data and a checksum. Line breaks, spaces, quotation marks and words around it do not matter. With one address in the local network, one of the router and one with IPv6, an invitation has 179 characters and an answer 165. `TextProblem` names what is wrong. Only the host decides whether an invitation has expired, by its own clock. The guest merely gets a hint, `invitationSeemsExpired()`, because its clock may be wrong. The word, the length and the checksum have to stay the same in every version, so that an old app can say that it is too old.
+
+#### Addresses and privacy
+
+- **In the offer and answer:** at most two IPv4 addresses and one IPv6 address of the device, and the public address of the router. Without the local ones, two devices in the same network would often not find each other. Both players and whoever transports the data can see them. Browsers replace the local addresses with random names.
+- **During the game,** each app knows the address of the other one, as with every direct connection.
+- **The STUN server** tells an app its public address. It sees this address and the time, but neither the room nor the other player. `WebRtcSettings` sets the server, an empty name switches it off. Then only connections within a network, or with IPv6 that no firewall blocks, are possible.
+
+| Public STUN server | Operator | Conditions and privacy, as of 2026-12-24 |
+|---|---|---|
+| `stun.cloudflare.com:3478` (default) | Cloudflare, USA | [Documented as free and unlimited](https://developers.cloudflare.com/realtime/turn/faq/). Privacy policy without a statement about STUN |
+| `stun.l.google.com:19302` | Google, USA | Widely used, but no documented conditions |
+| `stun.nextcloud.com:443` | Nextcloud, Germany | Meant for Nextcloud Talk, no conditions for other apps |
+
+An own STUN server is a small program without data, for example coturn.
+
+**No direct way:** Some routers use another port for every address, above all in mobile networks and companies. If both sides have one of these, or a firewall blocks UDP, there is no direct way, and `PairingProblem::NoDirectWay` says so. Only a TURN server that passes on everything could help. The data already have a kind for its addresses, and libdatachannel supports it. It would need a setting for server and password.
+
+#### libdatachannel
+
+`cmake/WebRtc.cmake` builds libdatachannel with libjuice, usrsctp and Mbed TLS from the unchanged source code, as static libraries, without media and WebSockets. Everything about it stays in `connections/webrtc/native/`.
+
+- **Threads:** The library calls back from its own threads. `Inbox` is the only place that they reach, and it brings everything to the thread of the link in the same order.
+- **Attempts:** libdatachannel gives up the search after 40 seconds. `NativeLink` therefore starts one attempt after another, so that players have minutes for their texts. It also ends an attempt whose handshake takes more than 10 seconds. Otherwise a side that has disappeared in the middle of it could not come back for a minute.
+- **Mbed TLS** encrypts on all systems, also where Qt brings OpenSSL. That way, the tests on Linux check the same code that runs everywhere, and nothing has to be installed for the build. It adds about 0.6 MB, all libraries together 2.7 MB.
+- **Fingerprint:** With Mbed TLS, libdatachannel 0.25.0 lets a guest in that shows no certificate at all. `NativeLink::isRightPeer()` closes this gap. `tst_missing_certificate.cpp` checks it.
+- **Settings of Mbed TLS:** `cmake/mbedtls/` switches off what no data channel needs, for example RSA, passwords shared in advance and TLS 1.3.
+
+In the browser, `browser_link.js` uses `RTCPeerConnection`. It was tested in Chromium against the native link. `browser_link.cpp` has not been compiled with Emscripten yet.
+
 ### Encryption
+
+This is about https. Direct connections use Mbed TLS, see [above](#libdatachannel).
 
 Qt Network loads the library for https at runtime.
 
@@ -439,6 +632,10 @@ New dependencies need a license that is compatible with GPL-3.0.
 | [chess-library](https://github.com/Disservin/chess-library) 0.9.13 | MIT | all platforms |
 | [chess-openings](https://github.com/lichess-org/chess-openings) of 2026-11-20 | CC0-1.0 | all platforms |
 | [miniz](https://github.com/richgel999/miniz) 3.1.2 | MIT | Linux, Windows, macOS |
+| [libdatachannel](https://github.com/paullouisageneau/libdatachannel) 0.25.0 with [libjuice](https://github.com/paullouisageneau/libjuice) 1.7.6 | MPL-2.0 | all platforms except the browser |
+| [usrsctp](https://github.com/sctplab/usrsctp), commit 6a768c46 | BSD-3-Clause | all platforms except the browser |
+| [plog](https://github.com/SergiusTheBest/plog), commit 94899e0b | MIT | all platforms except the browser |
+| [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 4.1.2 | Apache-2.0 or GPL-2.0-or-later | all platforms except the browser |
 | Stockfish 19 with incbin | GPL-3.0-or-later, Unlicense | all platforms |
 | Stockfish.js 19.0.2 | GPL-3.0 | browser |
 | [OpenSSL](https://openssl-library.org) 3.5.10, on Linux 3.0.13 from Ubuntu 24.04 | Apache-2.0 | Android, Linux |

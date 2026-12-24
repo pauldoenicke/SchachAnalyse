@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+function(connections_test name source)
+  set(target "tst_connections_${name}")
+  qt_add_executable(${target} ${source} ${ARGN})
+  target_link_libraries(${target} PRIVATE SchachAnalyseConnections Qt6::Test)
+  add_test(NAME connections.${name} COMMAND ${target})
+  set_tests_properties(connections.${name} PROPERTIES TIMEOUT 120)
+endfunction()
+
+connections_test(data data/tst_connection_data.cpp example_data.h)
+connections_test(text exchange/tst_text.cpp example_data.h)
+connections_test(text_exchange exchange/tst_text_exchange.cpp example_data.h)
+connections_test(message_chunks pairing/tst_message_chunks.cpp)
+connections_test(pairing pairing/tst_pairing.cpp direct_exchange.h)
+connections_test(session_description webrtc/tst_session_description.cpp example_data.h)
+connections_test(link webrtc/tst_link.cpp)
+connections_test(room webrtc/tst_room.cpp direct_exchange.h)
+connections_test(local local/tst_local_connection.cpp)
+
+connections_test(native_link webrtc/tst_native_link.cpp)
+target_link_libraries(tst_connections_native_link PRIVATE LibDataChannel::LibDataChannelStatic MbedTLS::MbedTLS)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  connections_test(missing_certificate webrtc/tst_missing_certificate.cpp)
+  target_link_libraries(tst_connections_missing_certificate PRIVATE MbedTLS::MbedTLS)
+  target_link_options(tst_connections_missing_certificate PRIVATE LINKER:--wrap=mbedtls_ssl_conf_own_cert)
+  connections_test(broken_handshake webrtc/tst_broken_handshake.cpp)
+  target_link_libraries(tst_connections_broken_handshake PRIVATE MbedTLS::MbedTLS)
+  target_link_options(tst_connections_broken_handshake PRIVATE LINKER:--wrap=mbedtls_ssl_handshake)
+endif()
+
+find_program(NODE node)
+if(NODE)
+  add_test(NAME connections.browser_link COMMAND "${NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/webrtc/browser_link_test.mjs"
+    "${PROJECT_SOURCE_DIR}/connections/webrtc/web/browser_link.js")
+  set_tests_properties(connections.browser_link PROPERTIES TIMEOUT 60)
+endif()

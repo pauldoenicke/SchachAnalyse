@@ -51,18 +51,18 @@ The app is under GPL-3.0-or-later and can therefore become open source. Checked 
 
 | Folder | Contents |
 |---|---|
-| `core/` | Position, moves, PGN/FEN, evaluation, coach. Without GUI, also used by the server |
+| `core/` | Position, moves, PGN/FEN, evaluation, coach. Without GUI |
 | `engine/` | Interface `Engine` with UCI process (desktop, Android), built-in library (iOS) and Web Worker (browser) |
 | `sources/` | Interface `GameSource` with Chess.com PubAPI, links, PGN/FEN |
-| `room/` | Client for rooms, game and presentation |
-| `server/` | Room server (Qt WebSockets) |
+| `connections/` | Ways for two apps to reach each other: WebRTC, exchange of the invitation, connection within the app |
+| `room/` | Rooms, game and presentation: the host with the rules, the guest, and the replaceable connection between them |
 | `app/` | QML user interface, themes, settings, platform integration (menus, files, sharing, back gesture) |
 | `tests/` | Tests, structured like the modules: `tests/core/`, `tests/app/` and so on |
 | `packaging/` | One folder per system with everything that is only needed for packaging |
 | `cmake/`, `scripts/` | CMake modules and helper scripts |
 | `assets/`, `licenses/` | Icons, pieces and sounds, license texts |
 
-- Dependencies point in one direction only: `app/` uses `core/`, `engine/`, `sources/` and `room/`, never the other way round. `core/` knows no user interface and no network.
+- Dependencies point in one direction only: `app/` uses `core/`, `engine/`, `sources/`, `room/` and `connections/`, `connections/` uses only the interface of `room/`, never the other way round. `core/` knows no user interface and no network.
 - In `app/`, C++ lies under `src/` and QML under `qml/`, there separated by view, for example `board/`, `analysis/`, `room/`, `settings/`.
 - A folder is created only with the work package that needs it.
 
@@ -164,15 +164,22 @@ The mockup marks three moves of the Opera Game as brilliant. In a position that 
 
 ## Room, game and presentation
 
-Two instances find each other through a room code only with a mediation server. `server/` is a small WebSocket service with the same chess logic as the app.
+Decision of the user on 2026-12-24: two apps connect directly, whoever creates the room is the host. There is no server that knows the game, because the app is for private use among friends at first. This must not be built in firmly, so that it can be replaced later without touching the rest.
 
-- **Code:** six characters without easily confused ones such as 0/O and 1/I, random, with a limit on failed attempts. The room expires after inactivity.
+- **Layers:** The room knows only an interface for the connection (send and receive messages, connected, lost). The host with the rules and the clock is an object without network and user interface. Today it lives in the app of the creator, later the same object can run in a server. A direct connection is the first implementation of the interface, a server that runs the host can become a second one.
+- **Invitation** (decision of the user on 2026-12-24): for now, invitation and answer are exchanged as longer texts, without a hoster and without an account. Exchanging the connection data is an interface of its own, and text is its first implementation. Short codes and where the host runs are planned together at the end, see work package 21.
+- **Trust:** The host decides about moves and clock, and could cheat with a changed app. That is accepted among friends. The guest checks every move as well.
 - **Room:** two seats, nickname, no account. Nothing is stored permanently.
-- **Game:** The server checks moves and runs the clock. Resigning, draw, rematch and reconnecting are part of it.
-- **Fairness:** The analysis exists only after the end by checkmate, draw, time or resignation. Until then, the engine, evaluation bar, coach and loading other games are locked in both apps. The server reports the end, only then does the app open the analysis. A disconnection does not lift the lock. The app cannot prevent third-party programs.
+- **Game:** The host checks moves and runs the clock. Resigning, draw, rematch and reconnecting are part of it.
+- **Fairness:** The analysis exists only after the end by checkmate, draw, time or resignation. Until then, the engine, evaluation bar, coach and loading other games are locked in both apps. The host reports the end, only then does the app open the analysis. A disconnection does not lift the lock. The app cannot prevent third-party programs.
 - **Presentation:** only for finished games. One person leads. Position, variations, arrows and marked squares appear for the other. The control can be handed over, whoever watches can look around freely and follow again.
 - **Analysis:** The leading app calculates and shares the result, so that both see the same values. If it goes to the background on the phone, the analysis pauses, and the other person sees that.
-- **Connection:** on the internet only encrypted (WSS). The server address is adjustable.
+- **Connection** (decision of the user on 2026-12-24): WebRTC data channel, reliable and in order, with a public STUN server that only helps to find the way. Always encrypted, and the secret of the invitation proves that the right two are talking. Browsers can be hosts as well. In some networks no direct way exists, then the app says so. The library and everything about WebRTC stay behind the interface for the connection, so that the structure can change later.
+- **Fair play checks** (wish of the user): Both apps check each other regularly during the game. The user asked for TCP between the two apps. The checks use the existing data channel instead, because it gives the same guarantees and a separate TCP connection would need an open port in the router again. They are a layer of their own above the connection and can be replaced or extended without changing the rules of the game.
+  - **During the game:** same position, moves and clocks on both sides, same version of the protocol, engine and analysis locked, and how often and how long the app was not in front. A missing or wrong answer is noted, it never ends the game by itself.
+  - **After the game:** both see the same short report. Hints are no proof, so the text accuses nobody.
+  - **Privacy:** Nothing about other programs, windows, files or the device is read or sent. Before joining, both see what is checked. The host can switch the checks off for a room.
+  - **Limit:** The source code is open and every app runs on the device of its user. A changed app can lie, and a second device is never noticed. The documentation says so.
 
 ## Work packages
 
@@ -188,7 +195,7 @@ One subagent and one feature branch per work package.
 | 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | implemented, open on devices |
 | 7 | Coach, arrow for the best move, preview board for variations | 6 | One test position per motif | implemented, open on devices |
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | implemented, open on Windows and macOS |
-| 9 | `server/` and `room/`: room and game | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end | open |
+| 9 | `room/`: room and game, direct connection | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end, fair play checks | open |
 | 10 | Presentation mode | 6, 9 | Desktop, phone and browser in the same room | open |
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | implemented, open on Windows and macOS |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
@@ -200,8 +207,9 @@ One subagent and one feature branch per work package.
 | 17 | Code reduction: look for unnecessary code, remove it only after confirmation by the user | 1–16 | List with proposals, implementation only after OK, all tests stay green, behavior unchanged | open |
 | 18 | Current design artifacts for easier changes of the user interface | 1–17 | Every view of the app is shown, comparison with screenshots of the app, a new session finds and uses them on its own | open |
 | 19 | Check of the analysis against Chess.com, adjustments only after confirmation by the user | 1–18 | Accuracy on several hundred games, move classes on games that the user reviewed on Chess.com, report with deviations and proposals | open |
+| 21 | Short code for rooms and place of the host: plan together with the user first, then build | 9, 10 | Decisions of the user are written down, two apps in different networks find each other by the code, wrong and expired codes, no way to the other side | open, to be planned |
 
-After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 20, 16, 14, 15, 17, 18 and 19 follow in this order.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 20, 16, 14, 15, 17, 18, 19 and 21 follow in this order.
 
 **Profile pictures (work package 20)**
 
@@ -239,7 +247,7 @@ All run in CTest, in every PR under Linux, without internet and without real wai
 **Content of the documentation (work package 14)**
 
 - **README:** what the app can do, images, download and installation per system (also `.apk` and `.ipa` without a store), quick start, license.
-- **Developer docs:** structure of the repo, building and testing per system, interfaces `Engine` and `GameSource`, running the room server, CI, versions and releases, contributing.
+- **Developer docs:** structure of the repo, building and testing per system, interfaces `Engine` and `GameSource`, the connection of rooms, CI, versions and releases, contributing.
 
 Every work package already records its part in bullet points, so that nothing is written from memory at the end. Only what the app really can do is described.
 
@@ -275,11 +283,35 @@ Every work package already records its part in bullet points, so that nothing is
 - **Adjustments:** Only what the user confirms. Tune on one half of the games and check on the other, so that the rules do not only fit the sample. Exact equality cannot be reached, because the formula of Chess.com is secret.
 - **Known candidate:** Lasker–Bauer 1889, 15. Bxh7+, see the handover.
 
+**Short code and place of the host (work package 21)**
+
+To be planned with the user before anything is built. Until then, rooms use the longer texts.
+
+Todo, decisions of the user:
+
+- [ ] May the app use a public service of somebody else to find the other app over the internet? Wish so far: a short code, no hoster and no account of our own.
+- [ ] Does the host stay in the app of the creator, or does it move into a server later?
+- [ ] How long is a code valid, and does it also bring the players together again after an interruption?
+
+Options for a short code. It cannot contain the connection data of WebRTC, so over the internet both apps need a place to find each other:
+
+| Option | Short code over the internet | Needs | Drawback |
+|---|---|---|---|
+| Only in the same network | no, texts stay | nothing | helps only at home |
+| Public relays of the Nostr network, several at the same time (proposal) | yes | nothing, the library Trystero does the same | strangers run them and see the internet addresses, but never the game |
+| Small mediator of our own | yes | account at a hoster | the user does not want a hoster at the moment |
+| Server that also runs the host | yes | server | costs and care, but both players trust the same neutral clock |
+
+Todo, implementation after the decisions:
+
+- [ ] A second implementation of the exchange of connection data. The room, its rules and the connection stay as they are.
+- [ ] A code is valid once and only for a short time, attempts are limited. Short codes can be guessed, so a method such as a PAKE keeps others from reading or exchanging the connection data.
+- [ ] The texts stay as a fallback.
+
 ## Open
 
 - **Access for friends:** With a private repo, only whoever has read access to the repo sees the releases. This belongs to the decision whether it becomes public.
 - **Android developer verification:** Before the first Android release, the user chooses one of the three ways under "Phone".
-- **Location of the room server:** For games over the internet, it needs a host. Decision before work package 9.
 - **Location of the browser version:** GitHub Pages needs a public repo with GitHub Free. Until then, it lies as a ZIP on the release.
 
 ## CI and release

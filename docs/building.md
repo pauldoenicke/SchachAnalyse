@@ -6,9 +6,9 @@
 |---|---|---|
 | Qt | 6.12 or newer | Qt Quick with Controls, Dialogs and Shapes, Qt Svg and Qt Network, plus Qt Test for the tests. All of them are part of the basic installation. The packages use 6.12.1 |
 | CMake | 3.25 or newer | The AppImage needs CPack 4.2 or newer |
-| Compiler | C++20 | MinGW-w64 15.1 on Windows, see below |
+| Compiler | C++20 and C | MinGW-w64 15.1 on Windows, see below |
 | Ninja | any | Not needed for iOS, which uses Xcode |
-| Node.js | any | Only for the tests of the browser engine |
+| Node.js | any | Only for the tests of the browser engine and of the connections in the browser |
 | OpenSSL 3 | any | Only for the AppImage, which contains it |
 | Perl, make | any | Only for Android, to build OpenSSL. The build machine has to run Linux or macOS |
 
@@ -37,8 +37,11 @@ If CMake does not find Qt, add `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<kit>`.
 | `STOCKFISH_EMBEDDED_TEST` | `ON` | On Linux, also build and test Stockfish as a library, as on iOS |
 | `STOCKFISH_WEB_TEST` | empty | Browser variants to test with Node.js: `lite`, `full` or `"lite;full"` |
 | `STOCKFISH_DOWNLOADS` | `<build>/downloads` | Folder for the downloaded archives, can be shared by several builds |
+| `WEBRTC_DOWNLOADS` | `<build>/downloads` | The same for libdatachannel and its parts |
 
 The first configuration downloads the official Stockfish for the target, about 80 MB, and for the browser variants the npm package, about 160 MB. `cmake/StockfishVersion.cmake` defines version and SHA-256 checksums. The build stops if a checksum is wrong.
+
+Except for the browser, it also downloads the source code of libdatachannel, libjuice, usrsctp, plog and Mbed TLS, about 60 MB. `cmake/WebRtc.cmake` defines their versions and checksums. Compiling them takes about 45 seconds with four processors, once per build folder.
 
 Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search`, `analysis`, `coach`, `desktop` or `stockfish` as a second argument, only that part is included. Analysis and coach use the real Stockfish and need about a minute each:
 

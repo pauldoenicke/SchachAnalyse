@@ -105,6 +105,8 @@ add_library(SchachCore STATIC
   notation/uci.cpp
   notation/uci.h
   rules/ending.h
+  rules/mating_material.cpp
+  rules/mating_material.h
   rules/move.h
   rules/piece.h
   rules/position.cpp

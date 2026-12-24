@@ -4,7 +4,7 @@ For a new session that does not know the previous chat. Rules are in [CLAUDE.md]
 
 ## Where we stand
 
-- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 8 and 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Next: work package 9 (room), ask the user first where the server runs.
+- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 8 and 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Of work package 9, `room/` (rules, clock, fair play checks) and `connections/` (WebRTC, invitation and answer as texts) are implemented, the views are in work on `feature/room-view`. The app of the creator is the host, without a hoster or an account of our own. Short codes and the place of the host are work package 21, to be planned with the user at the end. Next: work package 10.
 - The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
 - The repo is still private. The user will make it public themselves later. Until then, we work as if it already were.
 - "Keep my email addresses private" is on, according to the user. The check at every merge is in CLAUDE.md.
@@ -81,6 +81,7 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Saving:** "Speichern" only overwrites a file if `core::keepsEverything()` proves that nothing gets lost. Keep that rule for every new way to save.
 - **Fonts:** The GitHub machine has other fonts than the computer of the user. Run the tests of `app` with Liberation Sans, DejaVu Sans and a font with high lines such as Adwaita Sans before a push, each alone in its own `FONTCONFIG_FILE`.
 - **Slow machine:** GitHub is much slower than the computer of the user. Before a push, also run all tests once on two cores: `taskset -c 0,1 ctest --test-dir <build> --parallel 4`. Wait for the state that a test needs, never for a rounded text or a fixed time.
+- **Rooms:** libdatachannel with Mbed TLS lets a guest in without a certificate, also in its newest version. `isRightPeer()` refuses that, and `tst_missing_certificate` proves it. The user does not want a report to its developers. Keep both when updating the library.
 - **Never end processes by name** (`pkill stockfish`), the user runs the app at the same time.
 
 ## Decisions by the user
@@ -98,7 +99,7 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 **Open**
 
 - Way for the Android developer verification and signing key (before the first Android release)
-- Location of the room server (before work package 9) and of the browser version, both postponed to later
+- Location of the browser version, postponed to later
 
 ## Review of the branches
 
