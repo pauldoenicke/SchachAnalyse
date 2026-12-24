@@ -83,6 +83,22 @@ set(qml_files
   qml/theme/Backdrop.qml
   qml/theme/Theme.qml
 )
+if(ENGINE_UPDATES)
+  list(APPEND qml_files
+    qml/stockfish/DailyCheckQuestion.qml
+    qml/stockfish/InstalledVersion.qml
+    qml/stockfish/StockfishLink.qml
+    qml/stockfish/StockfishPage.qml
+    qml/stockfish/StockfishQuestion.qml
+    qml/stockfish/UpdateStatus.qml
+  )
+  set(update_sources
+    src/stockfish/stockfish_versions.cpp
+    src/stockfish/stockfish_versions.h
+    src/stockfish/update_error_text.cpp
+    src/stockfish/update_error_text.h
+  )
+endif()
 set_source_files_properties(qml/theme/Theme.qml qml/analysis/MoveClasses.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 # A library, so that the tests load the same window as the app.
@@ -197,6 +213,7 @@ qt_add_qml_module(SchachAnalyseUi
     src/settings/tinted_image_provider.h
     src/settings/window_placement.cpp
     src/settings/window_placement.h
+    ${update_sources}
 )
 
 set(icons
@@ -259,6 +276,11 @@ foreach(folder IN ITEMS analysis board coach game load menu pieces search settin
   target_include_directories(SchachAnalyseUi PRIVATE src/${folder})
 endforeach()
 target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachAnalyseEngine SchachAnalyseSources SchachCore PRIVATE Qt6::Svg)
+if(ENGINE_UPDATES)
+  target_compile_definitions(SchachAnalyseUi PRIVATE ENGINE_UPDATES)
+  target_include_directories(SchachAnalyseUi PRIVATE src/stockfish)
+  target_link_libraries(SchachAnalyseUi PUBLIC SchachAnalyseEngineUpdate)
+endif()
 if(EMSCRIPTEN)
   # Offers files as a download. Qt has no public function for that outside of Qt Widgets.
   find_package(Qt6 6.12 REQUIRED COMPONENTS GuiPrivate)

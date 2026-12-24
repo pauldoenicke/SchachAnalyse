@@ -20,11 +20,16 @@ target_compile_definitions(tst_window PRIVATE EXPECTED_VERSION="${APP_VERSION}")
 
 # Pictures of the user interface for people, see docs/building.md. Not part of a normal build.
 qt_add_executable(screenshots EXCLUDE_FROM_ALL screenshots.cpp analysis_screenshots.cpp analysis_screenshots.h
-  coach_screenshots.cpp coach_screenshots.h search_screenshots.cpp search_screenshots.h album.h app_window.h engine_program.h fake_chesscom.h)
+  coach_screenshots.cpp coach_screenshots.h search_screenshots.cpp search_screenshots.h
+  stockfish_screenshots.cpp stockfish_screenshots.h album.h app_window.h engine_program.h fake_chesscom.h)
 target_link_libraries(screenshots PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
+target_compile_definitions(screenshots PRIVATE TEST_ENGINE="$<TARGET_FILE:test_engine>")
+target_include_directories(screenshots PRIVATE .)
+add_dependencies(screenshots test_engine)
 if(BUNDLE_STOCKFISH)
   target_compile_definitions(screenshots PRIVATE STOCKFISH_PROGRAM="${STOCKFISH_PROGRAM}")
 endif()
 
 add_subdirectory(analysis)
 add_subdirectory(coach)
+add_subdirectory(stockfish)

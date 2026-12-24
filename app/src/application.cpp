@@ -6,6 +6,9 @@
 #include "pieces/piece_image_provider.h"
 #include "pieces/piece_sets.h"
 #include "settings/tinted_image_provider.h"
+#ifdef ENGINE_UPDATES
+#include "stockfish/stockfish_versions.h"
+#endif
 
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -28,5 +31,9 @@ void loadWindow(QQmlApplicationEngine &engine, const GameSourceSettings &sources
     const auto *pieces = engine.singletonInstance<PieceSets *>("SchachAnalyse", "PieceSets");
     engine.addImageProvider(QStringLiteral("pieces"), new PieceImageProvider(pieces));
     engine.addImageProvider(QStringLiteral("tinted"), new TintedImageProvider);
+#ifdef ENGINE_UPDATES
+    // Exists from the start, because it may look for a new version once a day.
+    engine.singletonInstance<StockfishVersions *>("SchachAnalyse", "StockfishVersions");
+#endif
     engine.loadFromModule("SchachAnalyse", "Main");
 }

@@ -26,6 +26,11 @@ MenuBar {
 
         MenuSeparator {}
         AppMenuItem { command: root.commands.analysisSettings }
+        AppMenuItem {
+            command: root.commands.stockfish
+            visible: root.commands.canAddEngines
+            height: visible ? implicitHeight : 0
+        }
     }
 
     // During a game against a friend there is no such menu.

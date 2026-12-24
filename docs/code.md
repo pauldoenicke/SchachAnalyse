@@ -19,7 +19,9 @@
 | `src/analysis/move_preview.*` | `MovePreview`: position after one move of a line for the small board, opens and closes it |
 | `src/analysis/analysis_cache.*` | `AnalysisCache`: results in memory and on disk |
 | `src/analysis/analysis_level.*` | What each level searches: a number of nodes for the game, a time for the board, and how many engines fit |
-| `src/analysis/analysis_settings.*` | `AnalysisSettings`: bar, number of variations, choice of the key moves, threads, memory and choice of Stockfish |
+| `src/analysis/analysis_settings.*` | `AnalysisSettings`: bar, number of variations, choice of the key moves, threads, memory, choice of Stockfish and the way back to the bundled one |
+| `src/stockfish/stockfish_versions.*` | `StockfishVersions`: search, installation and removal of versions for the user interface, daily search, lock. Desktop only, like everything in this folder |
+| `src/stockfish/update_error_text.*` | Explains every `UpdateError` and what the user can do |
 | `src/analysis/engine_provider.h` | Where the engines come from and what they may use, replaced by the tests |
 | `src/analysis/engine_result.*` | Converts between the types of `core/` and `engine/` |
 | `src/analysis/engine_error_text.*` | Explains errors of the engine in German |
@@ -66,6 +68,7 @@
 | `qml/load/` | Loading and saving, choice of a game, questions about unsaved moves and the player of a linked game, file dialogs, drag and drop |
 | `qml/search/` | Games of a player on Chess.com, progress and messages. `QuickFilters.qml` lies above the list, `FilterSheet.qml` has all filters |
 | `qml/settings/` | Pages for the appearance and for the analysis |
+| `qml/stockfish/` | Versions of Stockfish: search, installation, choice, removal. Other files load the page by its address, because only the desktop app contains it |
 | `qml/menu/`, `qml/navigation/` | Commands, menu bar, switching between the views |
 | `qml/controls/` | Shared buttons, texts and pages |
 
@@ -196,6 +199,17 @@ If a move in the main line cannot be read, `readPgn()` leaves out the game. In a
 | `uci/uci_channel.h` | Connection used by `UciEngine`: `uci/process_channel.*` or `web/worker_channel.*` |
 | `uci/uci_parser.*`, `uci/line_splitter.*` | Read the output of the engine |
 | `uci/stockfish_path.*` | Location of the bundled program |
+| `uci/installed_engines.*` | Location of the versions that the user has added |
+| `update/engine_updater.*` | `EngineUpdater`: looks for releases, installs and removes versions, one thing at a time |
+| `update/update_settings.h` | Servers and limits, replaced by the tests |
+| `update/release.*` | Reads the list of releases, names and pages of a release |
+| `update/http_transfer.*` | Downloads from known servers, continues incomplete files |
+| `update/verified_archive.*` | Compares the checksum and unpacks program and license text |
+| `update/archive.*` | Rules for every archive. `tar_archive.*` with `gzip_reader.*` and `zip_archive.*` read the two formats |
+| `update/folder_removal.*` | Deletes a folder without following links |
+| `update/engine_trial.*` | Starts a new program and lets it find a move |
+| `update/patient_rename.*` | Renames a folder as soon as nothing in it is in use |
+| `update/update_error.h` | `UpdateError` with a code for the user interface |
 | `embedded/embedded_engine.*`, `embedded/stockfish_runner.*` | `Engine` through the Stockfish library, the runner lives in its own thread |
 
 Typical use:
@@ -211,6 +225,19 @@ engine->analyze({.fen = fen, .moves = {"e2e4"}}, {.depth = 20});
 For a result that is the same on every device, use one thread and `{.nodes = 1'000'000}` as the limit. Before such a search the engine forgets all earlier ones.
 
 To switch the variant, delete the engine and create a new one.
+
+Installing a new version, only on the desktop:
+
+```cpp
+EngineUpdater updater;
+connect(&updater, &EngineUpdater::checked, &updater, [&](const Release &newest) {
+    if (isNewer(newest.version, "19"))
+        updater.install(newest); // the app asks the user first
+});
+connect(&updater, &EngineUpdater::installed, this, &View::useVersion); // createEngine(version)
+connect(&updater, &EngineUpdater::failed, this, &View::showError);
+updater.check();
+```
 
 ## Sources of games (`sources/`)
 
@@ -284,6 +311,7 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `app/coach/tst_explanation_text.cpp` | Length and form of all texts of four historical games, some of them word by word |
 | `app/coach/tst_coach.cpp` | Comment, squares, arrows and moves in the text, another language, silence for open games, positions, tried out moves and during the lock |
 | `app/coach/tst_coach_view.cpp` | Coach, arrow, next key move and small board in the real window: every state and class, special moves, turned board, mouse, touch, keyboard, changing lines, new game, lock, every arrangement |
+| `app/stockfish/tst_stockfish_versions.cpp` | Versions of Stockfish in the real window: question about the daily search, installation, every message, choice, removal, fallback to the bundled version, lock, every window size |
 | `core/rules/` | Move generation against published perft results, special moves, ends of the game |
 | `core/evaluation/` | Limits of every class, mates, sacrifices and counterexamples from historical games (`known_moves.h`), openings, accuracy against the tests of Lichess |
 | `core/coach/tst_motifs.cpp` | Every motif with at least one position and one counterexample, mostly from historical games |
@@ -299,6 +327,10 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `engine/tst_stockfish.cpp` | Real Stockfish: mates, scores, variations, stopping, the same result for the same number of nodes everywhere. Runs as process, embedded library and browser variant with Node.js |
 | `engine/tst_embedded_engine.cpp` | Damaged network, limits and destruction during a search |
 | `engine/tst_create_engine.cpp` | Choice of the variant, location of the bundled program |
+| `engine/update/tst_release.cpp` | Lists of releases with previews, strange tags and missing checksums |
+| `engine/update/tst_archive.cpp` | Both formats with malicious paths, links, wrong sizes, damaged and random contents |
+| `engine/update/tst_http_transfer.cpp` | Only encrypted connections to known servers, untrusted certificates. Creates a certificate with the program `openssl`, otherwise that part is skipped |
+| `engine/update/tst_engine_updater.cpp` | Installation from a local server: redirects, checksums, interruptions, a disk that does not answer, no space, failing trials, links, several windows, cleaning up |
 | `sources/input/` | All forms of input, PGN and FEN, running games |
 | `sources/chesscom/` | Answers of Chess.com, cache, retries, redirects and limits |
 | `sources/search/tst_game_search.cpp` | Loading of months, filter, failures, change of the player, offline |
@@ -309,6 +341,8 @@ The tests of the user interface use `app/app_window.h`. It loads the real window
 The tests of the coach need no engine. `core/coach/games/` holds four historical games with the results of Stockfish for every position, `core/coach/analyzed_game.h` reads them. For the test in the real window, `app/coach/engine_script.h` lets the test engine answer with them.
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them.
+
+The tests of new Stockfish versions use `engine/update/fake_github.h`, a local server with small archives that contain `engine/test_engine.cpp` or a script that starts it. They never contact GitHub.
 
 The tests in `sources/` use a local HTTP server (`test_server.h`) and invented games (`fake_archive.h`). They never contact Chess.com.
 

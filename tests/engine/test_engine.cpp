@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Small UCI engine for the tests. The first argument selects what goes wrong.
+// Small UCI engine for the tests. The first argument selects what goes wrong, the second one replaces the name.
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -126,10 +126,8 @@ int main(int argc, char *argv[])
                 return 3;
             reply("Test engine 1.0 says hello");
             // Another version, so that the cache of the app tells the results apart.
-            if (mode == "scripted")
-                reply("id name Testengine 1.0 " + scriptId);
-            else
-                reply(mode == "mates" ? "id name Testengine 1.0 mates" : "id name Testengine 1.0 beta");
+            const string version = mode == "scripted" ? scriptId : mode == "mates" ? "mates" : "beta";
+            reply("id name " + (mode != "scripted" && argc > 2 ? argv[2] : "Testengine 1.0 " + version));
             reply("option name Threads type spin default 1 min 1 max 8");
             reply("option name Hash type spin default 16 min 1 max 1024");
             reply("option name Clear Hash type button");
@@ -163,7 +161,7 @@ int main(int argc, char *argv[])
             // With a limit for time or nodes the search ends on its own, otherwise only with "stop".
             const bool limited = line.find("movetime") != string::npos || line.find("nodes") != string::npos;
             if (limited && mode != "ignores-time") {
-                reply("bestmove e2e4 ponder e7e5");
+                reply(mode == "no-move" ? "bestmove (none)" : "bestmove e2e4 ponder e7e5");
                 searching = false;
             }
         } else if (line == "stop" && searching && mode != "ignores-stop") {

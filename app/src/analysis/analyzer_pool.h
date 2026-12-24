@@ -9,8 +9,9 @@
 // Searches several positions at the same time, each one with its own engine, and remembers the results. The
 // positions are told apart by the number of the engine, from 0. An engine is only created once it is needed.
 //
-// This is the only place in the app that creates engines. The lock for games against a friend is therefore here:
-// while it is set, there is no engine, and nothing gets past it.
+// This is the only place in the app that creates engines, apart from the trial of a new version, which
+// StockfishVersions ends. The lock for games against a friend is therefore here: while it is set, there is no engine,
+// and nothing gets past it.
 class AnalyzerPool : public QObject
 {
     Q_OBJECT

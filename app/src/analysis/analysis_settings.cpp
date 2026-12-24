@@ -42,16 +42,64 @@ AnalysisSettings::AnalysisSettings(QObject *parent) : QObject(parent)
 void AnalysisSettings::setProvider(EngineProvider provider)
 {
     provider_ = std::move(provider);
-    engine_ = chooseVariant(provider_.variants, QSettings().value(kEngineKey).toString()).id;
+    const QString stored = QSettings().value(kEngineKey).toString();
+    const EngineVariant variant = chooseVariant(provider_.variants, stored);
+    engine_ = variant.id;
+    if (!stored.isEmpty() && stored != engine_ && !variant.version.isEmpty()) {
+        QSettings().setValue(kEngineKey, engine_);
+        explainMissing(stored);
+    }
 }
 
 void AnalysisSettings::setEngine(const QString &id)
 {
-    if (id == engine_)
+    if (id == engine_ || locked_)
         return;
     engine_ = id;
     QSettings().setValue(kEngineKey, id);
     emit engineChanged();
+}
+
+void AnalysisSettings::setVariants(const QList<EngineVariant> &variants)
+{
+    provider_.variants = variants;
+    if (!hasVariant(engine_)) {
+        explainMissing(engine_);
+        setEngine(variants.constFirst().id);
+    }
+    emit enginesChanged();
+}
+
+bool AnalysisSettings::hasVariant(const QString &id) const
+{
+    return std::ranges::find(provider_.variants, id, &EngineVariant::id) != provider_.variants.cend();
+}
+
+bool AnalysisSettings::fallBack()
+{
+    const EngineVariant bundled = provider_.variants.constFirst();
+    const QString broken = chooseVariant(provider_.variants, engine_).version;
+    if (engine_ == bundled.id || broken.isEmpty() || locked_)
+        return false;
+    setNotice(tr("Stockfish %1 lässt sich nicht mehr starten. SchachAnalyse verwendet jetzt das mitgelieferte Stockfish %2. "
+                 "Entferne Stockfish %1 in den Einstellungen und lade es bei Bedarf neu.")
+                  .arg(broken, bundled.version));
+    setEngine(bundled.id);
+    return true;
+}
+
+void AnalysisSettings::explainMissing(const QString &version)
+{
+    setNotice(tr("Stockfish %1 ist nicht mehr installiert. SchachAnalyse verwendet jetzt das mitgelieferte Stockfish %2.")
+                  .arg(version, provider_.variants.constFirst().version));
+}
+
+void AnalysisSettings::setNotice(const QString &notice)
+{
+    if (notice == notice_)
+        return;
+    notice_ = notice;
+    emit noticeChanged();
 }
 
 int AnalysisSettings::gameEngines() const
@@ -92,6 +140,11 @@ QList<EngineChoice> AnalysisSettings::engines() const
 {
     QList<EngineChoice> choices;
     for (const EngineVariant &variant : provider_.variants) {
+        if (!variant.version.isEmpty()) {
+            const bool bundled = variant.id == provider_.variants.constFirst().id;
+            choices.append({variant.id, (bundled ? tr("Stockfish %1, mitgeliefert") : tr("Stockfish %1")).arg(variant.version)});
+            continue;
+        }
         const QString name = variant.id == QLatin1String("lite") ? tr("Kompakt") : tr("Vollständig, spielt stärker");
         choices.append({variant.id,
                         variant.downloadSize > 0

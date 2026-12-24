@@ -187,7 +187,7 @@ One subagent and one feature branch per work package.
 | 5 | `sources/`: PubAPI, links, PGN/FEN | 2 | Tests with saved responses | implemented |
 | 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | implemented, open on devices |
 | 7 | Coach, arrow for the best move, preview board for variations | 6 | One test position per motif | implemented, open on devices |
-| 8 | Stockfish update | 3 | Wrong hash, offline, fallback | open |
+| 8 | Stockfish update | 3 | Wrong hash, offline, fallback | implemented, open on Windows and macOS |
 | 9 | `server/` and `room/`: room and game | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end | open |
 | 10 | Presentation mode | 6, 9 | Desktop, phone and browser in the same room | open |
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | open |

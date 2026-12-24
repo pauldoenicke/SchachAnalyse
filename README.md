@@ -10,6 +10,7 @@ A native chess analysis app built with Qt 6, C++20 and QML. One code base for Li
 - Analysis with Stockfish 19: move classes, accuracy, evaluation graph, engine lines and names of openings. The same game gets the same result with the same Stockfish network
 - Coach that explains moves in words, with an arrow for the better move, preview boards for variations and a jump to the next key move
 - Search for the games of a Chess.com player, with filters, or open a game link, PGN or FEN
+- New Stockfish versions on the desktop: search on GitHub, download after a question, check with SHA-256, choice between the installed versions
 - Eight themes in light and dark, custom colors and imported piece sets
 - Layouts for desktop, tablet and phone
 

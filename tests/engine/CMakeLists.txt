@@ -54,3 +54,5 @@ if(BUNDLE_STOCKFISH AND STOCKFISH_WEB_TEST)
       "${NODE}" "${STOCKFISH_WEB_FOLDER}/${variant}/stockfish.js")
   endforeach()
 endif()
+
+add_subdirectory(update)

@@ -638,22 +638,22 @@ void TestAnalysisView::settingsPage()
     press(Qt::Key_A, Qt::ControlModifier | Qt::ShiftModifier);
     QCOMPARE(app_->window()->property("view").toString(), "analysisSettings");
     app_->window()->grabWindow();
-    app_->itemWithText("64 MB")->forceActiveFocus(Qt::TabFocusReason); // scrolls there
-    app_->click(app_->itemWithText("64 MB"));
+    // How much fits into the page depends on the font.
+    const auto clickAfterScrolling = [&](QQuickItem *item) {
+        item->forceActiveFocus(Qt::TabFocusReason);
+        app_->window()->grabWindow();
+        app_->click(item);
+    };
+    clickAfterScrolling(app_->itemWithText("64 MB"));
     QCOMPARE(settings()->memory(), 64);
     for (QQuickItem *button : all("ChoiceButton")) {
-        if (button->property("text").toString() != "5")
-            continue;
-        button->forceActiveFocus(Qt::TabFocusReason);
-        app_->click(button);
+        if (button->property("text").toString() == "5")
+            clickAfterScrolling(button);
     }
     QCOMPARE(settings()->lineCount(), 5);
-    app_->itemWithText("Bewertungsbalken")->forceActiveFocus(Qt::TabFocusReason);
-    app_->click(app_->itemWithText("Bewertungsbalken"));
+    clickAfterScrolling(app_->itemWithText("Bewertungsbalken"));
     QVERIFY(!settings()->showsBar());
-    const QString fast = QStringLiteral("Schnell, etwa %1 s").arg(analysis()->expectedSeconds(GameAnalysis::Fast));
-    app_->itemWithText(fast)->forceActiveFocus(Qt::TabFocusReason);
-    app_->click(app_->itemWithText(fast));
+    clickAfterScrolling(app_->itemWithText(QStringLiteral("Schnell, etwa %1 s").arg(analysis()->expectedSeconds(GameAnalysis::Fast))));
     QCOMPARE(analysis()->level(), GameAnalysis::Fast);
     QVERIFY(!app_->itemWithText("Stockfish")); // There is only one.
     QQuickItem *reset = app_->itemWithText("Analyse zurücksetzen");

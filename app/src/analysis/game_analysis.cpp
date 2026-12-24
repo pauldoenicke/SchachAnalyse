@@ -50,6 +50,7 @@ GameAnalysis::GameAnalysis(GameSession *session, AnalysisSettings *settings, Ana
     nodesPerSecond_ = qMax(1.0, QSettings().value(kSpeedKey, kTypicalSpeed).toDouble());
 
     usedEngine_ = settings_->engine();
+    runningEngine_ = usedEngine_;
 
     connect(session_, &GameSession::gameChanged, this, [this] {
         resetIfReplaced();
@@ -66,6 +67,10 @@ GameAnalysis::GameAnalysis(GameSession *session, AnalysisSettings *settings, Ana
     });
     connect(settings_, &AnalysisSettings::changed, this, &GameAnalysis::expectedSecondsChanged);
     connect(settings_, &AnalysisSettings::engineChanged, this, &GameAnalysis::adoptChoice);
+    connect(settings_, &AnalysisSettings::enginesChanged, this, [this] {
+        if (!settings_->hasVariant(runningEngine_))
+            abandonEngine();
+    });
     connect(analyzers_, &AnalyzerPool::proven, this, [this] {
         if (state_ != Running)
             return;
@@ -106,6 +111,36 @@ void GameAnalysis::adoptChoice()
             start();
     }
     emit outdatedChanged();
+}
+
+// The engine can no longer be used, although the results come from it. Nothing of another one is added to them:
+// complete ones stay, and only the board gets the new engine. All others begin again.
+void GameAnalysis::abandonEngine()
+{
+    if (state_ == Finished) {
+        cancelSearches();
+        analyzers_->discardEngines();
+        runningEngine_ = settings_->engine();
+        searchNext();
+        return;
+    }
+    const bool wasRunning = state_ == Running;
+    reset();
+    if (wasRunning)
+        start();
+}
+
+// A version that the user has added may stop working, for example after an update of the system.
+bool GameAnalysis::replaceBrokenEngine(const EngineError &error)
+{
+    const bool starts = analyzers_->isProven() && error.code != EngineError::Code::ProgramMissing
+        && error.code != EngineError::Code::ProgramNotStartable;
+    if (starts || (runningEngine_ == settings_->engine() && !settings_->fallBack()))
+        return false;
+    // Otherwise adoptChoice() has already taken care of it.
+    if (runningEngine_ != settings_->engine())
+        abandonEngine();
+    return true;
 }
 
 void GameAnalysis::setFollowsBoard(bool follows)
@@ -173,6 +208,7 @@ void GameAnalysis::setLocked(bool locked)
     if (locked == isLocked())
         return;
     analyzers_->setLocked(locked);
+    settings_->setLocked(locked);
     reset();
     emit lockedChanged();
 }
@@ -183,10 +219,11 @@ void GameAnalysis::reset()
 {
     cancelSearches();
     const bool wasOutdated = isOutdated();
-    if (usedEngine_ != settings_->engine())
+    if (runningEngine_ != settings_->engine())
         analyzers_->discardEngines();
     usedLevel_ = level_;
     usedEngine_ = settings_->engine();
+    runningEngine_ = usedEngine_;
     shownStart_ = &session_->game().node(core::Game::kStart);
     failed_.reset();
     results_.clear();
@@ -486,6 +523,8 @@ void GameAnalysis::handleFailure(const EngineError &error, int engine)
         searchNext();
         return;
     }
+    if (replaceBrokenEngine(error))
+        return;
     const bool downloaded = std::exchange(download_, -1) >= 0;
     failed_ = search ? std::optional(search->node) : std::nullopt;
     cancelSearches();
