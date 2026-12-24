@@ -11,6 +11,7 @@ endfunction()
 
 core_test(rules.perft rules/tst_perft.cpp)
 core_test(rules.position rules/tst_position.cpp)
+core_test(rules.mating_material rules/tst_mating_material.cpp)
 core_test(notation.fen notation/tst_fen.cpp)
 core_test(notation.uci notation/tst_uci.cpp)
 core_test(notation.san notation/tst_san.cpp)

@@ -166,6 +166,7 @@ PreviewButton {
 | `rules/position.h` | `Position`: legal moves, `after()` a move, check, end of the game on the board, `fen()` |
 | `rules/move.h`, `rules/piece.h`, `rules/square.h` | Basic types. Castling is a king move of two squares |
 | `rules/ending.h` | `Ending` applies automatically, `DrawClaims` only once a player claims the draw |
+| `rules/mating_material.h` | `hasMatingMaterial()`: can this side still win when the other one runs out of time? |
 | `game/game.h` | `Game`: headers, result, tree of moves, comments, annotation glyphs, clock times, repetitions |
 | `game/result.h` | `Result` and its text |
 | `evaluation/score.h` | `Score`: centipawns or mate, from White's point of view |
@@ -297,6 +298,52 @@ source.openSearchResult(row); // a row of the model
 
 A game that Chess.com aborted, for example at the end of a tournament, has no result. It can be opened, but `core::Game::isFinished()` is false.
 
+## Rooms (`room/`)
+
+| File | Purpose |
+|---|---|
+| `connection/connection.h` | Interface `Connection`, and `Dial` for new attempts |
+| `time/time_source.h`, `time/system_time.*` | Interfaces `TimeSource` and `Alarm`, and the real time |
+| `access/secret.*` | Creates, checks and compares secrets |
+| `access/nickname.*` | `isNickname()`: length and allowed characters |
+| `rules/live_game.*` | `LiveGame`: one running game with all rules |
+| `rules/chess_clock.*`, `rules/time_control.h` | Both clocks of a game, limits of the time control |
+| `rules/game_end.*` | `EndReason`, `GameEnd`, the result that follows, and whether an end fits the board |
+| `protocol/message.h` | All messages as structures, `kProtocolVersion` |
+| `protocol/json_format.*`, `protocol/fields.*` | Writes and strictly reads messages |
+| `protocol/timing.h` | Time limits that both sides rely on |
+| `fairplay/app_status.h` | What the app tells about itself, filled in by the app |
+| `fairplay/witness.*`, `fairplay/referee.*` | Answers for a participant, questions and report on the side of the host |
+| `fairplay/game_digest.*` | Checksum of a game |
+| `host/room_host.*`, `host/room_terms.h` | `RoomHost`: seats, connections and the only valid state |
+| `participant/participant.*` | `Participant`: one player, reconnects, decides about the lock |
+| `participant/followed_game.*` | `FollowedGame`: the game as told by the host, checked move by move |
+| `participant/access.h`, `participant/room_problem.h` | Secret and token, reasons for the end of the participation |
+
+Typical use:
+
+```cpp
+SystemTime time;
+const QByteArray secret = createSecret(); // goes into the invitation
+RoomHost host({.firstColor = ColorChoice::Random, .timeControl = TimeControl{3min, 2s}}, secret, time);
+host.add(std::move(incomingConnection));
+
+Participant participant(connectToHost, {.secret = secret}, readAppStatus, time);
+connect(&participant, &Participant::changed, this, [&] {
+    lockAnalysis(participant.isPlaying()); // first of all
+    storeAccess(participant.isPlaying() ? participant.access() : Access{});
+    show(participant);
+});
+participant.join("Anna"); // after the user has seen participant.greeting()
+participant.move(move);
+```
+
+`participant.game()->game()` is a `core::Game` with names, time control, times and result. It has no date, the app adds that. `isFinished()` is false if the end is unknown, for example because the host has disappeared. `clock()` has to be read again whenever the display is updated, because `changed()` does not report the running time. A declined offer is one that is gone from `drawOffer()` while the game goes on.
+
+Names come from strangers, so they have to be shown as plain text.
+
+A new message needs a structure in `message.h`, a function for writing and one for reading in `json_format.cpp`, a `handle()` on the side that receives it, and a new `kProtocolVersion`. A new check needs a field in `CheckAnswer`, the answer in `witness.cpp`, the comparison in `referee.cpp` and a counter in `PlayerChecks`.
+
 ## CMake (`cmake/`)
 
 | File | Purpose |
@@ -358,6 +405,14 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `sources/chesscom/` | Answers of Chess.com, cache, retries, redirects and limits |
 | `sources/search/tst_game_search.cpp` | Loading of months, filter, failures, change of the player, offline |
 | `sources/tst_game_source.cpp` | Links with and without the unofficial request, change and cancellation |
+| `room/rules/tst_live_game.cpp` | Clock, every end of a game, offers, claims, results without mating material |
+| `room/access/`, `room/time/`, `room/protocol/` | Secrets and nicknames, real alarm, every message and refused ones |
+| `room/host/tst_joining.cpp` | Greeting, wrong secrets, third player, other versions, nonsense, limits, free seats |
+| `room/tst_playing.cpp` | Two whole games between two apps, moves and time at the same moment, offers, rematch, leaving |
+| `room/tst_interruptions.cpp` | Lost and frozen connections in every state, restarts, sleep, absence, and the lock in all of them |
+| `room/participant/tst_dishonest_host.cpp` | Everything a changed host could claim |
+| `room/fairplay/tst_fair_play.cpp` | No hints in honest games with delay, interruptions and sleep, one hint for every difference, same report on both sides, switched off |
+| `room/tst_random.cpp` | Nonsense to both sides, random games with failures that end the same for both |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them. Requests to Chess.com fail at once, unless a test uses `app/fake_chesscom.h`, the local server with invented games.
@@ -366,6 +421,8 @@ The tests of the coach need no engine. `core/coach/games/` holds four historical
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them.
 
 The tests of new Stockfish versions use `engine/update/fake_github.h`, a local server with small archives that contain `engine/test_engine.cpp` or a script that starts it. They never contact GitHub.
+
+The tests in `room/` use a simulated time (`simulated_time.h`) and a connection in memory with delay and failures (`memory_connection.h`). Nobody waits for real.
 
 The tests in `sources/` use a local HTTP server (`test_server.h`) and invented games (`fake_archive.h`). They never contact Chess.com.
 

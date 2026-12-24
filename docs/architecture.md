@@ -10,6 +10,7 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 | `core/` | Chess logic: positions, moves, games, FEN, PGN, the evaluation of moves and the reasons behind it. Plain C++ without Qt |
 | `engine/` | Chess engine: interface `Engine` and one implementation per kind of platform |
 | `sources/` | Where games come from: Chess.com, links, PGN and FEN |
+| `room/` | Games against a friend: host, participants, protocol, fair play checks. Without network and user interface |
 | `tests/` | Tests, structured like the modules |
 | `packaging/` | One folder per platform with everything that is only needed for packages |
 | `cmake/` | Shared CMake modules |
@@ -24,6 +25,9 @@ flowchart LR
   sourcesTests[tests/sources] --> sources[SchachAnalyseSources]
   sources --> core
   sources --> network[Qt Network]
+  roomTests[tests/room] --> room[SchachAnalyseRoom]
+  room --> core
+  room --> qtCore
   ui --> sources
   engine --> qtCore[Qt Core]
   ui -. desktop .-> update[SchachAnalyseEngineUpdate]
@@ -396,6 +400,92 @@ flowchart LR
 **Running games** must not be analyzed. The archives only contain games that have ended. A linked game that is still running is refused, and so is PGN from Chess.com without a certain result. A bare position does not reveal where it comes from.
 
 **Browser:** Qt sends requests with `XMLHttpRequest`. The API allows this for every website, but only without additional headers, so the browser sends its own User-Agent and uses its own cache. `Retry-After` is not visible there, the client then waits ten seconds. The unofficial request is not allowed, so links always need a username.
+
+### Rooms
+
+`room/` is the library `SchachAnalyseRoom` in the namespace `room`: a game against a friend, without network and user interface. The app does not use it yet, and there is no connection over the internet yet.
+
+One `RoomHost` holds the only valid state of a room. Both players are a `Participant`, also the one in the same app as the host. The host treats both alike, so it can move into a server without a change.
+
+```mermaid
+flowchart LR
+  subgraph creator[app of the creator]
+    p1[Participant] <-- Connection --> host[RoomHost]
+  end
+  subgraph guest[app of the guest]
+    p2[Participant]
+  end
+  host <-- Connection --> p2
+```
+
+| Folder | Responsible for | Knows |
+|---|---|---|
+| `room/connection/` | Interface `Connection`: send, `opened`, `received`, `lost` | nothing else |
+| `room/time/` | Interface `TimeSource`, replaced by the tests | nothing else |
+| `room/access/` | Secrets and nicknames | nothing else |
+| `room/rules/` | `LiveGame` with clock, offers and all ends of a game | `core/`, `time/` |
+| `room/protocol/` | Messages, their JSON format, common time limits | `rules/`, `access/` |
+| `room/fairplay/` | Fair play checks | `protocol/`, `rules/`, `access/` |
+| `room/host/`, `room/participant/` | The two sides, which put everything together | all of the above |
+
+How two apps find each other and what an invitation looks like is not part of `room/`. An invitation only has to contain the secret from `createSecret()`.
+
+**Protocol:** Every message is a JSON object with the field `type`. Reading is strict: a message that is too long, incomplete, unknown or out of range is invalid, and so is one at the wrong time. Then the host refuses the connection, or the participant leaves the room. The first message is the greeting of the host with its version, the time control, and whether there are checks. If the version differs, the participant says which of the two apps is too old, and does not send the secret. Every change of a message needs a new `kProtocolVersion`.
+
+**Joining:** A participant shows the greeting and waits for `join()`. The host compares the secret in constant time. After ten wrong ones nobody can join any more, except for players who already have a seat. A third player is refused. If the connection breaks at the very moment of joining, before the token has arrived, the seat of the second player is only free again once the game has ended by absence. The first game begins when both seats are taken, every further one when both want a rematch, with changed colors.
+
+**Rules of the game**
+
+- The clocks start with the first move of White, which is free and gets no increment. A move that arrives at zero is too late. Out of time is a draw if the opponent has too little material to checkmate. The time that a message needs counts as time to think.
+- An offer of a draw is declined by the next move of the opponent. A move of the player who offers does not take it back. Two offers at the same time are an agreement.
+- Threefold repetition and 50 moves need a claim by the player to move.
+- Moves show at once and are taken back if the host refuses them. After a lost connection an unconfirmed move is sent again.
+- The participant checks every news of the host with `core/`. If a move is illegal, was never made by its own player, or contradicts what was known, or if the end does not fit the board, it leaves with `ImpossibleGame`. It cannot check the clock of the host, or a claim that somebody has resigned or agreed to a draw.
+
+**Interruptions**
+
+| Situation | What happens |
+|---|---|
+| Nothing heard for 15 seconds, or connection lost | The player counts as away. The clock goes on, because otherwise pulling the plug would be free time to think |
+| Nothing heard for 60 seconds | The connection is given up and a new one is made |
+| Back within 5 minutes | Same seat by a token, complete state |
+| Away for 5 minutes | The game is lost, as with time. If both are away, it ends without a result |
+| Host cannot be reached for 5:15 minutes | The participant gives up its seat for good. The game stays without a result, because nobody knows it |
+| The device of the host was asleep | The time of the game stood still, because nobody could move |
+
+The limit of 5 minutes is long enough for a restart of a router or an app, or for a new exchange of invitation texts, and also ends games without a clock.
+
+**Lock:** `Participant::isPlaying()` is the only thing that decides whether engine, evaluation, coach and other games are locked. It ends when the host reports the end, or when the participant gives up its seat. That is safe because the token is deleted at the same time: whoever may analyze cannot make a move in that game any more, and the host counts the player as away. So a player whose opponent or host has disappeared can wait or leave at once with `leave()`. After a restart of the app, the lock is on from the first moment, because the app stores `access()` during a game. Only the host can end it earlier. Starting the app again and again only makes it longer. If a second window takes over the seat with the stored `access()`, the first one stays locked, because the game goes on. The room itself ends with the app of its host.
+
+#### Fair play checks
+
+`FairPlayReferee` belongs to the host and asks both apps the same questions, also the one of the creator, at the start of a game, every 20 seconds, and after an interruption. `FairPlayWitness` answers for the participant. They use the connection of the game. `LiveGame` does not know about them, so they can be changed or removed without touching the rules.
+
+| Part of the answer | Hint if |
+|---|---|
+| Random value of the question | It belongs to no open question, for example because an older answer was used again |
+| Checksum of this value, the version of the protocol, the starting position and all moves | It differs from the game of the host |
+| Clocks | They differ by more than two seconds and the time that question and answer took |
+| Lock | Engine or analysis are not locked |
+| Background | The app was not in front during the game: how often and how long |
+
+- **Nothing ends a game.** Hints are only counted. After the end, both sides receive the same `FairPlayReport` with numbers. It accuses nobody, and the user interface must not do so either.
+- **Slow connections** are not suspicious. An answer after more than 30 seconds only counts as late. An answer is missing if it does not come although the player can be heard. Questions during an interruption do not count.
+- **Before joining**, the greeting says whether there are checks. This cannot change later in the room. The host switches them off with `RoomTerms::fairPlayChecks`. Then no question is asked or answered.
+- **Privacy:** `AppStatus` is everything that the checks learn about the app: the lock and the time in the background. Nothing about other programs, windows, files or the device is read or sent.
+- **Limits:** The source code is open, and every app runs on the device of its player. A changed app can answer whatever it wants, and a changed host can write any report. A second device, another program in front of the app's window on a large screen, or a second copy of the app is not noticed. The checks find accidents and make cheating less convenient, no more. What happens between the last question and the end of the game is not part of the report.
+
+#### Another connection or a server
+
+`Connection` promises only one thing: messages arrive complete and in order. To use another way, for example a data channel of WebRTC, a WebSocket or TCP:
+
+1. Derive a class from `Connection`. Emit `opened()`, `received()` and `lost()`, never from within `send()`. Report `lost()` if an attempt fails or the connection is gone for good. Short interruptions that the implementation repairs itself need no signal.
+2. Encrypt it, and make sure that it leads to the host of the invitation, for example with the fingerprint of its certificate. The secret and the tokens are sent through it.
+3. Give every incoming connection to `RoomHost::add()`, and a function that makes a new connection to `Participant`. The participant calls it again after a loss. It may take any time, for example until the user has passed on another text. The player in the app of the host needs a connection as well, a simple one within the process.
+
+If a new connection needs an exchange of texts between the players, that has to happen within the 5 minutes. A connection that recovers by itself after a change of the network is therefore better.
+
+For a server, create the `RoomHost` there with the `RoomTerms` and the secret from the creator, and call `add()` for every connection. It needs `room/`, `core/` and Qt Core, and an event loop. Short codes, the end of unused rooms and a limit on requests per address are tasks of the server around it. The app then only needs a `Connection` to the server for both players.
 
 ### Encryption
 
