@@ -4,13 +4,15 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// Question with one button per answer. The first one is the safest and gets the focus, the last one cancels.
+// Question with one button per answer. The first one is the safest and gets the focus.
 Popup {
     id: root
 
     property string title
     property string text
     property list<string> answers
+    // Escape and the back button of Android
+    property int cancelIndex: answers.length - 1
 
     signal answered(index: int)
 
@@ -35,9 +37,8 @@ Popup {
         contentHeight: column.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         clip: contentHeight > height
-        // Escape and the back button of Android
-        Keys.onEscapePressed: root.answered(root.answers.length - 1)
-        Keys.onBackPressed: root.answered(root.answers.length - 1)
+        Keys.onEscapePressed: root.answered(root.cancelIndex)
+        Keys.onBackPressed: root.answered(root.cancelIndex)
 
         ColumnLayout {
             id: column

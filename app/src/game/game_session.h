@@ -12,9 +12,12 @@
 #include <QObject>
 #include <QQmlEngine>
 
+#include <functional>
 #include <optional>
 
 // The game on the board: which position is shown, and moves tried out by the user.
+//
+// A game against a friend is shown here as well. Then moves go to whoever plays the game instead of being tried out.
 class GameSession : public QObject
 {
     Q_OBJECT
@@ -39,6 +42,8 @@ class GameSession : public QObject
     Q_PROPERTY(QString fileName READ fileName NOTIFY fileChanged FINAL)
     // The file holds nothing but this game, so saving can replace it.
     Q_PROPERTY(bool ownsFile READ ownsFile NOTIFY fileChanged FINAL)
+    // A game against a friend is on the board, or was until its end.
+    Q_PROPERTY(bool live READ isLive NOTIFY liveChanged FINAL)
     Q_PROPERTY(BoardModel *board READ board CONSTANT FINAL)
     Q_PROPERTY(BoardDrawing *drawing READ drawing CONSTANT FINAL)
     Q_PROPERTY(MoveListModel *moves READ moves CONSTANT FINAL)
@@ -51,6 +56,17 @@ public:
     // wait together, and both change together.
     // If unsaved moves would be lost, this waits for confirmReplacement() or cancelReplacement().
     void setGame(core::Game game, GameFile file = {});
+
+    bool isLive() const { return live_; }
+    // Puts an empty game against a friend on the board. If there are unsaved moves, their game is kept until endLive().
+    void beginLive(std::function<void(const core::Move &)> play);
+    // Its state after every change. Whoever has paged back stays there. side may move at the end of the game, empty
+    // for nobody.
+    void showLive(core::Game game, std::optional<core::Color> side);
+    // It becomes a game like any other. Returns false if the one with the unsaved moves came back instead.
+    bool endLive();
+    // For games against a friend, also in another window: no moves can be tried out. Set by GameAnalysis::setLocked().
+    void setLocked(bool locked);
 
     bool isModified() const { return modified_; }
     bool isReplacementPending() const { return pending_.has_value(); }
@@ -104,6 +120,7 @@ signals:
     void modifiedChanged();
     void replacementPendingChanged();
     void fileChanged();
+    void liveChanged();
     void positionChanged();
     void promotionSquareChanged();
 
@@ -113,7 +130,18 @@ private:
         GameFile file;
     };
 
+    // The game that a game against a friend covers
+    struct Covered {
+        core::Game game;
+        GameFile file;
+        core::Game::NodeId current;
+        core::Game::NodeId lastPlayed;
+    };
+
     void replaceGame(Replacement replacement);
+    // The user has moved a piece on the board.
+    void play(const core::Move &move);
+    bool isMovable() const;
     void setFile(const GameFile &file);
     void setModified(bool modified);
     // Shows the position after so many moves of the line.
@@ -128,6 +156,11 @@ private:
     core::Game::NodeId current_ = core::Game::kStart;
     core::Game::NodeId lastPlayed_ = core::Game::kStart;
     std::optional<core::Move> promotion_;
+    bool locked_ = false;
+    bool live_ = false;
+    std::function<void(const core::Move &)> playLive_;
+    std::optional<core::Color> liveSide_;
+    std::optional<Covered> covered_;
     BoardModel board_;
     BoardDrawing drawing_;
     MoveListModel moves_;

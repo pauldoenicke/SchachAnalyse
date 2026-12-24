@@ -31,6 +31,7 @@ private slots:
     void finished_data();
     void finished();
     void finishedByResult();
+    void abandonedGameIsFinished();
     void checkmateInVariationDoesNotFinish();
     void importedGameFinished_data();
     void importedGameFinished();
@@ -301,6 +302,24 @@ void TestGame::finishedByResult()
         QVERIFY(game.isFinished());
         game.setResult(Result::Open);
         QVERIFY(!game.isFinished());
+    }
+}
+
+// Nobody will go on with it, although it has no result.
+void TestGame::abandonedGameIsFinished()
+{
+    Game empty;
+    empty.markAbandoned();
+    QVERIFY(!empty.isFinished()); // a mere position
+    Game game = played(kStartFen, "e4 e5");
+    game.markAbandoned();
+    QVERIFY(game.isFinished());
+    QVERIFY(game.result() == Result::Open);
+    // As other programs write it
+    for (const auto &[text, finished] : {std::pair("Abandoned", true), std::pair("unterminated", false), std::pair("Normal", false),
+                                         std::pair("abandoned later", false), std::pair("", false)}) {
+        game.setHeader("Termination", text);
+        QCOMPARE(game.isFinished(), finished);
     }
 }
 

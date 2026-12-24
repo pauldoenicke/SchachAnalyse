@@ -14,6 +14,7 @@ AbstractButton {
     implicitHeight: Math.max(Theme.touchSize, contentItem.implicitHeight + 8)
     font.pixelSize: vertical ? Math.min(Theme.px(13), 22) : Theme.px(16)
     font.weight: Font.DemiBold
+    opacity: enabled ? 1 : 0.45
     Accessible.role: Accessible.PageTab
     Accessible.selected: current
     ToolTip.visible: iconOnly && hovered
@@ -40,7 +41,8 @@ AbstractButton {
             text: control.text
             font: control.font
             horizontalAlignment: control.vertical ? Text.AlignHCenter : Text.AlignLeft
-            wrapMode: Text.WordWrap
+            // At the bottom, a second line would take height from the board.
+            wrapMode: control.vertical ? Text.NoWrap : Text.WordWrap
             // At the bottom, long words in wide fonts would not fit beside each other.
             fontSizeMode: control.vertical ? Text.HorizontalFit : Text.FixedSize
             minimumPixelSize: 11

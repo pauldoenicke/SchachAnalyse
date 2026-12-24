@@ -19,6 +19,10 @@ QtObject {
     signal saveRequested
     signal saveAsRequested
     signal inputRequested
+    signal friendRequested
+    signal connectionRequested
+    // resign or leave
+    signal givingUpRequested(what: string)
     signal resultsRequested
     signal filterRequested
     signal appearanceRequested
@@ -59,7 +63,8 @@ QtObject {
         text: qsTr("Aus Zwischenablage laden")
         keys: StandardKey.Paste
         listening: root.listening
-        enabled: root.canLoad
+        // The friend may have sent another invitation during the game.
+        enabled: root.canLoad || (FriendGame.expectsText && !root.blocked)
         onTriggered: GameLoader.loadClipboard()
     }
     readonly property Command example: Command {
@@ -157,6 +162,82 @@ QtObject {
         listening: root.listening
         enabled: GameSession.currentNode !== GameSession.lastPlayedNode
         onTriggered: GameSession.returnToGame()
+    }
+
+    readonly property Command playFriend: Command {
+        text: qsTr("Mit Freund spielen …")
+        keys: "Ctrl+R"
+        listening: !root.blocked
+        enabled: !root.blocked
+        onTriggered: root.friendRequested()
+    }
+    readonly property Command copyInvitation: Command {
+        text: FriendGame.host ? qsTr("Einladung kopieren") : qsTr("Antwort kopieren")
+        keys: "Ctrl+Shift+E"
+        listening: !root.blocked
+        enabled: FriendGame.outgoing && !root.blocked
+        onTriggered: FriendGame.copyOutgoing()
+    }
+    readonly property bool canPlay: FriendGame.state === FriendGame.Playing && FriendGame.connected && !blocked
+    // Accepts one as well
+    readonly property Command offerDraw: Command {
+        text: FriendGame.friendOffersDraw ? qsTr("Remis annehmen") : qsTr("Remis anbieten")
+        icon.source: "qrc:/icons/search/draw.svg"
+        keys: "Ctrl+D"
+        listening: !root.blocked
+        enabled: root.canPlay && !FriendGame.drawOffered
+        onTriggered: FriendGame.agreeToDraw()
+    }
+    readonly property Command declineDraw: Command {
+        text: qsTr("Remis ablehnen")
+        keys: "Ctrl+Shift+D"
+        listening: !root.blocked
+        enabled: root.canPlay && FriendGame.friendOffersDraw
+        onTriggered: FriendGame.declineDraw()
+    }
+    readonly property Command claimDraw: Command {
+        text: qsTr("Remis beanspruchen")
+        keys: "Ctrl+Shift+B"
+        listening: !root.blocked
+        enabled: root.canPlay && FriendGame.canClaimDraw
+        onTriggered: FriendGame.claimDraw()
+    }
+    readonly property Command resign: Command {
+        text: qsTr("Aufgeben …")
+        icon.source: "qrc:/icons/friend/resign.svg"
+        keys: "Ctrl+Shift+G"
+        listening: !root.blocked
+        enabled: root.canPlay
+        onTriggered: root.givingUpRequested("resign")
+    }
+    readonly property Command rematch: Command {
+        text: FriendGame.wantsRematch ? qsTr("Warte auf deinen Freund …")
+            : FriendGame.friendWantsRematch ? qsTr("Revanche annehmen") : qsTr("Revanche")
+        keys: "Ctrl+Shift+R"
+        listening: !root.blocked
+        enabled: FriendGame.state === FriendGame.Over && FriendGame.friendPresent && !FriendGame.wantsRematch && !root.blocked
+        onTriggered: FriendGame.agreeToRematch()
+    }
+    // While the connection works, a running game is resigned instead.
+    readonly property Command leaveRoom: Command {
+        text: FriendGame.playing ? qsTr("Partie verlassen …") : !FriendGame.roomOpen ? qsTr("Neue Partie mit einem Freund")
+            : FriendGame.host ? qsTr("Raum schließen") : qsTr("Raum verlassen")
+        keys: "Ctrl+Shift+L"
+        listening: !root.blocked
+        enabled: ![FriendGame.Lobby, FriendGame.Elsewhere].includes(FriendGame.state) && !root.canPlay && !FriendGame.takenOver && !root.blocked
+        onTriggered: {
+            if (FriendGame.playing)
+                root.givingUpRequested("leave");
+            else
+                FriendGame.leave();
+        }
+    }
+    readonly property Command connection: Command {
+        text: qsTr("Verbindung einstellen …")
+        keys: "Ctrl+Shift+N"
+        listening: !root.blocked
+        enabled: !root.blocked
+        onTriggered: root.connectionRequested()
     }
 
     // Nothing about the evaluation works while it is locked.

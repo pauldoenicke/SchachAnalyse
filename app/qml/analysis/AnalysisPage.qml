@@ -60,6 +60,12 @@ GridLayout {
         text: GameLoader.notice
         onDismissed: GameLoader.dismissMessages()
     }
+    // Otherwise nobody would know why everything about the evaluation is missing.
+    HintText {
+        Layout.row: 1
+        visible: FriendGame.state === FriendGame.Elsewhere && root.height >= Theme.px(230)
+        text: qsTr("Solange du in einem anderen Fenster gegen einen Freund spielst, ist die Analyse auch hier gesperrt.")
+    }
     AppButton {
         Layout.row: 1
         Layout.fillWidth: true

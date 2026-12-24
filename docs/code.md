@@ -12,6 +12,14 @@
 | `src/game/move_text.*` | Moves with German piece letters, comments without embedded commands |
 | `src/game/game_file.h` | `GameFile`: the file of a game, its fingerprint and why it must not be replaced |
 | `src/game/running_game.*` | `RunningGame`: lets all windows know that one of them plays against a friend |
+| `src/friend/friend_game.*` | `FriendGame`: a game against a friend for the user interface, from the lobby to the end |
+| `src/friend/friend_game_lock.*` | `FriendGameLock`: locks the app during such a game in any window, and allows a room in one window only |
+| `src/friend/room_way.h` | Interface `RoomWay`: how a player gets into a room. `RoomWays` makes them |
+| `src/friend/direct/` | The only `RoomWay` so far: `DirectHost` and `DirectGuest` with texts and WebRTC, `directRooms()` puts them together, `StunSetting`, texts for all problems |
+| `src/friend/stored_seat.*` | `SeatStore`: the way back into a running game, on disk during the game |
+| `src/friend/foreground_watch.*` | `ForegroundWatch`: how often and how long the app was not in front |
+| `src/friend/live_clock.*` | Running clock as the board shows it |
+| `src/friend/room_text.*` | Everything that `room/` reports in words: problems, ends of a game, fair play checks |
 | `src/game/player.*` | `Player`: name, rating, clock and captured pieces at one position |
 | `src/analysis/game_analysis.*` | `GameAnalysis`: order of the searches, progress, lock, results for QML |
 | `src/analysis/move_evaluation_model.*` | `MoveEvaluationModel`: score, class, loss and best move for each position of the game |
@@ -72,6 +80,7 @@
 | `qml/analysis/` | Move list, controls, tools for drawing, and everything the analysis shows apart from the bar. `MoveClasses.qml` has names and symbols of the classes, `ClassIcon.qml` is the only component that draws them |
 | `qml/coach/` | What the coach says, the buttons for the better and the next key move, and the note about the arrow. `CoachText.qml` shows a text with its moves |
 | `qml/preview/` | `PreviewButton.qml` is the base of every move with a small board, `PreviewBoard.qml` is that board |
+| `qml/friend/` | Pages of a game against a friend. `FriendPage.qml` chooses the one for the current state, `PlayPage.qml` lies next to the board during the game |
 | `qml/load/` | Loading and saving, choice of a game, questions about unsaved moves and the player of a linked game, file dialogs, drag and drop |
 | `qml/search/` | Games of a player on Chess.com, progress and messages. `QuickFilters.qml` lies above the list, `FilterSheet.qml` has all filters |
 | `qml/settings/` | Pages for the appearance and for the analysis |
@@ -109,7 +118,17 @@ readonly property Command saveAs: Command {
 }
 ```
 
-`loadWindow(engine, sources, engines)` accepts other servers for Chess.com and another engine. The tests use that to talk to a local server and to `tests/engine/test_engine.cpp`.
+`loadWindow(engine, sources, engines, rooms)` accepts other servers for Chess.com, another engine and another way to connect with a friend. The tests use that to talk to a local server and to `tests/engine/test_engine.cpp`.
+
+Game against a friend in QML:
+
+```qml
+AppButton { text: qsTr("Raum erstellen"); onClicked: FriendGame.createRoom(300, 3, FriendGame.White, true) } // 5 min + 3 s
+AppText { text: FriendGame.outgoing } // to pass on, FriendGame.enter(text) takes what comes back
+AppButton { visible: FriendGame.state === FriendGame.Invited; text: qsTr("Beitreten"); onClicked: FriendGame.join() }
+```
+
+Everything can change with every signal `changed()`, only the times have their own, `timesChanged()`. The moves are in `GameSession`, like those of every game. `FriendGame.playing` tells whether this window plays, `GameAnalysis.locked` whether any window does.
 
 Analysis in QML:
 
@@ -425,8 +444,13 @@ After a loss, `invitationReady` comes again with a new text. It is only needed i
 | `app/tst_themes.cpp` | Contrast of every theme in light and dark, highlights on every board, choice and changes |
 | `app/tst_unsaved.cpp` | Question about unsaved moves before a new game, loading and quitting |
 | `app/tst_search.cpp` | Search by name, loading more, filter, opening a game and going back, every message, links, keyboard and touch, every window size |
+| `app/friend/tst_friend_game.cpp` | Games between two real windows with simulated time: click, drag, touch, keyboard, promotion, clocks, draws, resigning, rematch, interruptions, closing |
+| `app/friend/tst_friend_lock.cpp` | Every way to help in every state of a game, in a second window, after restarts and crashes. The stored access, and what the fair play checks learn |
+| `app/friend/tst_friend_connection.cpp` | The texts and the direct connection as the app uses them: a whole game over real WebRTC on 127.0.0.1, wrong and expired texts, no network, no way, coming back |
+| `app/friend/tst_friend_view.cpp` | Every page in every window size with normal, large and wide text, keyboard, settings of the connection |
+| `app/friend/tst_friend_text.cpp` | A sentence for every problem and every end that `room/` and `connections/` can report |
 | `app/tst_layout.cpp` | Arrangement in all important window sizes, large text, rotation, safe areas |
-| `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp`, `app/coach_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
+| `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp`, `app/coach_screenshots.cpp`, `app/friend/friend_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
 | `app/analysis/tst_game_analysis.cpp` | Course of the analysis with `engine/test_engine.cpp`: pause, crash, new game, lock, cache, use in QML |
 | `app/analysis/tst_analysis_view.cpp` | Bar, symbols, overview, graph, variations, errors, lock and settings in the real window, every window size |
 | `app/analysis/tst_analysis_cache.cpp` | Stored results, damaged and foreign files, size limit |
@@ -483,6 +507,7 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them. Requests to Chess.com fail at once, unless a test uses `app/fake_chesscom.h`, the local server with invented games.
+The tests of a game against a friend open two windows with a data folder each (`app/friend/friend_window.h`). Most of them use rooms in memory (`memory_rooms.h`), those of the connection an invented network (`link_network.h`) or WebRTC.
 The tests of the coach need no engine. `core/coach/games/` holds four historical games with the results of Stockfish for every position, `core/coach/analyzed_game.h` reads them. For the test in the real window, `app/coach/engine_script.h` lets the test engine answer with them.
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them.

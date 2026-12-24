@@ -9,6 +9,13 @@ namespace {
 
 constexpr int kFiftyMoves = 100;
 
+// Programs differ in upper and lower case.
+bool isAbandoned(std::string_view termination)
+{
+    return std::ranges::equal(termination, std::string_view("abandoned"), {},
+                              [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+}
+
 } // namespace
 
 Game::Game(const Position &start) : nodes_{Node{kStart, std::nullopt, start, false, {}, {}}}, mainLine_{kStart} { }
@@ -112,7 +119,8 @@ bool Game::isFinished() const
     const bool hasPlayedMoves = mainLine_.size() > 1;
     if (!hasPlayedMoves && node(kStart).position.fen() != Position().fen())
         return false;
-    return result_ != Result::Open || (hasPlayedMoves && endingAt(mainLine_.back()) != Ending::None);
+    return result_ != Result::Open
+        || (hasPlayedMoves && (endingAt(mainLine_.back()) != Ending::None || isAbandoned(header("Termination"))));
 }
 
 int Game::occurrences(NodeId id) const

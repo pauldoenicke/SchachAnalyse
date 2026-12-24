@@ -31,7 +31,7 @@ Item {
 
     readonly property int rowHeight: Theme.px(dense ? 28 : compact ? 36 : 44)
 
-    readonly property bool showsBar: AnalysisSettings.showsBar && !GameAnalysis.locked
+    readonly property bool showsBar: AnalysisSettings.showsBar && !GameAnalysis.locked && !GameSession.live
     // On narrow windows the bar may lie above the board, if that leaves more space to the board.
     property bool barMayLie: false
     readonly property int boardBesideBar: sizeWithin(width - bar.implicitWidth - barGap, height - 2 * rowHeight)
@@ -65,6 +65,7 @@ Item {
             dense: root.dense
             white: root.flipped
             player: white ? GameSession.white : GameSession.black
+            clock: GameSession.live ? white ? FriendGame.whiteClock : FriendGame.blackClock : undefined
         }
         Item {
             width: parent.width
@@ -97,6 +98,7 @@ Item {
             dense: root.dense
             white: !root.flipped
             player: white ? GameSession.white : GameSession.black
+            clock: GameSession.live ? white ? FriendGame.whiteClock : FriendGame.blackClock : undefined
         }
     }
 }

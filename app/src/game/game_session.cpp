@@ -14,6 +14,10 @@ GameSession::GameSession(QObject *parent) : QObject(parent)
 
 void GameSession::setGame(core::Game game, GameFile file)
 {
+    if (live_ && locked_)
+        return; // Nothing takes the place of a running game against a friend.
+    if (live_)
+        endLive();
     if (!modified_) {
         replaceGame({std::move(game), std::move(file)});
         return;
@@ -38,6 +42,83 @@ void GameSession::cancelReplacement()
     pending_.reset();
     emit replacementPendingChanged();
     emit replacementCancelled();
+}
+
+void GameSession::beginLive(std::function<void(const core::Move &)> play)
+{
+    if (modified_)
+        covered_ = {std::move(game_), std::move(file_), current_, lastPlayed_};
+    playLive_ = std::move(play);
+    liveSide_.reset();
+    const bool wasLive = std::exchange(live_, true);
+    replaceGame({core::Game(), {}});
+    if (!wasLive)
+        emit liveChanged();
+}
+
+void GameSession::showLive(core::Game game, std::optional<core::Color> side)
+{
+    if (!live_)
+        return;
+    const auto &before = game_.mainLine();
+    const auto &after = game.mainLine();
+    const bool isSame = before.size() == after.size() && side == liveSide_ && game.result() == game_.result()
+        && game.node(after.back()).move == game_.node(before.back()).move;
+    const bool follows = current_ == before.back();
+    const bool ends = game.isFinished() != game_.isFinished();
+    game_ = std::move(game);
+    liveSide_ = side;
+    if (isSame)
+        return; // A piece may be selected right now.
+    moves_.show(game_);
+    show(follows || !game_.contains(current_) ? game_.mainLine().back() : current_);
+    if (ends)
+        emit gameChanged();
+}
+
+bool GameSession::endLive()
+{
+    if (!live_)
+        return true;
+    live_ = false;
+    playLive_ = nullptr;
+    liveSide_.reset();
+    std::optional<Covered> covered = std::exchange(covered_, std::nullopt);
+    if (covered) {
+        replaceGame({std::move(covered->game), std::move(covered->file)});
+        show(covered->lastPlayed);
+        show(covered->current);
+        setModified(true);
+    } else {
+        show(current_); // The pieces can be moved again.
+    }
+    emit liveChanged();
+    return !covered;
+}
+
+void GameSession::setLocked(bool locked)
+{
+    locked_ = locked;
+    board_.setMovable(isMovable());
+    if (!isMovable()) {
+        cancelPromotion();
+        board_.select(-1);
+    }
+}
+
+bool GameSession::isMovable() const
+{
+    if (!live_)
+        return !locked_;
+    return atEnd() && liveSide_ == game_.node(current_).position.sideToMove();
+}
+
+void GameSession::play(const core::Move &move)
+{
+    if (live_)
+        playLive_(move);
+    else
+        explore({move}, 1);
 }
 
 void GameSession::setModified(bool modified)
@@ -132,7 +213,7 @@ void GameSession::moveSelectedTo(int square)
         emit promotionSquareChanged();
         return;
     }
-    explore({move}, 1);
+    play(move);
 }
 
 void GameSession::promote(const QString &piece)
@@ -140,8 +221,9 @@ void GameSession::promote(const QString &piece)
     if (!promotion_)
         return;
     const std::string text = core::writeUci(*promotion_) + piece.toLower().toStdString();
+    cancelPromotion();
     if (const auto move = core::readUci(board_.position(), text))
-        explore({*move}, 1);
+        play(*move);
 }
 
 void GameSession::cancelPromotion()
@@ -154,7 +236,7 @@ void GameSession::cancelPromotion()
 
 void GameSession::follow(const MovePath &path)
 {
-    if (!path.leadsThrough(game_))
+    if (locked_ || live_ || !path.leadsThrough(game_))
         return;
     const std::vector<core::Move> line = path.movesIn(game_);
     const auto origin = lastPlayed_;
@@ -198,6 +280,7 @@ void GameSession::show(core::Game::NodeId id)
         lastPlayed_ = id;
     cancelPromotion();
     drawing_.clear();
+    board_.setMovable(isMovable());
     board_.show(game_.node(id).position, game_.node(id).move);
     if (id != before)
         announceRelocations(before);

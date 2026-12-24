@@ -40,13 +40,33 @@ set(qml_files
   qml/controls/AppText.qml
   qml/controls/AppTextField.qml
   qml/controls/FocusRing.qml
+  qml/controls/HintText.qml
   qml/controls/Icon.qml
   qml/controls/IconButton.qml
   qml/controls/MessageBox.qml
   qml/controls/ProgressLine.qml
   qml/controls/ScrollColumn.qml
   qml/controls/ScrollPage.qml
+  qml/controls/SectionHeading.qml
   qml/controls/SwitchRow.qml
+  qml/friend/AnswerPage.qml
+  qml/friend/CheckTexts.qml
+  qml/friend/ConnectionPage.qml
+  qml/friend/FriendPage.qml
+  qml/friend/FriendQuestion.qml
+  qml/friend/FriendText.qml
+  qml/friend/GameNotice.qml
+  qml/friend/InvitePage.qml
+  qml/friend/JoinPage.qml
+  qml/friend/LobbyPage.qml
+  qml/friend/NameField.qml
+  qml/friend/NoticePage.qml
+  qml/friend/NumberField.qml
+  qml/friend/OverPage.qml
+  qml/friend/PassOnText.qml
+  qml/friend/PlayPage.qml
+  qml/friend/RoomTerms.qml
+  qml/friend/StepRow.qml
   qml/load/FileDialogs.qml
   qml/load/DropTarget.qml
   qml/load/GameChoice.qml
@@ -161,6 +181,29 @@ qt_add_qml_module(SchachAnalyseUi
     src/coach/reason_text.h
     src/coach/summary_text.cpp
     src/coach/summary_text.h
+    src/friend/direct/connection_problem_text.cpp
+    src/friend/direct/connection_problem_text.h
+    src/friend/direct/direct_guest.cpp
+    src/friend/direct/direct_guest.h
+    src/friend/direct/direct_host.cpp
+    src/friend/direct/direct_host.h
+    src/friend/direct/direct_rooms.cpp
+    src/friend/direct/direct_rooms.h
+    src/friend/direct/stun_setting.cpp
+    src/friend/direct/stun_setting.h
+    src/friend/foreground_watch.cpp
+    src/friend/foreground_watch.h
+    src/friend/friend_game.cpp
+    src/friend/friend_game.h
+    src/friend/friend_game_lock.cpp
+    src/friend/friend_game_lock.h
+    src/friend/live_clock.cpp
+    src/friend/live_clock.h
+    src/friend/room_text.cpp
+    src/friend/room_text.h
+    src/friend/room_way.h
+    src/friend/stored_seat.cpp
+    src/friend/stored_seat.h
     src/game/game_file.h
     src/game/game_session.cpp
     src/game/game_session.h
@@ -262,6 +305,8 @@ set(icons
   navigation/last.svg
   navigation/next.svg
   navigation/previous.svg
+  friend/low-time.svg
+  friend/resign.svg
   search/aborted.svg
   search/draw.svg
   search/filter.svg
@@ -269,6 +314,7 @@ set(icons
   search/win.svg
   views/analysis.svg
   views/appearance.svg
+  views/friend.svg
   views/load.svg
 )
 list(TRANSFORM icons PREPEND "${PROJECT_SOURCE_DIR}/assets/icons/")
@@ -289,10 +335,11 @@ qt_add_resources(SchachAnalyseUi assets
 target_compile_definitions(SchachAnalyseUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
 target_include_directories(SchachAnalyseUi PUBLIC src)
 # The code that Qt generates for the QML types includes their headers without the folder.
-foreach(folder IN ITEMS analysis board coach game load menu pieces search settings)
+foreach(folder IN ITEMS analysis board coach friend friend/direct game load menu pieces search settings)
   target_include_directories(SchachAnalyseUi PRIVATE src/${folder})
 endforeach()
-target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachAnalyseEngine SchachAnalyseSources SchachCore PRIVATE Qt6::Svg)
+target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachAnalyseEngine SchachAnalyseSources
+  SchachAnalyseRoom SchachAnalyseConnections SchachCore PRIVATE Qt6::Svg)
 if(ENGINE_UPDATES)
   target_compile_definitions(SchachAnalyseUi PRIVATE ENGINE_UPDATES)
   target_include_directories(SchachAnalyseUi PRIVATE src/stockfish)

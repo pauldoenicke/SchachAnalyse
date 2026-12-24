@@ -17,14 +17,19 @@ ApplicationWindow {
     readonly property bool stacked: !lyingPhone && textWidth <= 980
     readonly property bool iconsOnly: lyingPhone || textWidth <= 1120
 
-    // Name of the view next to or below the board: analysis, load, appearance, analysisSettings or stockfish
+    // Name of the view next to or below the board: analysis, load, friend, appearance, analysisSettings, stockfish or
+    // connection
     property string view: "analysis"
+    // Where every way back ends. A running game against a friend is never out of reach.
+    readonly property string home: FriendGame.playing ? "friend" : "analysis"
+    // The view belongs to the game on the board, so both are always visible together.
+    readonly property bool showsGame: view === "analysis" || (view === "friend" && friendPage.showsBoard)
     // Height of the keyboard on the screen, which covers the lower part of the window
     property real keyboardHeight: Qt.inputMethod.visible
         ? Qt.inputMethod.keyboardRectangle.height / (Qt.platform.os === "android" ? Screen.devicePixelRatio : 1) : 0
 
     readonly property bool canGoBack: GameSession.promotionSquare >= 0 || GameLoader.choices.count > 0
-        || view !== "analysis" || coversBoard || actions.draw.checked || returnsToResults
+        || view !== home || friendPage.reconnecting || coversBoard || actions.draw.checked || returnsToResults
     // The game was opened from the results of the search, so going back leads there. Only once,
     // otherwise the back gesture could never leave the app.
     property bool returnsToResults: false
@@ -35,6 +40,12 @@ ApplicationWindow {
     onViewChanged: {
         if (view === "load")
             returnsToResults = false;
+        if (view !== "analysis" || !GameSession.live)
+            return;
+        if (FriendGame.playing)
+            view = "friend";
+        else
+            FriendGame.openInAnalysis();
     }
 
     // An open question, menu or choice of a piece comes first.
@@ -48,6 +59,8 @@ ApplicationWindow {
     // Unsaved moves are only at risk when leaving if the user has not decided about them yet.
     property bool leaving: false
     property bool mayLeave: false
+    // The window closes as soon as the friend knows that the room is closed.
+    property bool sayingGoodbye: false
 
     // Continues with what the question about unsaved moves interrupted.
     function proceed() {
@@ -72,8 +85,12 @@ ApplicationWindow {
             loadPage.leaveResults();
         else if (view === "stockfish")
             view = "analysisSettings";
-        else if (view !== "analysis")
-            view = "analysis";
+        else if (view === "connection")
+            view = "friend";
+        else if (view !== home)
+            view = home;
+        else if (friendPage.reconnecting)
+            friendPage.reconnecting = false;
         else if (coversBoard)
             wantsOverview = false;
         else if (actions.draw.checked)
@@ -122,11 +139,35 @@ ApplicationWindow {
         visible: root.desktop ? root.width >= 480 && !root.lyingPhone : !(root.phone || root.stacked || root.lyingPhone)
     }
 
-    Component.onCompleted: if (desktop) WindowPlacement.restore(root)
+    // Puts the own pieces of a game against a friend at the lower side.
+    function turnBoardForGame() {
+        board.showFrom(FriendGame.ownBlack ? GameLoader.BlackSide : GameLoader.WhiteSide);
+    }
+
+    Component.onCompleted: {
+        if (desktop)
+            WindowPlacement.restore(root);
+        // The app was closed during a game.
+        if (FriendGame.playing) {
+            view = "friend";
+            turnBoardForGame();
+        }
+    }
     onClosing: close => {
         // The back gesture of Android closes the window.
         if (phone && canGoBack) {
             goBack();
+            close.accepted = false;
+            return;
+        }
+        if (FriendGame.playing && !FriendGame.takenOver) {
+            friendQuestion.ask("quit");
+            close.accepted = false;
+            return;
+        }
+        if ((FriendGame.roomOpen && !FriendGame.takenOver) || FriendGame.closing) {
+            sayingGoodbye = true;
+            FriendGame.close();
             close.accepted = false;
             return;
         }
@@ -151,7 +192,7 @@ ApplicationWindow {
 
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave && !blocked
-        blocked: question.visible || overwriteQuestion.visible || dialogs.choosing || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
+        blocked: question.visible || overwriteQuestion.visible || friendQuestion.visible || dialogs.choosing || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
         desktop: root.desktop
         bottomSide: board.flipped ? 1 : 0
         listening: root.shortcutsApply && !root.typing
@@ -162,6 +203,9 @@ ApplicationWindow {
             root.view = "load";
             loadPage.focusInput();
         }
+        onFriendRequested: root.view = "friend"
+        onConnectionRequested: root.view = "connection"
+        onGivingUpRequested: what => friendQuestion.ask(what)
         onResultsRequested: root.showResults()
         onFilterRequested: {
             root.showResults();
@@ -171,7 +215,7 @@ ApplicationWindow {
         onAnalysisSettingsRequested: root.view = "analysisSettings"
         onStockfishRequested: root.view = "stockfish"
         onTabRequested: name => {
-            root.view = "analysis";
+            root.view = root.home;
             root.wantsOverview = content.tight && name !== "moves";
             analysisPage.show(name);
         }
@@ -200,14 +244,15 @@ ApplicationWindow {
         }
         function onGameShown(bottomSide) {
             root.returnsToResults = GameLoader.fromSearch;
-            board.showFrom(bottomSide);
+            if (!GameSession.live)
+                board.showFrom(bottomSide);
         }
     }
     Connections {
         target: GameSession
 
         function onGameChanged() {
-            root.view = "analysis";
+            root.view = GameSession.live ? "friend" : "analysis";
             root.wantsOverview = false;
             problem.text = "";
             overwriteQuestion.close();
@@ -232,7 +277,38 @@ ApplicationWindow {
 
         function onLockedChanged() {
             if (GameAnalysis.locked && ["load", "analysisSettings", "stockfish"].includes(root.view))
-                root.view = "analysis";
+                root.view = root.home;
+        }
+    }
+    Connections {
+        target: FriendGame
+
+        function onGameBegun() {
+            // They would be about another game now.
+            root.leaving = false;
+            question.close();
+            overwriteQuestion.close();
+            actions.draw.checked = false;
+            root.view = "friend";
+            root.turnBoardForGame();
+            // The player may be waiting in another program.
+            root.alert(0);
+        }
+        function onTextEntered() {
+            root.view = "friend";
+            if (!friendPage.takesText)
+                problem.text = FriendGame.textProblem;
+        }
+        function onOpenedInAnalysis() {
+            root.view = "analysis";
+            if (!GameSession.replacementPending)
+                root.turnBoardForGame();
+        }
+        function onChanged() {
+            if (!root.sayingGoodbye || FriendGame.closing)
+                return;
+            root.sayingGoodbye = false;
+            root.close();
         }
     }
     Connections {
@@ -302,6 +378,24 @@ ApplicationWindow {
         }
     }
 
+    FriendQuestion {
+        id: friendQuestion
+
+        onConfirmed: about => {
+            if (about === "resign")
+                FriendGame.resign();
+            else if (about === "leave")
+                FriendGame.leave();
+            else
+                giveUpAndClose();
+        }
+
+        function giveUpAndClose() {
+            root.sayingGoodbye = true;
+            FriendGame.close();
+        }
+    }
+
     // Above the question about unsaved moves, which stays open if this one is cancelled.
     OverwriteQuestion {
         id: overwriteQuestion
@@ -329,7 +423,7 @@ ApplicationWindow {
         visible: !(root.stacked && root.keyboardHeight > 0)
         atBottom: root.stacked
         iconsOnly: root.iconsOnly && !root.stacked
-        current: ["analysisSettings", "stockfish"].includes(root.view) ? "analysis" : root.view
+        current: ["analysisSettings", "stockfish"].includes(root.view) ? "analysis" : root.view === "connection" ? "friend" : root.view
         showsResults: loadPage.showsResults
         onChosen: view => root.view = view
     }
@@ -339,9 +433,12 @@ ApplicationWindow {
 
         readonly property real gap: root.stacked || root.lyingPhone ? 8 : 16
         // The rest of the height belongs to the board.
-        readonly property real panelMinimum: root.view === "analysis" ? Math.max(Theme.px(110) + 80, height * 0.33) : height * 0.5
+        readonly property real panelMinimum: root.showsGame ? Math.max(Theme.px(110) + 80, height * (FriendGame.state === FriendGame.Over && root.view === "friend" ? 0.4 : 0.33))
+                                                            : height * 0.5
         // With little space, controls and one move are enough, so that the board stays usable.
-        readonly property real panelSmallest: root.view === "analysis" ? Theme.px(40) + 72 : panelMinimum
+        readonly property real panelSmallest: root.view === "analysis" ? Theme.px(40) + 72
+            : !root.showsGame ? panelMinimum
+            : FriendGame.state === FriendGame.Playing ? friendPage.smallestHeight + 2 * panel.inset : Math.max(140, height * 0.28)
         readonly property real boardUsable: Math.min(280, width - 2 * gap)
         readonly property bool dense: height - (root.stacked ? panelSmallest : gap) - 2 * Theme.px(root.lyingPhone ? 36 : 44) < boardUsable
 
@@ -368,12 +465,12 @@ ApplicationWindow {
                                                      Math.min(content.boardUsable + 2 * rowHeight, content.height - content.panelSmallest)))
                                  : content.height - content.gap
             // Loading a game needs the space for text and keyboard. The settings only show a board that is large enough.
-            visible: !root.coversBoard && (!root.stacked || root.view === "analysis" || (root.view !== "load" && boardSize >= 200))
+            visible: !root.coversBoard && (!root.stacked || root.showsGame || (!["load", "friend", "connection"].includes(root.view) && boardSize >= 200))
             dense: content.dense
             barMayLie: root.stacked
             compact: root.lyingPhone
             drawingMode: actions.draw.checked
-            drawingColor: analysisPage.drawingColor
+            drawingColor: root.view === "friend" ? friendPage.drawingColor : analysisPage.drawingColor
             showsCoach: analysisPage.visible && analysisPage.showsCoach
             explainsBestMove: analysisPage.explainsBestMove
         }
@@ -425,6 +522,26 @@ ApplicationWindow {
                 stacked: root.stacked
                 coveredTop: root.SafeArea.margins.top
                 coveredBottom: Math.max(root.SafeArea.margins.bottom, root.keyboardHeight)
+                onBack: root.goBack()
+            }
+            FriendPage {
+                id: friendPage
+
+                anchors { fill: parent; bottomMargin: panel.reserved }
+                visible: root.view === "friend"
+                commands: actions
+                canGoBack: root.stacked || root.lyingPhone
+                controlsAtBottom: root.stacked || root.lyingPhone
+                drawingMode: actions.draw.checked
+                inset: panel.inset
+                onBack: root.goBack()
+                onLeaveRequested: actions.leaveRoom.trigger()
+            }
+            ConnectionPage {
+                anchors { fill: parent; bottomMargin: panel.reserved }
+                visible: root.view === "connection"
+                canGoBack: true
+                backText: qsTr("Zurück zu „Mit Freund“")
                 onBack: root.goBack()
             }
             AppearancePage {

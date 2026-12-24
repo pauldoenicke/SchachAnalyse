@@ -2,6 +2,7 @@
 #include "application.h"
 
 #include "analysis/analysis_settings.h"
+#include "friend/friend_game.h"
 #include "load/file_open_listener.h"
 #include "load/game_loader.h"
 #include "pieces/piece_image_provider.h"
@@ -28,10 +29,14 @@ void setApplicationInfo()
     QGuiApplication::setDesktopFileName(QStringLiteral(APP_ID));
 }
 
-void loadWindow(QQmlApplicationEngine &engine, const GameSourceSettings &sources, const EngineProvider &engines)
+void loadWindow(QQmlApplicationEngine &engine, const GameSourceSettings &sources, const EngineProvider &engines,
+                const RoomWays &rooms)
 {
     engine.singletonInstance<AnalysisSettings *>("SchachAnalyse", "AnalysisSettings")->setProvider(engines);
+    // First, because it has to react when the lock is set.
     engine.singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader")->start(sources);
+    // Before the window exists, so that nothing helps for a moment if a game is still running.
+    engine.singletonInstance<FriendGame *>("SchachAnalyse", "FriendGame")->start(rooms);
     const auto *pieces = engine.singletonInstance<PieceSets *>("SchachAnalyse", "PieceSets");
     engine.addImageProvider(QStringLiteral("pieces"), new PieceImageProvider(pieces));
     engine.addImageProvider(QStringLiteral("tinted"), new TintedImageProvider);

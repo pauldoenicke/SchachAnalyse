@@ -8,11 +8,6 @@
 
 namespace {
 
-QString folder()
-{
-    return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/running-games");
-}
-
 // Whether the owner of the file is still there, on this computer. Removes what a crash has left behind.
 bool isHeld(const QString &path)
 {
@@ -29,9 +24,26 @@ bool isHeld(const QString &path)
     return !lock.tryLock(0) && lock.error() == QLockFile::LockFailedError;
 }
 
+bool isAnyHeld(const QString &folder, const QString &except)
+{
+    const QDir locks(folder, QStringLiteral("*.lock"), QDir::NoSort, QDir::Files);
+    bool held = false;
+    for (const QString &name : locks.entryList()) {
+        const QString path = locks.filePath(name);
+        held = (path != except && isHeld(path)) || held;
+    }
+    return held;
+}
+
 } // namespace
 
-RunningGame::RunningGame() : lock_(folder() + u'/' + QUuid::createUuid().toString(QUuid::Id128) + QStringLiteral(".lock"))
+QString RunningGame::defaultFolder()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/running-games");
+}
+
+RunningGame::RunningGame(const QString &folder)
+    : folder_(folder), lock_(folder + u'/' + QUuid::createUuid().toString(QUuid::Id128) + QStringLiteral(".lock"))
 {
     lock_.setStaleLockTime(0);
 }
@@ -42,14 +54,15 @@ bool RunningGame::setRunning(bool running)
         lock_.unlock();
         return true;
     }
-    return lock_.isLocked() || (QDir().mkpath(folder()) && lock_.tryLock(100));
+    return lock_.isLocked() || (QDir().mkpath(folder_) && lock_.tryLock(100));
 }
 
-bool RunningGame::exists()
+bool RunningGame::exists(const QString &folder)
 {
-    const QDir locks(folder(), QStringLiteral("*.lock"), QDir::NoSort, QDir::Files);
-    bool held = false;
-    for (const QString &name : locks.entryList())
-        held = isHeld(locks.filePath(name)) || held;
-    return held;
+    return isAnyHeld(folder, {});
+}
+
+bool RunningGame::existsElsewhere() const
+{
+    return isAnyHeld(folder_, lock_.fileName());
 }

@@ -43,7 +43,7 @@ The first configuration downloads the official Stockfish for the target, about 8
 
 Except for the browser, it also downloads the source code of libdatachannel, libjuice, usrsctp, plog and Mbed TLS, about 60 MB. `cmake/WebRtc.cmake` defines their versions and checksums. Compiling them takes about 45 seconds with four processors, once per build folder.
 
-Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search`, `analysis`, `coach`, `desktop` or `stockfish` as a second argument, only that part is included. Analysis and coach use the real Stockfish and need about a minute each:
+Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search`, `analysis`, `coach`, `desktop`, `stockfish` or `friend` as a second argument, only that part is included. Analysis and coach use the real Stockfish and need about a minute each:
 
 ```bash
 cmake --build build --target screenshots

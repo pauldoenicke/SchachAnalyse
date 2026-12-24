@@ -7,6 +7,8 @@ import QtQuick.Controls.Basic
 ListView {
     id: root
 
+    property string emptyText: qsTr("Noch keine Züge. Ziehe eine Figur auf dem Brett oder lade eine Partie.")
+
     function showCurrent() {
         // The rows may just have changed their height.
         forceLayout();
@@ -96,7 +98,7 @@ ListView {
     AppText {
         width: parent.width
         visible: root.count === 0
-        text: qsTr("Noch keine Züge. Ziehe eine Figur auf dem Brett oder lade eine Partie.")
+        text: root.emptyText
         color: Theme.dim
     }
 

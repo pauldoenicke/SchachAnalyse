@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "friend/direct/direct_rooms.h"
+
+#include "connections/exchange/text/text_envelope.h"
+#include "connections/webrtc/create_link.h"
+#include "friend/direct/direct_guest.h"
+#include "friend/direct/direct_host.h"
+#include "friend/direct/stun_setting.h"
+#include "room/time/system_time.h"
+
+RoomWays directRooms(const DirectRoomSettings &settings)
+{
+    return {
+        .create = [settings](const room::RoomTerms &terms, room::TimeSource &time) {
+            return std::make_unique<DirectHost>(settings, terms, time);
+        },
+        .join = [settings](const QByteArray &secret, room::TimeSource &) {
+            return std::make_unique<DirectGuest>(settings, secret);
+        },
+        .recognizes = [](const QString &text) {
+            const auto offer = connections::readOfferText(text);
+            const auto *problem = std::get_if<connections::TextProblem>(&offer);
+            return !problem || *problem != connections::TextProblem::NothingFound;
+        },
+        .time = std::make_shared<room::SystemTime>(),
+    };
+}
+
+RoomWays directRooms()
+{
+    return directRooms({.createLink = [](connections::Side side) {
+        return connections::createWebRtcLink(side, StunSetting::stored());
+    }});
+}

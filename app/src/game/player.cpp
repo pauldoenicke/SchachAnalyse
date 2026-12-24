@@ -46,7 +46,14 @@ std::optional<core::PieceType> capturedBy(const core::Position &before, const co
     return std::nullopt;
 }
 
-// For example 1:05:09, 8:59 or 0:07
+QString headerText(const core::Game &game, std::string_view name)
+{
+    const std::string_view text = game.header(name);
+    return text == "?" || text == "-" || text == "0" ? QString() : QString::fromUtf8(text.data(), text.size());
+}
+
+} // namespace
+
 QString clockText(std::chrono::milliseconds time)
 {
     const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(time).count();
@@ -56,14 +63,6 @@ QString clockText(std::chrono::milliseconds time)
     return minutes < 60 ? QString::number(minutes) + end
                         : QStringLiteral("%1:%2").arg(minutes / 60).arg(minutes % 60, 2, 10, zero) + end;
 }
-
-QString headerText(const core::Game &game, std::string_view name)
-{
-    const std::string_view text = game.header(name);
-    return text == "?" || text == "-" || text == "0" ? QString() : QString::fromUtf8(text.data(), text.size());
-}
-
-} // namespace
 
 Player playerAt(const core::Game &game, core::Game::NodeId id, core::Color color)
 {

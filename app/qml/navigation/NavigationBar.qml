@@ -33,7 +33,7 @@ Rectangle {
         id: buttons
 
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: root.atBottom ? 6 : 10 }
-        columns: root.atBottom ? 3 : 1
+        columns: root.atBottom ? 4 : 1
         rowSpacing: 4
         columnSpacing: 4
         uniformCellWidths: true
@@ -64,6 +64,7 @@ Rectangle {
             model: [
                 { view: "analysis", text: qsTr("Analyse") },
                 { view: "load", text: root.showsResults ? qsTr("Partieliste") : qsTr("Partie laden") },
+                { view: "friend", text: qsTr("Mit Freund") },
                 { view: "appearance", text: qsTr("Aussehen") }
             ]
 
@@ -77,6 +78,8 @@ Rectangle {
                 current: root.current === modelData.view
                 vertical: root.atBottom
                 iconOnly: root.iconsOnly
+                // During a game against a friend, there is nothing to analyze and nothing to load.
+                enabled: !(modelData.view === "load" ? GameAnalysis.locked : modelData.view === "analysis" && FriendGame.playing)
                 onClicked: root.chosen(modelData.view)
             }
         }

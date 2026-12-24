@@ -130,6 +130,17 @@ MenuBar {
 
         MenuSeparator {}
         AppMenuItem { command: root.commands.backToGame }
+
+        MenuSeparator {}
+        AppMenuItem { command: root.commands.playFriend }
+        AppMenuItem { command: root.commands.copyInvitation }
+        AppMenuItem { command: root.commands.offerDraw }
+        AppMenuItem { command: root.commands.declineDraw }
+        AppMenuItem { command: root.commands.claimDraw }
+        AppMenuItem { command: root.commands.resign }
+        AppMenuItem { command: root.commands.rematch }
+        AppMenuItem { command: root.commands.leaveRoom }
+        AppMenuItem { command: root.commands.connection }
     }
     AppMenu {
         title: qsTr("&Ansicht")
