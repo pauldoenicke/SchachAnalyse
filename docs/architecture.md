@@ -107,11 +107,21 @@ flowchart LR
 
 - **One window per file:** On Linux and Windows, every double click starts the app once more, with a window of its own. So a file never touches moves in another window, two games can be compared, and no program has to talk to another one. The title names the file, with "(geändert)" while moves are not saved. macOS always hands the file to the running app, which then asks about unsaved moves like for every other game.
 - **Shared by all windows:** settings, the list of games opened last, the versions of Stockfish. Whoever changes the list reads it again before. The window that is closed last decides about size and position.
-- **Saving:** `GameSession::file()` is the file that holds exactly the game on the board. Only then does "Speichern" write into it without asking. A file with several games, with parts that were not readable, or with another extension than `.pgn` never counts, because saving would destroy something. The new content replaces the old one at once with `QSaveFile`, so a failure leaves the old file as it was.
-- **Opened last:** at most eight, stored with `QSettings`. Games from Chess.com are stored as a link with the name of one player, so nobody has to be asked again. A file that is gone is explained and removed from the list.
+- **Saving** never destroys anything without asking. "Speichern" replaces a file only if it is certain that nothing in it is lost. Otherwise it explains the reason and offers another name:
+
+| What is found | When | Overwriting is offered |
+|---|---|---|
+| Several games, no `.pgn`, not UTF-8, not completely readable | reading, `saveObstacle()` | no |
+| Something that `writePgn()` leaves out, for example lines with `%` or a header that exists twice | reading, `core::keepsEverything()` compares the file with what would be written | no |
+| Another program or window has changed the file | saving, `GameSaver::overwriteProblem()` compares the fingerprint | yes |
+
+  The new content replaces the old one at once with `QSaveFile`, so a failure leaves the old file as it was.
+- **Game and file belong together:** `GameSession` holds both, and `setGame()` takes both. While a game waits for the decision about unsaved moves, its file waits with it, so no other command can separate them. `GameLoader::confirmReplacement()` reads the file again if it has changed in the meantime, for example because the moves were just saved into it. While a question or a dialog is open, all commands that change the game or its file are disabled.
+- **Opened last:** at most eight, stored with `QSettings`. Games from Chess.com are stored as a link with the name of one player, so nobody has to be asked again. Files with the same name in folders with the same name are shown with their whole path. A file that is gone is explained and removed from the list.
+- **Only files:** Folders, pipes and devices are refused, because reading them might never end.
 - **Drag and drop:** `GameLoader::dropProblem()` says why something cannot be dropped, for example several files or a picture. The window shows the reason, and the system shows that a drop is not possible. Browsers reveal the content only after the drop, so there it is checked while loading.
-- **Lock:** During a game against a friend, `GameLoader` refuses every way to another game and explains it. `RunningGame` holds a lock file meanwhile, so that other windows refuse as well. The file belongs to a process, so a crash does not lock anything. The analysis of moves that somebody makes by hand in another window is not covered by that.
-- **Window:** `WindowPlacement` stores the normal area and whether the window was maximized or full screen. If the screens no longer show the whole area, it is moved and made smaller. Wayland does not tell windows their position, so there only the size returns.
+- **Lock:** During a game against a friend, `GameLoader` refuses every way to another game and explains it. `RunningGame` tells the other windows, so that they refuse as well: every window that plays holds a lock file of its own. It belongs to a process, so neither a crash nor a damaged file locks anything. Only one window may play at a time. Whoever starts a game has to look at `RunningGame::exists()` first.
+- **Window:** `WindowPlacement` stores the normal area and whether the window was maximized or full screen. If the screens no longer show the whole area with its title bar, it is moved and made smaller. Wayland does not tell windows their position, so there only the size returns.
 
 | Platform | How the package offers the app for `.pgn` |
 |---|---|

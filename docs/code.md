@@ -10,6 +10,7 @@
 | `src/game/move_list_model.*` | `MoveListModel`: moves, variations, comments and result as rows |
 | `src/game/move_path.*` | `MovePath`: way from a position of the game along a line, to show or play it |
 | `src/game/move_text.*` | Moves with German piece letters, comments without embedded commands |
+| `src/game/game_file.h` | `GameFile`: the file of a game, its fingerprint and why it must not be replaced |
 | `src/game/running_game.*` | `RunningGame`: lets all windows know that one of them plays against a friend |
 | `src/game/player.*` | `Player`: name, rating, clock and captured pieces at one position |
 | `src/analysis/game_analysis.*` | `GameAnalysis`: order of the searches, progress, lock, results for QML |
@@ -40,6 +41,8 @@
 | `src/board/board_drawing.*` | `BoardDrawing`: marked squares and arrows with their outline |
 | `src/board/piece_name.*` | File name and full name of a piece |
 | `src/load/game_loader.*` | `GameLoader`: the one place for loading, from text, file, clipboard, link and results of the search |
+| `src/load/file_content.*` | Reads a file safely, and its fingerprint |
+| `src/load/save_obstacle.*` | Why saving must not replace a file |
 | `src/load/recent_games.*` | `RecentGames`: what was opened last, for the menu |
 | `src/load/file_open_listener.*` | `FileOpenListener`: files that macOS hands to the running app |
 | `src/load/text_encoding.*` | Reads UTF-8, UTF-16 and Windows-1252 |
@@ -80,7 +83,7 @@ Loading a game from another source:
 
 ```cpp
 auto *session = engine.singletonInstance<GameSession *>("SchachAnalyse", "GameSession");
-session->setGame(game); // core::Game, shows its start, asks first if unsaved moves would be lost
+session->setGame(game, file); // core::Game, shows its start, asks first if unsaved moves would be lost. GameFile only for local files
 ```
 
 `GameLoader::loadText(text)` takes everything that `GameSource` understands. It also reports problems, asks for a missing username and offers the choice between several games. Games arrive after the call has returned. The window reacts to these signals:
@@ -186,6 +189,8 @@ PreviewButton {
 | `notation/uci.h`, `notation/san.h` | Read and write moves. SAN is read tolerantly, but only unambiguous legal moves are accepted |
 | `notation/pgn_reader.h`, `notation/pgn_tokenizer.h` | `readPgn()` returns all readable games and a list of issues |
 | `notation/pgn_writer.h` | `writePgn()` |
+| `notation/pgn_comparison.h` | `keepsEverything()`: whether a file can be replaced by what was read from it |
+| `notation/nag.h` | Annotation glyphs such as `!?` |
 | `notation/clock.h` | Clock times in `[%clk]` comments |
 
 A new motif needs an entry in `Motif` at the place of its importance, a function that finds it in a `PlayedLine`, a call in `effectsOf()`, a sentence in `reason_text.cpp`, and a position with a counterexample in `tst_motifs.cpp`.

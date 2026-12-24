@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+// Question with one button per answer. The first one is the safest and gets the focus, the last one cancels.
+Popup {
+    id: root
+
+    property string title
+    property string text
+    property list<string> answers
+
+    signal answered(index: int)
+
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(Theme.px(420), parent.width - 24)
+    height: Math.min(implicitHeight, parent.height - 24)
+    modal: true
+    focus: true
+    padding: 20
+    closePolicy: Popup.NoAutoClose
+    onOpened: buttons.itemAt(0).forceActiveFocus(Qt.TabFocusReason)
+
+    background: Rectangle {
+        color: Theme.panel
+        border.color: Theme.line
+        radius: 12
+    }
+
+    contentItem: Flickable {
+        implicitHeight: column.implicitHeight
+        contentHeight: column.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        clip: contentHeight > height
+        // Escape and the back button of Android
+        Keys.onEscapePressed: root.answered(root.answers.length - 1)
+        Keys.onBackPressed: root.answered(root.answers.length - 1)
+
+        ColumnLayout {
+            id: column
+
+            width: parent.width
+            spacing: 10
+
+            AppText {
+                Layout.fillWidth: true
+                text: root.title
+                font.pixelSize: Theme.px(18)
+                font.weight: Font.ExtraBold
+                Accessible.role: Accessible.Heading
+                Accessible.name: text
+            }
+            AppText {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 6
+                text: root.text
+                color: Theme.dim
+            }
+            Repeater {
+                id: buttons
+
+                model: root.answers
+
+                AppButton {
+                    required property int index
+                    required property string modelData
+
+                    Layout.fillWidth: true
+                    primary: index === 0
+                    text: modelData
+                    onClicked: root.answered(index)
+                }
+            }
+        }
+    }
+}

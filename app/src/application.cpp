@@ -15,6 +15,8 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 
+#include <algorithm>
+
 void setApplicationInfo()
 {
     QGuiApplication::setApplicationName(QStringLiteral("SchachAnalyse"));
@@ -43,9 +45,13 @@ void loadWindow(QQmlApplicationEngine &engine, const GameSourceSettings &sources
 
 void openArguments(QQmlApplicationEngine &engine, const QStringList &arguments)
 {
-    const QString path = arguments.value(1);
-    // Options are none of our files.
-    if (!path.isEmpty() && !path.startsWith(u'-'))
-        engine.singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader")
-            ->loadFile(QUrl::fromLocalFile(QFileInfo(path).absoluteFilePath()));
+    // Options may precede the file.
+    const QStringList given = arguments.mid(1);
+    const auto file = std::ranges::find_if(given, [](const QString &argument) { return !argument.isEmpty() && !argument.startsWith(u'-'); });
+    if (file == given.cend())
+        return;
+    // Some programs pass an address instead of a path.
+    const bool isAddress = file->startsWith(QStringLiteral("file://"), Qt::CaseInsensitive);
+    engine.singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader")
+        ->loadFile(isAddress ? QUrl(*file) : QUrl::fromLocalFile(QFileInfo(*file).absoluteFilePath()));
 }

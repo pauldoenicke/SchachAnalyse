@@ -3,9 +3,12 @@
 
 #include "core/notation/pgn_writer.h"
 #include "game/game_session.h"
+#include "load/file_content.h"
 
 #include <QClipboard>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -41,6 +44,32 @@ QString GameSaver::suggestedFileName() const
     return name.remove(unsafe).left(80).trimmed() + QStringLiteral(".pgn");
 }
 
+QUrl GameSaver::file() const
+{
+    return session_->file().url;
+}
+
+QUrl GameSaver::suggestedFile() const
+{
+    if (session_->ownsFile() || file().isEmpty())
+        return file();
+    return QUrl::fromLocalFile(QFileInfo(file().toLocalFile()).dir().filePath(suggestedFileName()));
+}
+
+QString GameSaver::overwriteProblem() const
+{
+    const GameFile &file = session_->file();
+    if (!file.obstacle.isEmpty())
+        return file.obstacle;
+    if (!QFileInfo::exists(file.url.toLocalFile()))
+        return {};
+    const std::optional<QByteArray> content = readFile(file.url);
+    if (content && fingerprintOf(*content) == file.fingerprint)
+        return {};
+    return tr("„%1“ wurde inzwischen von einem anderen Programm oder in einem anderen Fenster geändert. Beim Überschreiben gingen diese Änderungen verloren.")
+        .arg(session_->fileName());
+}
+
 QString GameSaver::save(const QUrl &url) const
 {
     const std::string text = core::writePgn(session_->game());
@@ -54,8 +83,10 @@ QString GameSaver::save(const QUrl &url) const
         saved = write(file, text) && file.flush();
     }
     if (saved) {
-        session_->markSaved();
-        session_->setFile(url.isLocalFile() ? url : QUrl());
+        if (url.isLocalFile())
+            session_->markSavedTo({url, fingerprintOf(QByteArray::fromStdString(text))});
+        else
+            session_->markSaved();
     }
     return saved ? QString() : tr("Die Datei lässt sich nicht speichern. Prüfe den freien Speicher oder wähle einen anderen Ordner.");
 }

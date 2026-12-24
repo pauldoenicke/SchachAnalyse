@@ -30,8 +30,9 @@ QtObject {
     signal quitRequested
     signal flipRequested
 
-    // During a game against a friend, no other one takes its place.
-    readonly property bool canLoad: !GameAnalysis.locked
+    // During a game against a friend, no other one takes its place. While a question about the game is open, nothing
+    // may change what it is about, also not from the menu of macOS, which stays usable.
+    readonly property bool canLoad: !GameAnalysis.locked && !blocked
 
     readonly property Command newGame: Command {
         text: qsTr("Neue Partie")
@@ -71,6 +72,7 @@ QtObject {
     // Rarely needed and next to the list, so without a shortcut
     readonly property Command clearRecentGames: Command {
         text: qsTr("Liste leeren")
+        enabled: !root.blocked
         keys: ""
         onTriggered: RecentGames.clear()
     }
@@ -89,7 +91,7 @@ QtObject {
         onTriggered: root.filterRequested()
     }
     readonly property Command save: Command {
-        text: GameSession.fileName ? qsTr("Speichern") : qsTr("Als PGN speichern …")
+        text: GameSession.ownsFile ? qsTr("Speichern") : qsTr("Als PGN speichern …")
         keys: StandardKey.Save
         listening: !root.blocked
         onTriggered: root.saveRequested()
@@ -99,7 +101,7 @@ QtObject {
         keys: StandardKey.SaveAs
         listening: !root.blocked
         available: root.desktop
-        enabled: available
+        enabled: available && !root.blocked
         onTriggered: root.saveAsRequested()
     }
     readonly property Command copy: Command {
@@ -113,7 +115,7 @@ QtObject {
         keys: "Ctrl+Q"
         listening: !root.blocked
         available: root.desktop
-        enabled: available
+        enabled: available && !root.blocked
         onTriggered: root.quitRequested()
     }
 
@@ -235,7 +237,7 @@ QtObject {
         text: qsTr("Besseren Zug zeigen")
         keys: "Shift+B"
         listening: root.listening
-        enabled: root.canAnalyze && BestMove.kind === BestMove.Instead
+        enabled: root.canAnalyze && !root.blocked && BestMove.kind === BestMove.Instead
         onTriggered: GameSession.follow(BestMove.path)
     }
     readonly property Command lines: Command {

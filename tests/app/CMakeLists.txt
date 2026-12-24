@@ -15,6 +15,22 @@ set_tests_properties(app.files app.search PROPERTIES TIMEOUT 180)
 # Starts the program itself
 target_compile_definitions(tst_files PRIVATE APP_PROGRAM="$<TARGET_FILE:SchachAnalyse>")
 add_dependencies(tst_files SchachAnalyse)
+# With the list of file types that Qt uses on Windows and macOS
+add_test(NAME app.files_own_types COMMAND tst_files suitableThingsCanBeDropped otherThingsAreRefused)
+set_tests_properties(app.files_own_types PROPERTIES
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;XDG_DATA_DIRS=${CMAKE_CURRENT_SOURCE_DIR}/file-types;OWN_MIME_TYPES=1"
+  TIMEOUT 60
+)
+# Rule D5
+foreach(scale IN ITEMS 1.5 2)
+  foreach(name IN ITEMS board layout window)
+    add_test(NAME app.${name}_scale_${scale} COMMAND tst_${name})
+    set_tests_properties(app.${name}_scale_${scale} PROPERTIES
+      ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_SCALE_FACTOR=${scale}"
+      TIMEOUT 60
+    )
+  endforeach()
+endforeach()
 # For a file that behaves like one on Android
 set(QT_NO_PRIVATE_MODULE_WARNING ON)
 find_package(Qt6 6.12 REQUIRED COMPONENTS CorePrivate)

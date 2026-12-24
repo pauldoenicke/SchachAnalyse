@@ -39,6 +39,9 @@ public:
 
     PgnToken next();
 
+    // Whether anything so far is in no token: lines that begin with %, or a character that a comment cannot contain
+    bool hasSkippedText() const { return hasSkippedText_; }
+
 private:
     bool atEnd() const { return position_ >= text_.size(); }
     char current() const { return text_[position_]; }
@@ -59,6 +62,7 @@ private:
     std::size_t lineStart_ = 0;
     std::size_t noHeaderEndBefore_ = 0; // saves searching the same line again and again
     int line_ = 1;
+    bool hasSkippedText_ = false;
 };
 
 } // namespace core

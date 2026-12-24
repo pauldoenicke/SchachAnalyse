@@ -25,8 +25,9 @@ public:
     // A maximized window is maximized again afterwards.
     Q_INVOKABLE void toggleFullScreen(QWindow *window) const;
 
-    // The stored area as it is if the screens still show all of it. Otherwise it is moved and, if necessary, made smaller.
-    static QRect visibleArea(const QRect &stored, const QSize &minimum, const QList<QRect> &screens);
+    // The stored area as it is if the screens still show all of it and the title bar above it. Otherwise it is moved
+    // and, if necessary, made smaller.
+    static QRect visibleArea(const QRect &stored, int titleBar, const QSize &minimum, const QList<QRect> &screens);
 
 private:
     void follow(QWindow *window);

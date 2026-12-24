@@ -172,7 +172,7 @@ Item {
         AppButton {
             Layout.fillWidth: true
             visible: root.canSave
-            text: GameSession.fileName ? qsTr("In „%1“ speichern").arg(GameSession.fileName) : qsTr("Als PGN speichern")
+            text: GameSession.ownsFile ? qsTr("In „%1“ speichern").arg(GameSession.fileName) : qsTr("Als PGN speichern")
             onClicked: root.commands.save.trigger()
         }
         AppButton {

@@ -73,6 +73,9 @@ private:
         QTest::touchEvent(app_.window(), device_).release(0, app_.square(to));
     }
 
+    // A picture of the window has more pixels than the window if the screen is scaled.
+    QColor colorAt(const QImage &picture, const QPoint &point) { return picture.pixelColor(point * app_.window()->devicePixelRatio()); }
+
     AppWindow app_;
     QPointingDevice *device_ = QTest::createTouchDevice(); // belongs to Qt
 };
@@ -288,7 +291,7 @@ void TestBoard::checkIsHighlighted()
 {
     const auto corner = [this](const char *square) {
         const int size = app_.item("Board")->property("squareSize").toInt();
-        return app_.window()->grabWindow().pixelColor(app_.square(square) + QPoint(size / 2 - 8, size / 2 - 8));
+        return colorAt(app_.window()->grabWindow(), app_.square(square) + QPoint(size / 2 - 8, size / 2 - 8));
     };
     app_.load("4k3/8/8/8/8/8/3R4/4K3 w - - 0 1");
     const QColor normal = corner("e8");
@@ -307,9 +310,9 @@ void TestBoard::arrowsTurnWithTheBoard()
         const QImage before = app_.window()->grabWindow();
         app_.drag("a3", "a6", Qt::RightButton);
         const QImage after = app_.window()->grabWindow();
-        QVERIFY(after.pixelColor(app_.square("a4")) != before.pixelColor(app_.square("a4")));
-        QVERIFY(after.pixelColor(app_.square("a5")) != before.pixelColor(app_.square("a5")));
-        QCOMPARE(after.pixelColor(app_.square("h5")), before.pixelColor(app_.square("h5")));
+        QVERIFY(colorAt(after, app_.square("a4")) != colorAt(before, app_.square("a4")));
+        QVERIFY(colorAt(after, app_.square("a5")) != colorAt(before, app_.square("a5")));
+        QCOMPARE(colorAt(after, app_.square("h5")), colorAt(before, app_.square("h5")));
         app_.session()->drawing()->clear();
         QTest::keyClick(app_.window(), Qt::Key_F);
     }

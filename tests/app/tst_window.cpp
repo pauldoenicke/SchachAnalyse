@@ -2,9 +2,14 @@
 #include "app_window.h"
 #include "settings/window_placement.h"
 
+#include <QFile>
 #include <QScreen>
 
 #include <algorithm>
+#include <string>
+#include <vector>
+
+static constexpr int kTitleBar = 40;
 
 class TestWindow : public QObject
 {
@@ -179,6 +184,8 @@ void TestWindow::windowStaysOnTheScreens_data()
     QTest::newRow("screen on the left is gone") << one << QRect(-1500, 300, 1000, 800) << QRect();
     QTest::newRow("beyond the right edge") << one << QRect(1500, 100, 1000, 800) << QRect(920, 100, 1000, 800);
     QTest::newRow("title bar above the screen") << one << QRect(100, -300, 1000, 800) << QRect(100, 40, 1000, 800);
+    QTest::newRow("title bar just above the screen") << one << QRect(100, 5, 1000, 800) << QRect(100, 40, 1000, 800);
+    QTest::newRow("title bar on the screen above") << QList<QRect>{{0, 0, 1920, 1040}, {0, -1080, 1920, 1080}} << QRect(100, 5, 1000, 800) << QRect(100, 5, 1000, 800);
     QTest::newRow("larger than the screen") << QList<QRect>{{0, 0, 1280, 720}} << QRect(200, 100, 2400, 1300) << QRect(0, 40, 1280, 680);
     QTest::newRow("tiny") << one << QRect(100, 100, 10, 10) << QRect(100, 100, 480, 640);
 }
@@ -188,10 +195,10 @@ void TestWindow::windowStaysOnTheScreens()
     QFETCH(QList<QRect>, screens);
     QFETCH(QRect, stored);
     QFETCH(QRect, expected);
-    const QRect area = WindowPlacement::visibleArea(stored, {480, 640}, screens);
+    const QRect area = WindowPlacement::visibleArea(stored, kTitleBar, {480, 640}, screens);
     if (expected.isValid())
         QCOMPARE(area, expected);
-    QRegion hidden(area);
+    QRegion hidden(area.adjusted(0, -kTitleBar, 0, 0));
     for (const QRect &screen : screens)
         hidden -= screen;
     QVERIFY(hidden.isEmpty());
@@ -207,6 +214,19 @@ void TestWindow::lostScreenIsNoticed()
 
 int main(int argc, char **argv)
 {
+    // The usual one of 800 x 800 is too small for a window when it is scaled.
+    const QTemporaryDir folder;
+    QFile screen(folder.filePath("screen.json"));
+    if (screen.open(QIODevice::WriteOnly))
+        screen.write(R"({"windowFrameMargins": true, "screens": [{"name": "large", "x": 0, "y": 0, "width": 3840, "height": 2160, "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]})");
+    screen.close();
+    std::string platform = "-platform";
+    std::string configuration = "offscreen:configfile=" + screen.fileName().toStdString();
+    std::vector<char *> arguments(argv, argv + argc);
+    arguments.insert(arguments.begin() + 1, {platform.data(), configuration.data()});
+    argc = static_cast<int>(arguments.size());
+    arguments.push_back(nullptr);
+    argv = arguments.data();
     return runAppTest<TestWindow>(argc, argv);
 }
 #include "tst_window.moc"

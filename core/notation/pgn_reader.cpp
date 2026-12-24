@@ -2,6 +2,7 @@
 #include "core/notation/pgn_reader.h"
 
 #include "core/notation/clock.h"
+#include "core/notation/nag.h"
 #include "core/notation/pgn_tokenizer.h"
 #include "core/notation/san.h"
 
@@ -15,8 +16,6 @@ namespace core {
 namespace {
 
 using Kind = PgnToken::Kind;
-
-constexpr int kNovelty = 146; // the NAG that ChessBase and others use for "N"
 
 std::string shortened(const std::string &text)
 {
@@ -76,16 +75,6 @@ std::optional<int> nagFromText(std::string_view digits)
     if (error != std::errc() || nag > 255)
         return std::nullopt;
     return nag;
-}
-
-std::optional<int> nagFromSymbol(std::string_view symbol)
-{
-    constexpr std::string_view kSymbols[] = {"!", "?", "!!", "??", "!?", "?!"};
-    for (std::size_t i = 0; i < std::size(kSymbols); ++i) {
-        if (symbol == kSymbols[i])
-            return static_cast<int>(i) + 1;
-    }
-    return std::nullopt;
 }
 
 bool hasLetterOrDigit(std::string_view text)

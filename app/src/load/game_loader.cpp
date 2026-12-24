@@ -3,12 +3,15 @@
 
 #include "analysis/game_analysis.h"
 #include "game/game_session.h"
+#include "load/file_content.h"
 #include "load/problem_text.h"
+#include "load/save_obstacle.h"
 #include "load/source_error_text.h"
 #include "load/text_encoding.h"
 
 #include <QClipboard>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QMimeDatabase>
 
@@ -25,14 +28,15 @@ GameLoader::GameLoader(GameSession *session, const GameAnalysis *analysis, QObje
         choices_.setGames({});
         const NextGame shown = std::exchange(next_, {});
         fromSearch_ = shown.fromSearch;
-        session_->setFile(shown.file);
         setMessages({}, shown.notice);
         emit gameShown(shown.bottomSide);
     });
     connect(session, &GameSession::replacementPendingChanged, this, [this] {
         // The user is asked about another game, so none from here may take its place.
-        if (session_->isReplacementPending() && !handsOver_)
+        if (session_->isReplacementPending() && !handsOver_) {
             cancel();
+            next_ = {};
+        }
     });
     connect(session, &GameSession::replacementCancelled, this, [this] { next_ = {}; });
     connect(analysis, &GameAnalysis::lockedChanged, this, &GameLoader::useLock);
@@ -138,6 +142,10 @@ QString GameLoader::dropProblem(const QList<QUrl> &addresses, const QString &tex
         return tr("Bitte nur eine Datei ablegen");
     const QUrl address = addresses.value(0);
     if (address.isLocalFile()) {
+        const QFileInfo file(address.toLocalFile());
+        // Not every system knows that a PGN is a text.
+        if (file.isFile() && file.suffix().compare(QStringLiteral("pgn"), Qt::CaseInsensitive) == 0)
+            return {};
         const QMimeType type = QMimeDatabase().mimeTypeForFile(address.toLocalFile());
         // Loading explains what is wrong with an empty file.
         const bool readable = type.inherits(QStringLiteral("text/plain")) || type.name() == QStringLiteral("application/x-zerosize");
@@ -155,8 +163,9 @@ void GameLoader::loadText(const QString &text)
         return;
     const Input::Kind kind = readInput(text).kind;
     fromNetwork_ = kind == Input::Kind::GameLink; // A search shows its own progress.
+    replaces_ = false;
     link_ = kind == Input::Kind::GameLink ? text : QString();
-    file_.clear();
+    file_ = {};
     usernameGiven_ = false;
     nextUsername_.clear();
     open(text);
@@ -176,26 +185,23 @@ void GameLoader::loadFile(const QUrl &url)
 {
     if (refuses())
         return;
-    // Phones and browsers use addresses of their own, which QFile understands as they are.
-    QFile file(url.isLocalFile() ? url.toLocalFile() : url.toString());
-    if (!file.open(QIODevice::ReadOnly)) {
+    const std::optional<QByteArray> bytes = readFile(url);
+    if (!bytes) {
         fail(tr("Die Datei lässt sich nicht öffnen. Prüfe, ob sie noch da ist und du sie lesen darfst."));
         return;
     }
-    // One byte more than allowed, so that the reader notices.
-    const QByteArray bytes = file.read(core::kMaxPgnBytes + 1);
-    if (bytes.trimmed().isEmpty()) {
+    if (bytes->trimmed().isEmpty()) {
         fail(tr("Die Datei ist leer. Wähle eine andere PGN-Datei."));
         return;
     }
-    const QString text = decodeText(bytes);
+    const QString text = decodeText(*bytes);
     // Opening a file must not send anything to the internet.
     const Input::Kind kind = readInput(text).kind;
     if (kind == Input::Kind::Pgn || kind == Input::Kind::Fen) {
         loadText(text);
         // The result arrives later. Phones and browsers lend a file only for a moment.
         if (url.isLocalFile())
-            file_ = url;
+            file_ = {url, *bytes};
     } else {
         fail(tr("In dieser Datei steht weder PGN noch FEN. Wähle eine andere Datei."));
     }
@@ -222,7 +228,7 @@ void GameLoader::loadSearchResult(int row)
     if (row < 0 || row >= source_->search()->rowCount() || refuses())
         return;
     fromNetwork_ = true;
-    file_.clear();
+    file_ = {};
     rowOpened_ = true;
     usernameGiven_ = false;
     usernameWasWrong_ = false;
@@ -257,12 +263,29 @@ void GameLoader::cancel()
 void GameLoader::choose(int row)
 {
     if (!refuses())
-        show(choices_.game(row), {.notice = notice_});
+        show(choices_.game(row), choicesFile_, {.notice = notice_});
 }
 
 void GameLoader::dismissChoices()
 {
     choices_.setGames({});
+}
+
+void GameLoader::confirmReplacement()
+{
+    const GameFile file = session_->pendingFile();
+    if (file.url.isEmpty()) {
+        session_->confirmReplacement();
+        return;
+    }
+    const std::optional<QByteArray> content = readFile(file.url);
+    if (content && fingerprintOf(*content) == file.fingerprint) {
+        session_->confirmReplacement();
+        return;
+    }
+    session_->cancelReplacement();
+    loadFile(file.url);
+    replaces_ = source_->state() == GameSource::State::Loading;
 }
 
 void GameLoader::dismissMessages()
@@ -278,15 +301,23 @@ void GameLoader::useResult(const LoadResult &result)
     if (result.runningGames > 0)
         notices << tr("Laufende Partien von Chess.com fehlen, bis sie beendet sind: %1").arg(result.runningGames);
     const QString notice = notices.join(u'\n');
-    if (!file_.isEmpty())
-        emit fileRead(file_);
+    const bool replaces = std::exchange(replaces_, false);
+    GameFile file;
+    if (!file_.url.isEmpty()) {
+        file = {file_.url, fingerprintOf(file_.content), saveObstacle(file_.url.fileName(), file_.content, result)};
+        file_ = {};
+        emit fileRead(file.url);
+    }
 
     if (result.games.size() > 1) {
         std::vector<core::Game> games;
         games.reserve(static_cast<std::size_t>(result.games.size()));
         for (const LoadedGame &loaded : result.games)
             games.push_back(loaded.game);
+        // The latest wish counts, and the choice would end together with the question about another game.
+        session_->cancelReplacement();
         setMessages({}, notice);
+        choicesFile_ = file;
         choices_.setGames(std::move(games));
         emit inputNeeded();
         return;
@@ -303,10 +334,9 @@ void GameLoader::useResult(const LoadResult &result)
         next.bottomSide = WhiteSide;
     if (loaded.summary)
         emit onlineGameRead(*loaded.summary);
-    // Saving must not remove what was not readable, nor write a PGN into another kind of file.
-    if (notice.isEmpty() && file_.fileName().endsWith(QStringLiteral(".pgn"), Qt::CaseInsensitive))
-        next.file = file_;
-    show(loaded.game, std::move(next));
+    show(loaded.game, std::move(file), std::move(next));
+    if (replaces)
+        session_->confirmReplacement();
 }
 
 void GameLoader::useError(const SourceError &error)
@@ -314,6 +344,7 @@ void GameLoader::useError(const SourceError &error)
     using enum SourceError::Code;
     const bool isWrongName = error.code == PlayerNotFound || error.code == AccountClosed || error.code == GameNotFound
         || error.code == GameNotAmongRecent;
+    file_ = {};
     usernameWasWrong_ = usernameGiven_ && !link_.isEmpty() && !rowOpened_ && isWrongName;
     emit stateChanged();
     fail(sourceErrorText(error));
@@ -331,11 +362,11 @@ void GameLoader::useState()
         emit inputNeeded();
 }
 
-void GameLoader::show(core::Game game, NextGame next)
+void GameLoader::show(core::Game game, GameFile file, NextGame next)
 {
     next_ = std::move(next);
     handsOver_ = true;
-    session_->setGame(std::move(game));
+    session_->setGame(std::move(game), std::move(file));
     handsOver_ = false;
 }
 

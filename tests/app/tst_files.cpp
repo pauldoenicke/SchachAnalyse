@@ -12,8 +12,14 @@
 #include <QFile>
 #include <QFileOpenEvent>
 #include <QProcess>
+#include <QStandardPaths>
+#include <QMimeDatabase>
 #include <QScopeGuard>
 #include <QSignalSpy>
+
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
 
 #include <functional>
 
@@ -66,8 +72,10 @@ private slots:
     void nothingLoadsDuringAGame();
     void nothingLoadsWhileAnotherWindowPlays_data() { addWays(); }
     void nothingLoadsWhileAnotherWindowPlays();
+    void damagedLockFilesLockNothing();
+    void everyRunningGameCounts();
     void lockEndsWhatIsOnItsWay();
-    void relativeArgument();
+    void otherArguments();
     void programOpensItsArgument();
 
     void suitableThingsCanBeDropped_data();
@@ -81,11 +89,21 @@ private slots:
     void savesIntoItsOwnFile();
     void savesOtherFilesOnlyUnderAnotherName_data();
     void savesOtherFilesOnlyUnderAnotherName();
+    void ordinaryFilesAreReplaced();
+    void outsideChangesAreNotOverwritten_data();
+    void outsideChangesAreNotOverwritten();
+    void deletedFileIsWrittenAgain();
     void failedSavingIsShown();
     void questionSavesIntoTheFile();
+    void sameFileIsReadAfterSaving();
+    void discardingReadsAChangedFile();
+    void fileAlwaysBelongsToTheGame();
+    void openQuestionBlocksCommands();
+    void choiceReplacesTheQuestion();
 
     void listSurvivesARestart();
     void listIsLimitedAndClearable();
+    void listTellsFilesApart();
     void missingFileIsExplained();
     void otherWindowsShareTheList();
     void onlineGamesCanBeOpenedAgain();
@@ -142,7 +160,7 @@ void TestFiles::everyWayOpensAFile()
         QCOMPARE(app_->loader()->error(), "");
         QCOMPARE(app_->session()->white().name, "Zoë");
         QCOMPARE(app_->window()->property("view").toString(), "analysis");
-        QCOMPARE(app_->session()->file(), url);
+        QCOMPARE(app_->session()->file().url, url);
         QCOMPARE(app_->window()->title(), QFileInfo(name).fileName() + " – SchachAnalyse");
         QVERIFY(recent()->names().constFirst().startsWith(QFileInfo(name).fileName()));
     }
@@ -162,7 +180,7 @@ void TestFiles::everyWayAsksBeforeMovesAreLost()
         QTRY_VERIFY(!app_->itemWithText("Verwerfen"));
     }
     QCOMPARE(moveCount(), 2);
-    QCOMPARE(app_->session()->file(), url);
+    QCOMPARE(app_->session()->file().url, url);
 }
 
 void TestFiles::nothingLoadsDuringAGame()
@@ -213,6 +231,45 @@ void TestFiles::nothingLoadsWhileAnotherWindowPlays()
     QCOMPARE(moveCount(), 2);
 }
 
+void TestFiles::damagedLockFilesLockNothing()
+{
+    const QDir locks(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/running-games");
+    QVERIFY(locks.mkpath("."));
+    const QByteArray host = QSysInfo::machineHostName().toLocal8Bit();
+    for (const QByteArray &content : {QByteArray(), QByteArray("garbage"), QByteArray("\n\n\n"), "999999999\nprogram\n" + host + '\n',
+                                      "999999999\nprogram\nanother-" + host + '\n'}) {
+        QFile lock(locks.filePath("old.lock"));
+        QVERIFY(lock.open(QIODevice::WriteOnly));
+        lock.write(content);
+        lock.flush();
+        QVERIFY(lock.setFileTime(QDateTime::currentDateTime().addSecs(-60), QFileDevice::FileModificationTime));
+        lock.close();
+        QVERIFY(lock.exists());
+        QVERIFY2(!RunningGame::exists(), content);
+        app_->startOver();
+        app_->loadFile(file("a.pgn", "1. d4 d5 *"));
+        QCOMPARE(moveCount(), 2);
+        lock.remove();
+    }
+}
+
+void TestFiles::everyRunningGameCounts()
+{
+    RunningGame first;
+    RunningGame second;
+    QVERIFY(!RunningGame::exists());
+    QVERIFY(first.setRunning(true));
+    QVERIFY(second.setRunning(true));
+    QVERIFY(second.setRunning(true));
+    first.setRunning(false);
+    QVERIFY(RunningGame::exists());
+    first.setRunning(true);
+    second.setRunning(false);
+    QVERIFY(RunningGame::exists());
+    first.setRunning(false);
+    QVERIFY(!RunningGame::exists());
+}
+
 void TestFiles::lockEndsWhatIsOnItsWay()
 {
     auto *analysis = app_->singleton<GameAnalysis>("GameAnalysis");
@@ -237,19 +294,26 @@ void TestFiles::lockEndsWhatIsOnItsWay()
     analysis->setLocked(false);
 }
 
-void TestFiles::relativeArgument()
+void TestFiles::otherArguments()
 {
-    file("a.pgn", "1. d4 d5 *");
+    const QUrl url = file("Große Partie 100% #1.pgn", "1. d4 d5 *");
     const QString before = QDir::currentPath();
     const auto restore = qScopeGuard([&before] { QDir::setCurrent(before); });
     QVERIFY(QDir::setCurrent(folder_->path()));
-    app_->openArguments({"app", "a.pgn"});
-    app_->waitForLoader();
-    QCOMPARE(moveCount(), 2);
+    const QString path = url.toLocalFile();
+    for (const QStringList &arguments : {QStringList{url.fileName()}, {url.toString(QUrl::FullyEncoded)}, {"--option", path}, {"-a", "", path}}) {
+        app_->startOver();
+        app_->openArguments(QStringList("app") + arguments);
+        app_->waitForLoader();
+        QVERIFY2(moveCount() == 2, qPrintable(arguments.join(' ')));
+    }
+    app_->startOver();
+    app_->openArguments({});
     app_->openArguments({"app"});
     app_->openArguments({"app", "--version"});
     app_->waitForLoader();
-    QCOMPARE(moveCount(), 2);
+    QCOMPARE(moveCount(), 0);
+    QCOMPARE(app_->loader()->error(), "");
 }
 
 // The real program, as the system starts it after a double click
@@ -291,7 +355,11 @@ void TestFiles::suitableThingsCanBeDropped()
     QFETCH(QString, name);
     QFETCH(QByteArray, content);
     QFETCH(QString, text);
-    Dropped dropped(app_->window(), name.isEmpty() ? QList<QUrl>() : QList{file(name, content)}, text);
+    const QUrl url = name.isEmpty() ? QUrl() : file(name, content);
+    // The list of types that Qt brings along, as on Windows and macOS, does not know that a PGN is a text.
+    if (qEnvironmentVariableIsSet("OWN_MIME_TYPES") && QByteArray(QTest::currentDataTag()) == "PGN")
+        QVERIFY(!QMimeDatabase().mimeTypeForFile(url.toLocalFile()).inherits("text/plain"));
+    Dropped dropped(app_->window(), url.isEmpty() ? QList<QUrl>() : QList{url}, text);
     QVERIFY(dropped.enter());
     QVERIFY(shows("Partie hier ablegen"));
     dropped.drop();
@@ -359,6 +427,10 @@ void TestFiles::problemsOfFilesAreShown_data()
     QTest::newRow("not readable") << "secret.pgn" << "nicht öffnen";
     QTest::newRow("missing") << "missing.pgn" << "nicht öffnen";
     QTest::newRow("folder") << "folder" << "nicht öffnen";
+#ifdef Q_OS_UNIX
+    QTest::newRow("pipe") << "pipe.pgn" << "nicht öffnen";
+    QTest::newRow("device") << "/dev/zero" << "nicht öffnen";
+#endif
 }
 
 void TestFiles::problemsOfFilesAreShown()
@@ -374,7 +446,11 @@ void TestFiles::problemsOfFilesAreShown()
     QDir(folder_->path()).mkdir("folder");
     if (name == "secret.pgn" && QFile(folder_->filePath(name)).open(QIODevice::ReadOnly))
         QSKIP("This user may read everything.");
-    app_->openArguments({"app", folder_->filePath(name)});
+#ifdef Q_OS_UNIX
+    // Reading from it would wait for a writer.
+    QCOMPARE(mkfifo(qPrintable(folder_->filePath("pipe.pgn")), 0600), 0);
+#endif
+    app_->openArguments({"app", QDir(folder_->path()).absoluteFilePath(name)});
     app_->waitForLoader();
     QVERIFY2(app_->loader()->error().contains(problem), qPrintable(app_->loader()->error()));
     QCOMPARE(app_->window()->property("view").toString(), "load");
@@ -397,39 +473,130 @@ void TestFiles::savesIntoItsOwnFile()
     // Another name is used from then on.
     const QUrl copy = QUrl::fromLocalFile(folder_->filePath("copy.pgn"));
     QCOMPARE(app_->singleton<GameSaver>("GameSaver")->save(copy), "");
-    QCOMPARE(app_->session()->file(), copy);
+    QCOMPARE(app_->session()->file().url, copy);
     QVERIFY(recent()->names().constFirst().startsWith("copy.pgn"));
     QTest::keyClick(app_->window(), Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier);
     QTRY_VERIFY(QGuiApplication::topLevelWindows().size() > 1);
 
     app_->startOver();
     QCOMPARE(app_->window()->title(), "SchachAnalyse");
-    QVERIFY(app_->session()->file().isEmpty());
+    QVERIFY(app_->session()->file().url.isEmpty());
 }
 
 void TestFiles::savesOtherFilesOnlyUnderAnotherName_data()
 {
     QTest::addColumn<QString>("name");
     QTest::addColumn<QByteArray>("content");
-    QTest::newRow("several games") << "a.pgn" << QByteArray("1. e4 *\n\n1. d4 *");
-    QTest::newRow("partly unreadable") << "a.pgn" << QByteArray("1. e4 e5 (1... Ke6) 2. Nf3 *");
-    QTest::newRow("position") << "a.fen" << QByteArray("4k3/8/8/8/8/8/8/4K2R w K - 0 1");
-    QTest::newRow("other kind of file") << "a.txt" << QByteArray("1. e4 *");
+    QTest::addColumn<QString>("reason");
+    const QString details = "enthält Angaben, die SchachAnalyse nicht speichern kann";
+    const QString encoding = "ältere Zeichenkodierung";
+    QTest::newRow("several games") << "a.pgn" << QByteArray("1. e4 *\n\n1. d4 *") << "mehrere Partien";
+    QTest::newRow("partly unreadable") << "a.pgn" << QByteArray("1. e4 e5 (1... Ke6) 2. Nf3 *") << "nicht vollständig lesbar";
+    QTest::newRow("position") << "a.fen" << QByteArray("4k3/8/8/8/8/8/8/4K2R w K - 0 1") << "keine PGN-Datei";
+    QTest::newRow("other kind of file") << "a.txt" << QByteArray("1. e4 *") << "keine PGN-Datei";
+    QTest::newRow("escaped line") << "a.pgn" << QByteArray("[Event \"x\"]\n% privat\n\n1. e4 *") << details;
+    QTest::newRow("header twice") << "a.pgn" << QByteArray("[Annotator \"A\"]\n[Annotator \"B\"]\n\n1. e4 *") << details;
+    QTest::newRow("unknown result") << "a.pgn" << QByteArray("[Result \"1-0 (Zeit)\"]\n\n1. e4 *") << details;
+    QTest::newRow("Windows-1251") << "a.pgn" << QByteArray("[White \"\xca\xe0\xf0\xef\xee\xe2\"]\n\n1. e4 *") << encoding;
+    QTest::newRow("Latin-1") << "a.pgn" << QByteArray("[White \"M\xfcller\"]\n\n1. e4 *") << encoding;
+    QTest::newRow("UTF-16") << "a.pgn" << QByteArray(QStringEncoder(QStringEncoder::Utf16LE, QStringEncoder::Flag::WriteBom)(QString("1. e4 *"))) << encoding;
 }
 
 void TestFiles::savesOtherFilesOnlyUnderAnotherName()
 {
     QFETCH(QString, name);
     QFETCH(QByteArray, content);
+    QFETCH(QString, reason);
     const QUrl url = file(name, content);
     app_->loadFile(url);
     if (app_->loader()->choices()->count() > 0)
         app_->loader()->choose(0);
-    QCOMPARE(app_->loader()->choices()->count(), 0);
-    QVERIFY(app_->session()->file().isEmpty());
+    QCOMPARE(app_->session()->file().url, url);
+    QVERIFY(!app_->session()->ownsFile());
     QTest::keyClick(app_->window(), Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY(app_->itemWithText("Unter anderem Namen speichern"));
+    const QString problem = app_->singleton<GameSaver>("GameSaver")->overwriteProblem();
+    QVERIFY2(problem.contains(reason), qPrintable(problem));
+    QVERIFY(shows(problem));
+    QVERIFY(!app_->itemWithText("Überschreiben"));
+    app_->click(app_->itemWithText("Unter anderem Namen speichern"));
     QTRY_VERIFY(QGuiApplication::topLevelWindows().size() > 1);
     QCOMPARE(contentOf(url), content);
+
+    // The new file belongs to the game.
+    const QUrl copy = QUrl::fromLocalFile(folder_->filePath("copy.pgn"));
+    QCOMPARE(app_->singleton<GameSaver>("GameSaver")->save(copy), "");
+    QVERIFY(app_->session()->ownsFile());
+    QCOMPARE(app_->singleton<GameSaver>("GameSaver")->overwriteProblem(), "");
+}
+
+// The question is only for files that would lose something.
+void TestFiles::ordinaryFilesAreReplaced()
+{
+    for (const QByteArray content :
+         {"1. e4 e5 *", "\xef\xbb\xbf[White \"M\xc3\xbcller\"]\r\n\r\n1. e4 e5 *\r\n",
+          "[Event \"x\"]\n[Result \"1-0\"]\n\n1. e4! {[%clk 0:03:00]} 1... e5 {[%eval 0.3] gut} (1... c5 $14) 1-0\n"}) {
+        const QUrl url = file("a.pgn", content);
+        app_->startOver();
+        app_->loadFile(url);
+        QVERIFY2(app_->session()->ownsFile(), qPrintable(app_->session()->file().obstacle));
+        app_->drag("d2", "d4");
+        QTest::keyClick(app_->window(), Qt::Key_S, Qt::ControlModifier);
+        QVERIFY(contentOf(url).contains("d4"));
+        QVERIFY(!app_->session()->isModified());
+        // Also once more, because the content is known.
+        app_->drag("e7", "e5");
+        QTest::keyClick(app_->window(), Qt::Key_S, Qt::ControlModifier);
+        QVERIFY(!app_->session()->isModified());
+    }
+}
+
+void TestFiles::outsideChangesAreNotOverwritten_data()
+{
+    QTest::addColumn<QString>("answer");
+    QTest::newRow("overwrite") << "Überschreiben";
+    QTest::newRow("other name") << "Unter anderem Namen speichern";
+    QTest::newRow("cancel") << "Abbrechen";
+    QTest::newRow("escape") << "";
+}
+
+void TestFiles::outsideChangesAreNotOverwritten()
+{
+    QFETCH(QString, answer);
+    const QByteArray foreign = "1. e4 e5 *\n\n[Event \"Neu\"]\n\n1. c4 *\n";
+    const QUrl url = file("a.pgn", "1. e4 e5 *");
+    app_->loadFile(url);
+    app_->drag("d2", "d4");
+    file("a.pgn", foreign);
+    QTest::keyClick(app_->window(), Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY(app_->itemWithText("Überschreiben"));
+    QVERIFY(shows("„a.pgn“ wurde inzwischen von einem anderen Programm oder in einem anderen Fenster geändert. Beim Überschreiben gingen diese Änderungen verloren."));
+    QCOMPARE(contentOf(url), foreign);
+    // The safe answer is the default.
+    QTRY_VERIFY(app_->itemWithText("Unter anderem Namen speichern")->hasActiveFocus());
+    if (answer.isEmpty())
+        QTest::keyClick(app_->window(), Qt::Key_Escape);
+    else
+        app_->click(app_->itemWithText(answer));
+    QTRY_VERIFY(!app_->itemWithText("Überschreiben"));
+    if (answer == "Überschreiben") {
+        QVERIFY(contentOf(url).contains("d4"));
+        QVERIFY(!app_->session()->isModified());
+        return;
+    }
+    QCOMPARE(contentOf(url), foreign);
+    QVERIFY(app_->session()->isModified());
+    QCOMPARE(QGuiApplication::topLevelWindows().size() > 1, answer.startsWith("Unter"));
+}
+
+void TestFiles::deletedFileIsWrittenAgain()
+{
+    const QUrl url = file("a.pgn", "1. e4 e5 *");
+    app_->loadFile(url);
+    app_->drag("d2", "d4");
+    QVERIFY(QFile::remove(url.toLocalFile()));
+    QTest::keyClick(app_->window(), Qt::Key_S, Qt::ControlModifier);
+    QVERIFY(contentOf(url).contains("d4"));
 }
 
 void TestFiles::failedSavingIsShown()
@@ -467,7 +634,118 @@ void TestFiles::questionSavesIntoTheFile()
     QVERIFY(contentOf(url).contains("d4"));
     QCOMPARE(moveCount(), 1);
     // The new game does not come from there.
-    QVERIFY(app_->session()->file().isEmpty());
+    QVERIFY(app_->session()->file().url.isEmpty());
+}
+
+// Whoever saves in the question and then opens the same file wants to see what was saved.
+void TestFiles::sameFileIsReadAfterSaving()
+{
+    const QUrl url = file("a.pgn", "1. e4 e5 *");
+    app_->loadFile(url);
+    app_->drag("d2", "d4");
+    app_->loadFile(url);
+    QTRY_VERIFY(app_->itemWithText("In „a.pgn“ speichern"));
+    app_->click(app_->itemWithText("In „a.pgn“ speichern"));
+    QTRY_VERIFY(!app_->itemWithText("Verwerfen"));
+    app_->waitForLoader();
+    QVERIFY(shows("1. d4"));
+    app_->drag("c2", "c4");
+    QTest::keyClick(app_->window(), Qt::Key_S, Qt::ControlModifier);
+    QVERIFY(contentOf(url).contains("d4"));
+    QVERIFY(contentOf(url).contains("c4"));
+}
+
+void TestFiles::discardingReadsAChangedFile()
+{
+    const QUrl url = file("a.pgn", "1. e4 e5 *");
+    app_->drag("d2", "d4");
+    app_->loadFile(url);
+    QTRY_VERIFY(app_->itemWithText("Verwerfen"));
+    file("a.pgn", "1. e4 e5 2. Nf3 *");
+    app_->click(app_->itemWithText("Verwerfen"));
+    app_->waitForLoader();
+    QTRY_VERIFY(!app_->itemWithText("Verwerfen")); // is not asked again
+    QCOMPARE(moveCount(), 3);
+    QCOMPARE(app_->singleton<GameSaver>("GameSaver")->overwriteProblem(), "");
+
+    // If it is gone, the moves stay.
+    app_->drag("d2", "d4");
+    app_->loadFile(url);
+    QTRY_VERIFY(app_->itemWithText("Verwerfen"));
+    QVERIFY(QFile::remove(url.toLocalFile()));
+    app_->click(app_->itemWithText("Verwerfen"));
+    app_->waitForLoader();
+    QVERIFY(app_->loader()->error().contains("nicht öffnen"));
+    QVERIFY(app_->session()->isModified());
+}
+
+void TestFiles::fileAlwaysBelongsToTheGame()
+{
+    const QUrl a = file("a.pgn", "1. d4 (1. Ke2) d5 *");
+    app_->drag("e2", "e4");
+    app_->loadFile(a);
+    QVERIFY(app_->session()->isReplacementPending());
+    QVERIFY(app_->session()->file().url.isEmpty());
+    // Another game takes its place, for example from the menu of macOS.
+    app_->session()->newGame();
+    app_->loader()->confirmReplacement();
+    QCOMPARE(moveCount(), 0);
+    QVERIFY(app_->session()->file().url.isEmpty());
+    QCOMPARE(app_->loader()->notice(), "");
+
+    app_->loadFile(a);
+    QCOMPARE(app_->session()->file().url, a);
+    app_->drag("e2", "e4");
+    app_->session()->newGame();
+    QCOMPARE(app_->session()->file().url, a);
+    app_->session()->cancelReplacement();
+    QCOMPARE(app_->session()->file().url, a);
+    app_->session()->newGame();
+    app_->loader()->confirmReplacement();
+    QVERIFY(app_->session()->file().url.isEmpty());
+}
+
+void TestFiles::openQuestionBlocksCommands()
+{
+    auto *commands = app_->item("AppMenuBar")->property("commands").value<QObject *>();
+    const auto enabled = [commands] {
+        QStringList names;
+        for (const char *name : {"newGame", "open", "input", "paste", "example", "save", "saveAs", "quit", "clearRecentGames"}) {
+            if (commands->property(name).value<QObject *>()->property("enabled").toBool())
+                names << name;
+        }
+        return names;
+    };
+    const QUrl url = file("a.pgn", "1. d4 d5 *");
+    app_->loadFile(url);
+    QCOMPARE(enabled().size(), 9);
+    app_->drag("e2", "e4");
+    app_->session()->newGame();
+    QTRY_VERIFY(app_->itemWithText("Verwerfen"));
+    QCOMPARE(enabled(), QStringList());
+    app_->click(app_->itemWithText("Abbrechen"));
+    QTRY_COMPARE(enabled().size(), 9);
+
+    file("a.pgn", "1. c4 *");
+    QTest::keyClick(app_->window(), Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY(app_->itemWithText("Überschreiben"));
+    QCOMPARE(enabled(), QStringList());
+}
+
+// On macOS, a file can arrive at any time.
+void TestFiles::choiceReplacesTheQuestion()
+{
+    app_->drag("e2", "e4");
+    app_->loadFile(file("a.pgn", "1. d4 *"));
+    QTRY_VERIFY(app_->itemWithText("Verwerfen"));
+    app_->loadFile(file("b.pgn", "[White \"Anna\"]\n\n1. c4 *\n\n1. Nf3 Nf6 *"));
+    QTRY_VERIFY(!app_->itemWithText("Verwerfen"));
+    QCOMPARE(app_->loader()->choices()->count(), 2);
+    app_->loader()->choose(1);
+    QTRY_VERIFY(app_->itemWithText("Verwerfen"));
+    app_->click(app_->itemWithText("Verwerfen"));
+    QTRY_COMPARE(moveCount(), 2);
+    QCOMPARE(app_->session()->fileName(), "b.pgn");
 }
 
 void TestFiles::listSurvivesARestart()
@@ -513,6 +791,25 @@ void TestFiles::listIsLimitedAndClearable()
     QVERIFY(recent()->names().isEmpty());
     app_ = std::make_unique<AppWindow>();
     QVERIFY(recent()->names().isEmpty());
+}
+
+void TestFiles::listTellsFilesApart()
+{
+    QDir(folder_->path()).mkpath("x/runde");
+    QDir(folder_->path()).mkpath("y/runde");
+    app_->loadFile(file("x/runde/a.pgn", "1. e4 *"));
+    app_->loadFile(QUrl::fromLocalFile(folder_->path() + "/y/../x/runde/a.pgn"));
+    QCOMPARE(recent()->names(), QStringList("a.pgn (runde)"));
+    app_->loadFile(file("y/runde/a.pgn", "1. d4 *"));
+    app_->loadFile(file("b\nc.pgn", "1. e4 *"));
+    const QString path = QDir(folder_->path()).canonicalPath();
+    QCOMPARE(recent()->names(), QStringList({"b c.pgn (" + QFileInfo(path).fileName() + ")", "a.pgn (" + path + "/y/runde)", "a.pgn (" + path + "/x/runde)"}));
+#ifdef Q_OS_UNIX
+    // A link to a folder is the same place, too.
+    QVERIFY(QFile::link(folder_->filePath("x"), folder_->filePath("link")));
+    app_->loadFile(QUrl::fromLocalFile(folder_->filePath("link/runde/a.pgn")));
+    QCOMPARE(recent()->names().size(), 3);
+#endif
 }
 
 void TestFiles::missingFileIsExplained()
@@ -565,7 +862,7 @@ void TestFiles::onlineGamesCanBeOpenedAgain()
     QCOMPARE(moveCount(), 3);
     QCOMPARE(recent()->names().size(), 1);
     // There is no file to overwrite.
-    QVERIFY(app_->session()->file().isEmpty());
+    QVERIFY(app_->session()->file().url.isEmpty());
 }
 
 int main(int argc, char **argv)

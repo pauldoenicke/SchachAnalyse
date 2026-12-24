@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "game/game_file.h"
 #include "game/running_game.h"
 #include "load/game_choice_model.h"
 #include "sources/game_source.h"
@@ -77,6 +78,9 @@ public:
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void choose(int row);
     Q_INVOKABLE void dismissChoices();
+    // Shows the game that waits for the decision about unsaved moves. If its file has changed since, for example
+    // because the moves were just saved into it, the file is read again.
+    Q_INVOKABLE void confirmReplacement();
     Q_INVOKABLE void dismissMessages();
 
 signals:
@@ -100,7 +104,6 @@ private:
         QString notice;
         BottomSide bottomSide = UnknownSide;
         bool fromSearch = false;
-        QUrl file = {}; // holds nothing but this game
     };
 
     static QString refusal();
@@ -112,7 +115,7 @@ private:
     void useResult(const LoadResult &result);
     void useError(const SourceError &error);
     void useState();
-    void show(core::Game game, NextGame next);
+    void show(core::Game game, GameFile file, NextGame next);
     void setMessages(const QString &error, const QString &notice);
 
     GameSession *session_;
@@ -120,6 +123,7 @@ private:
     RunningGame runningGame_;
     std::unique_ptr<GameSource> source_;
     GameChoiceModel choices_;
+    GameFile choicesFile_;
     QTimer waitTimer_; // counts down the seconds in waitText
     QString error_;
     QString notice_;
@@ -131,7 +135,12 @@ private:
     bool fromNetwork_ = false;
     bool rowOpened_ = false;
     bool usernameGiven_ = false;
-    QUrl file_; // on this device
+    // The file on this device that is being read
+    struct {
+        QUrl url;
+        QByteArray content;
+    } file_;
+    bool replaces_ = false; // The user has already decided about unsaved moves.
     QString link_; // text with the last link, to try again with another name
     QString nextUsername_; // for the moment when the source asks for it
     bool usernameWasWrong_ = false;

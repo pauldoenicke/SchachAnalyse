@@ -52,6 +52,8 @@ set(qml_files
   qml/load/GameChoice.qml
   qml/load/LoadPage.qml
   qml/load/LoadingNotice.qml
+  qml/load/OverwriteQuestion.qml
+  qml/load/QuestionBox.qml
   qml/load/RecentPlayers.qml
   qml/load/UnsavedQuestion.qml
   qml/load/UsernameQuestion.qml
@@ -159,6 +161,7 @@ qt_add_qml_module(SchachAnalyseUi
     src/coach/reason_text.h
     src/coach/summary_text.cpp
     src/coach/summary_text.h
+    src/game/game_file.h
     src/game/game_session.cpp
     src/game/game_session.h
     src/game/move_list_model.cpp
@@ -171,6 +174,8 @@ qt_add_qml_module(SchachAnalyseUi
     src/game/player.h
     src/game/running_game.cpp
     src/game/running_game.h
+    src/load/file_content.cpp
+    src/load/file_content.h
     src/load/file_open_listener.cpp
     src/load/file_open_listener.h
     src/load/game_choice_model.cpp
@@ -183,6 +188,8 @@ qt_add_qml_module(SchachAnalyseUi
     src/load/problem_text.h
     src/load/recent_games.cpp
     src/load/recent_games.h
+    src/load/save_obstacle.cpp
+    src/load/save_obstacle.h
     src/load/source_error_text.cpp
     src/load/source_error_text.h
     src/load/text_encoding.cpp

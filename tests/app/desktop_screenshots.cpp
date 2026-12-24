@@ -8,11 +8,13 @@
 
 namespace {
 
-QUrl write(const QTemporaryDir &folder, const QString &name)
+constexpr char kSpanish[] = "[White \"Anna Beispiel\"]\n[Black \"Bernd Muster\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *";
+
+QUrl write(const QTemporaryDir &folder, const QString &name, const char *content = kSpanish)
 {
     QFile file(folder.filePath(name));
     if (file.open(QIODevice::WriteOnly))
-        file.write("[White \"Anna Beispiel\"]\n[Black \"Bernd Muster\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *");
+        file.write(content);
     return QUrl::fromLocalFile(file.fileName());
 }
 
@@ -71,6 +73,24 @@ void saveDesktop(Album &album)
             app.session()->confirmReplacement();
             QTest::qWait(250);
             QFile::setPermissions(last.toLocalFile(), QFile::ReadOwner | QFile::WriteOwner);
+
+            app.loadFile(last);
+            app.drag("d2", "d4");
+            write(folder, QStringLiteral("Spanische Partie.pgn"), "1. e4 e5 *");
+            QTest::keyClick(app.window(), Qt::Key_S, Qt::ControlModifier);
+            album.save(QStringLiteral("overwrite-changed") + suffix, size);
+            album.setLook(mode, 200);
+            album.save(QStringLiteral("overwrite-changed") + suffix + QStringLiteral("-text200"), size);
+            album.setLook(mode);
+            QTest::keyClick(app.window(), Qt::Key_Escape);
+            app.startOver();
+            write(folder, QStringLiteral("Spanische Partie.pgn"));
+            app.loadFile(write(folder, QStringLiteral("Turnier.pgn"), "[White \"Anna\"]\n\n1. e4 e5 *\n\n1. d4 d5 *"));
+            app.loader()->choose(0);
+            QTest::keyClick(app.window(), Qt::Key_S, Qt::ControlModifier);
+            album.save(QStringLiteral("overwrite-several") + suffix, size);
+            QTest::keyClick(app.window(), Qt::Key_Escape);
+            QTest::qWait(250);
 
             app.openArguments({QStringLiteral("app"), folder.filePath(QStringLiteral("fehlt.pgn"))});
             app.waitForLoader();

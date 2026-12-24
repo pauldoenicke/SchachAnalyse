@@ -56,7 +56,7 @@ ApplicationWindow {
             mayLeave = true;
             close();
         } else {
-            GameSession.confirmReplacement();
+            GameLoader.confirmReplacement();
         }
     }
 
@@ -150,8 +150,8 @@ ApplicationWindow {
         id: actions
 
         // Without a dialog for saving there is still copying.
-        save.enabled: dialogs.canSave
-        blocked: question.visible || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
+        save.enabled: dialogs.canSave && !blocked
+        blocked: question.visible || overwriteQuestion.visible || dialogs.choosing || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
         desktop: root.desktop
         bottomSide: board.flipped ? 1 : 0
         listening: root.shortcutsApply && !root.typing
@@ -210,6 +210,7 @@ ApplicationWindow {
             root.view = "analysis";
             root.wantsOverview = false;
             problem.text = "";
+            overwriteQuestion.close();
         }
         // The move that was chosen has to be visible. While dragging through the graph, it has to stay, though.
         function onPositionChanged() {
@@ -271,6 +272,7 @@ ApplicationWindow {
             else if (question.visible)
                 question.cancelChosen();
         }
+        onOverwriteQuestioned: reason => overwriteQuestion.ask(reason)
         onPiecesImported: reason => {
             appearancePage.importProblem = reason;
             if (!reason)
@@ -298,6 +300,14 @@ ApplicationWindow {
             root.leaving = false;
             GameSession.cancelReplacement();
         }
+    }
+
+    // Above the question about unsaved moves, which stays open if this one is cancelled.
+    OverwriteQuestion {
+        id: overwriteQuestion
+
+        onOverwriteChosen: dialogs.overwrite()
+        onSaveAsChosen: dialogs.saveAs()
     }
 
     Backdrop {

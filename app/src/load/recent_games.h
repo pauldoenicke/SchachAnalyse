@@ -17,7 +17,7 @@ class RecentGames : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    // One line for each game
+    // One line for each game, no two the same
     Q_PROPERTY(QStringList names READ names NOTIFY changed FINAL)
 
 public:

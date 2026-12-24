@@ -7,13 +7,24 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QUrlQuery>
+
+#include <algorithm>
 
 namespace {
 
 constexpr qsizetype kMaxGames = 8;
 const QString kKey = QStringLiteral("load/recentGames");
+
+// The same for every way to write it. Only the folder, because a link keeps its own name.
+QUrl addressOf(const QUrl &file)
+{
+    const QFileInfo info(file.toLocalFile());
+    const QString folder = info.canonicalPath();
+    return folder.isEmpty() ? file : QUrl::fromLocalFile(QDir(folder).filePath(info.fileName()));
+}
 
 // With the name, the game is found even if Chess.com does not tell who played it.
 QUrl addressOf(const GameSummary &game)
@@ -28,15 +39,15 @@ QUrl addressOf(const GameSummary &game)
 RecentGames::RecentGames(GameSession *session, GameLoader *loader, QObject *parent)
     : QObject(parent), loader_(loader), entries_(stored())
 {
-    connect(loader, &GameLoader::fileRead, this, [this](const QUrl &file) { add({file}); });
+    connect(loader, &GameLoader::fileRead, this, [this](const QUrl &file) { add({addressOf(file)}); });
     connect(loader, &GameLoader::onlineGameRead, this, [this](const GameSummary &game) {
         add({addressOf(game), tr("%1 – %2, %3", "White, Black, date")
                                   .arg(game.white.name, game.black.name, dateText(game.endTime.toLocalTime().date()))});
     });
     // Saving under a new name as well
     connect(session, &GameSession::fileChanged, this, [this, session] {
-        if (!session->file().isEmpty())
-            add({session->file()});
+        if (!session->file().url.isEmpty())
+            add({addressOf(session->file().url)});
     });
 }
 
@@ -55,11 +66,16 @@ QStringList RecentGames::names() const
             continue;
         }
         const QFileInfo file(entry.address.toLocalFile());
+        const auto alike = std::ranges::count_if(entries_, [&file](const Entry &other) {
+            const QFileInfo otherFile(other.address.toLocalFile());
+            return otherFile.fileName() == file.fileName() && otherFile.dir().dirName() == file.dir().dirName();
+        });
         const QString folder = file.dir().dirName();
-        names << tr("%1 (%2)", "name of a file, name of its folder")
-                     .arg(file.fileName(), folder.isEmpty() ? QDir::toNativeSeparators(file.path()) : folder);
+        names << tr("%1 (%2)", "name of a file, its folder")
+                     .arg(file.fileName(), alike > 1 || folder.isEmpty() ? QDir::toNativeSeparators(file.path()) : folder);
     }
-    return names;
+    // A name can contain line breaks.
+    return names.replaceInStrings(QRegularExpression(QStringLiteral("[\\x00-\\x1f]")), QStringLiteral(" "));
 }
 
 void RecentGames::refresh()
