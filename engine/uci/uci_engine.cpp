@@ -49,6 +49,15 @@ void UciEngine::start()
     setStarting();
 }
 
+void UciEngine::discard()
+{
+    close();
+    // Also those that have failed before and have not ended yet
+    for (UciChannel *channel : findChildren<UciChannel *>(Qt::FindDirectChildrenOnly))
+        channel->setParent(parent());
+    Engine::discard();
+}
+
 void UciEngine::beginSearch(SearchId search, const Position &position, const SearchLimit &limit)
 {
     m_pending = Request{search, position, limit};
@@ -152,8 +161,9 @@ void UciEngine::handleClosed(const EngineError &error)
 
 void UciEngine::handleTimeout()
 {
-    // With a time limit the search ends on its own. If it does not, it still gets a "stop".
-    if (m_phase == Phase::Searching)
+    // With a limit the search ends on its own. If it does not do so in time, it still gets a "stop".
+    // That is no use for a number of nodes, because the result would be a different one.
+    if (m_phase == Phase::Searching && m_stopsAtDeadline)
         sendStop();
     else
         failNotResponding();
@@ -179,6 +189,8 @@ void UciEngine::startPending()
     sendOptions();
     m_collector = AnalysisCollector(request.position, m_sentOptions->multiPv);
 
+    if (request.limit.nodes)
+        send(QStringLiteral("ucinewgame"));
     QString position = QStringLiteral("position fen ") + request.position.fen;
     if (!request.position.moves.isEmpty())
         position += QStringLiteral(" moves ") + request.position.moves.join(u' ');
@@ -186,6 +198,12 @@ void UciEngine::startPending()
 
     QString go = QStringLiteral("go depth %1")
                      .arg(std::clamp(request.limit.depth.value_or(maximumDepth), 1, maximumDepth));
+    m_stopsAtDeadline = request.limit.time.has_value();
+    if (request.limit.nodes) {
+        const quint64 nodes = qMax<quint64>(1, *request.limit.nodes);
+        go += QStringLiteral(" nodes %1").arg(nodes);
+        m_deadline.start(std::chrono::seconds(nodes / m_settings.slowestNodesPerSecond) + m_settings.replyTimeout);
+    }
     if (request.limit.time) {
         const qint64 time = qMax<qint64>(1, request.limit.time->count());
         go += QStringLiteral(" movetime %1").arg(time);

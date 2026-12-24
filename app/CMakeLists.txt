@@ -86,6 +86,8 @@ qt_add_qml_module(SchachAnalyseUi
     src/analysis/analysis_level.h
     src/analysis/analysis_settings.cpp
     src/analysis/analysis_settings.h
+    src/analysis/analyzer_pool.cpp
+    src/analysis/analyzer_pool.h
     src/analysis/engine_error_text.cpp
     src/analysis/engine_error_text.h
     src/analysis/engine_provider.h

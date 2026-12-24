@@ -18,15 +18,13 @@ Analysis shortened(Analysis analysis)
 
 } // namespace
 
-PositionAnalyzer::PositionAnalyzer(EngineFactory createEngine, AnalysisCache cache, QObject *parent)
-    : QObject(parent), createEngine_(std::move(createEngine)), cache_(std::move(cache))
+PositionAnalyzer::PositionAnalyzer(EngineFactory createEngine, AnalysisCache *cache, QObject *parent)
+    : QObject(parent), createEngine_(std::move(createEngine)), cache_(cache)
 {
 }
 
 void PositionAnalyzer::analyze(const Position &position, const SearchSettings &settings)
 {
-    if (locked_)
-        return;
     request_ = Request{position, settings, ++lastRequest_};
     restarts_ = 0;
     search_ = 0;
@@ -67,28 +65,21 @@ void PositionAnalyzer::cancel()
         engine_->stop();
 }
 
-void PositionAnalyzer::setLocked(bool locked)
-{
-    locked_ = locked;
-    if (locked)
-        discardEngine();
-}
-
 void PositionAnalyzer::discardEngine()
 {
     cancel();
     if (engine_) {
         engine_->disconnect(this);
-        // Its own signal may have led here.
-        engine_.release()->deleteLater();
+        engine_->setParent(this);
+        engine_.release()->discard();
     }
 }
 
-std::optional<Analysis> PositionAnalyzer::remembered(const Position &position, const SearchSettings &settings)
+std::optional<Analysis> PositionAnalyzer::remembered(const Position &position, const SearchSettings &settings) const
 {
-    if (locked_ || !engine_ || (engine_->state() != Engine::State::Ready && engine_->state() != Engine::State::Searching))
+    if (!engine_ || (engine_->state() != Engine::State::Ready && engine_->state() != Engine::State::Searching))
         return std::nullopt;
-    return cache_.find(cacheKey(position, settings));
+    return cache_->find(cacheKey(position, settings));
 }
 
 QByteArray PositionAnalyzer::cacheKey(const Position &position, const SearchSettings &settings) const
@@ -117,7 +108,10 @@ void PositionAnalyzer::handleState(Engine::State state)
     if (!request_ || !engine_ || engine_->state() != state)
         return;
     if (state == Engine::State::Ready && search_ == 0) {
-        begin();
+        emit started();
+        // Whoever receives that may already have asked for something else.
+        if (request_ && search_ == 0)
+            begin();
     } else if (state == Engine::State::Failed) {
         search_ = 0;
         const EngineError error = engine_->error();
@@ -139,7 +133,9 @@ void PositionAnalyzer::finish(const Analysis &analysis)
         return;
     }
     const Request request = *std::exchange(request_, std::nullopt);
-    cache_.store(cacheKey(request.position, request.settings), analysis);
+    // If the time was up before, the result depends on how many threads were left over.
+    if (analysis.depth >= request.settings.limit.depth.value_or(0))
+        cache_->store(cacheKey(request.position, request.settings), analysis);
     emit finished(analysis);
 }
 

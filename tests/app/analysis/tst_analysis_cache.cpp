@@ -71,6 +71,7 @@ void TestAnalysisCache::separatesSettings()
     QVERIFY(key != AnalysisCache::key({"Stockfish", "20"}, {.depth = 16, .time = 1s}, 2, {}));
     QVERIFY(key != AnalysisCache::key({"Stockfish", "19"}, {.depth = 17, .time = 1s}, 2, {}));
     QVERIFY(key != AnalysisCache::key({"Stockfish", "19"}, {.depth = 16, .time = 2s}, 2, {}));
+    QVERIFY(key != AnalysisCache::key({"Stockfish", "19"}, {.depth = 16, .time = 1s, .nodes = 1000}, 2, {}));
     QVERIFY(key != AnalysisCache::key({"Stockfish", "19"}, {.depth = 16, .time = 1s}, 3, {}));
     QVERIFY(key != AnalysisCache::key({"Stockfish", "19"}, {.depth = 16, .time = 1s}, 2, {.moves = {"e2e4"}}));
 }

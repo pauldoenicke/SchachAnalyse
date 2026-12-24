@@ -14,6 +14,8 @@ struct UciSettings {
     std::chrono::milliseconds startTimeout{30'000};
     // How long the engine may stay silent after "isready" and "stop".
     std::chrono::milliseconds replyTimeout{10'000};
+    // A search with a number of nodes that is slower than this hangs. Even phones are many times faster.
+    quint64 slowestNodesPerSecond = 5'000;
     // Upper bound in case the engine reports more than the system can provide.
     int maximumHashMb = std::numeric_limits<int>::max();
 };
@@ -31,6 +33,7 @@ public:
     ~UciEngine() override;
 
     void start() override;
+    void discard() override;
 
 protected:
     void beginSearch(SearchId search, const Position &position, const SearchLimit &limit) override;
@@ -71,7 +74,8 @@ private:
     std::optional<EngineOptions> m_sentOptions;
     QString m_rejection;
 
-    QTimer m_deadline; // for the start, the end after "stop" and searches with a time limit
+    bool m_stopsAtDeadline = false; // Otherwise a running search has failed then.
+    QTimer m_deadline; // for the start, the end after "stop" and searches with a limit
     QTimer m_pingTimer; // detects a hanging engine even during an unlimited search
     bool m_awaitsReply = false;
 };

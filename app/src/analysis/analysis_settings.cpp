@@ -53,9 +53,14 @@ void AnalysisSettings::setEngine(const QString &id)
     emit engineChanged();
 }
 
+int AnalysisSettings::gameEngines() const
+{
+    return ::gameEngines({.threads = values_.threads, .hashMb = values_.memory});
+}
+
 QList<int> AnalysisSettings::lineCounts() const
 {
-    const OptionRange range = offeredLimits().multiPv;
+    const OptionRange range = provider_.limits.multiPv;
     QList<int> counts;
     for (int count = range.minimum; count <= range.maximum; ++count)
         counts << count;
@@ -64,7 +69,7 @@ QList<int> AnalysisSettings::lineCounts() const
 
 QList<int> AnalysisSettings::threadChoices() const
 {
-    const OptionRange range = offeredLimits().threads;
+    const OptionRange range = provider_.limits.threads;
     QList<int> choices;
     for (const int threads : {1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64}) {
         if (threads <= range.maximum)
@@ -75,7 +80,7 @@ QList<int> AnalysisSettings::threadChoices() const
 
 QList<int> AnalysisSettings::memoryChoices() const
 {
-    const OptionRange range = offeredLimits().hashMb;
+    const OptionRange range = provider_.limits.hashMb;
     QList<int> choices;
     for (int megabytes = range.minimum; megabytes <= range.maximum; megabytes *= 2)
         choices << megabytes;

@@ -161,11 +161,15 @@ void StockfishRunner::search(Engine::SearchId search, const Position &position,
         return;
     }
 
+    if (limit.nodes)
+        m_stockfish->search_clear();
     m_running = search;
     m_collector = AnalysisCollector(position, options.multiPv);
     Stockfish::Search::LimitsType limits;
     limits.startTime = Stockfish::now();
     limits.depth = std::clamp(limit.depth.value_or(maximumDepth), 1, maximumDepth);
+    if (limit.nodes)
+        limits.nodes = qMax<quint64>(1, *limit.nodes);
     if (limit.time)
         limits.movetime = qMax<qint64>(1, limit.time->count());
     m_stockfish->go(limits);

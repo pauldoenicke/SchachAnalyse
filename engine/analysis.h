@@ -15,11 +15,15 @@ struct Position {
     QStringList moves = {};
 };
 
-// Without values the engine searches until stop() or the next search ends it. If both are set,
+// Without values the engine searches until stop() or the next search ends it. If several are set,
 // whichever is reached first applies.
 struct SearchLimit {
     std::optional<int> depth = {};
     std::optional<std::chrono::milliseconds> time = {};
+    // Before such a search the engine forgets everything from earlier ones. With one thread and
+    // without a time, the result then depends only on the position, the hash size, the number of
+    // variations and the version of the engine, not on the device or its load.
+    std::optional<quint64> nodes = {};
 };
 
 // All scores are from White's point of view, no matter who is to move.

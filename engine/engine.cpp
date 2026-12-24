@@ -19,6 +19,12 @@ Engine::State Engine::state() const
     return m_base == State::Ready && m_search ? State::Searching : m_base;
 }
 
+void Engine::discard()
+{
+    disconnect();
+    deleteLater();
+}
+
 Engine::SearchId Engine::analyze(const Position &position, const SearchLimit &limit)
 {
     const bool replacesSearch = m_search != 0;

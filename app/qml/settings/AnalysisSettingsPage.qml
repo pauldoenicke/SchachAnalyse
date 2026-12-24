@@ -131,6 +131,12 @@ ScrollPage {
         unit: qsTr("%1 MB")
         onChosen: value => AnalysisSettings.memory = value
     }
+    Hint {
+        text: (AnalysisSettings.gameEngines > 1
+               ? qsTr("Damit bewertet die Analyse %1 Stellungen der Partie gleichzeitig.").arg(AnalysisSettings.gameEngines)
+               : qsTr("Damit bewertet die Analyse eine Stellung der Partie nach der anderen."))
+            + " " + qsTr("Das Ergebnis der Partie bleibt gleich, nur die Dauer ändert sich.")
+    }
 
     AppButton {
         Layout.fillWidth: true

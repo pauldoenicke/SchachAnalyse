@@ -31,6 +31,8 @@ class AnalysisSettings : public QObject
     Q_PROPERTY(int threads READ threads WRITE setThreads NOTIFY changed FINAL)
     // In megabytes
     Q_PROPERTY(int memory READ memory WRITE setMemory NOTIFY changed FINAL)
+    // How many positions of a game are searched at the same time. Follows from threads and memory.
+    Q_PROPERTY(int gameEngines READ gameEngines NOTIFY changed FINAL)
     Q_PROPERTY(QString engine READ engine WRITE setEngine NOTIFY engineChanged FINAL)
     Q_PROPERTY(QList<int> lineCounts READ lineCounts CONSTANT FINAL)
     Q_PROPERTY(QList<int> threadChoices READ threadChoices CONSTANT FINAL)
@@ -52,6 +54,7 @@ public:
     void setThreads(int threads) { change(&Values::threads, threads); }
     int memory() const { return values_.memory; }
     void setMemory(int megabytes) { change(&Values::memory, megabytes); }
+    int gameEngines() const;
     QString engine() const { return engine_; }
     void setEngine(const QString &id);
 

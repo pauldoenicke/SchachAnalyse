@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The whole way from PGN to accuracy with the real Stockfish. Its values differ a little from run to run, so
-// only results with a clear margin are checked.
+// The whole way from PGN to accuracy with the real Stockfish. The result is the same on every device, so it is
+// checked exactly. It changes with another version of Stockfish or another number of nodes.
 #include "analysis_setup.h"
 
 #include <QFile>
@@ -12,6 +12,10 @@ class TestOperaGame : public QObject
 
 private slots:
     void analyzesOperaGame();
+    void isTheSameEverywhere();
+
+private:
+    std::unique_ptr<AnalysisSetup> setup_;
 };
 
 void TestOperaGame::analyzesOperaGame()
@@ -19,12 +23,14 @@ void TestOperaGame::analyzesOperaGame()
     QStandardPaths::setTestModeEnabled(true);
     QFile file(":/games/opera.pgn");
     QVERIFY(file.open(QIODevice::ReadOnly));
-    AnalysisSetup setup(STOCKFISH_PROGRAM);
+    setup_ = std::make_unique<AnalysisSetup>(STOCKFISH_PROGRAM);
+    AnalysisSetup &setup = *setup_;
+    setup.useEngines(2);
     setup.analysis.setLevel(GameAnalysis::Fast);
     setup.session.setGame(gameFromPgn(file.readAll()));
     setup.analysis.start();
     QVERIFY(setup.waitFor(GameAnalysis::Finished, 60'000));
-    QCOMPARE(setup.starts, 1);
+    QCOMPARE(setup.starts, 2);
 
     const auto classOf = [&](int move, bool white) { return setup.move(2 * move - (white ? 1 : 0)).moveClass; };
     QCOMPARE(classOf(1, true), MoveEvaluation::Theory);
@@ -45,6 +51,19 @@ void TestOperaGame::analyzesOperaGame()
     QVERIFY(setup.analysis.blackAccuracy() < setup.analysis.whiteAccuracy() - 5);
     setup.session.goToEnd();
     QVERIFY(QTest::qWaitFor([&] { return setup.analysis.openingCode() == "C41"; }));
+}
+
+void TestOperaGame::isTheSameEverywhere()
+{
+    // One letter for each class, in the order of the enum: theory, brilliant, great, best, excellent, good,
+    // inaccuracy, mistake, miss, blunder
+    const QString letters = "TBGbegimMX";
+    QString classes;
+    for (int row = 1; row < setup_->analysis.positionCount(); ++row)
+        classes += letters.at(setup_->move(row).moveClass);
+    QCOMPARE(classes, "TTTTTTTibbemGbgbbmBibebebeGebbBbb");
+    QCOMPARE(QString::number(setup_->analysis.whiteAccuracy(), 'f', 6), "87.548235");
+    QCOMPARE(QString::number(setup_->analysis.blackAccuracy(), 'f', 6), "72.781415");
 }
 
 QTEST_GUILESS_MAIN(TestOperaGame)

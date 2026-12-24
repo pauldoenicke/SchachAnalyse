@@ -24,7 +24,7 @@ void replyInfo(const string &score = "cp 30")
     reply("info depth " + std::to_string(searches) + " seldepth 5 multipv 1 score " + score
           + " nodes 1000 nps 50000 time 20 pv e2e4 e7e5");
     if (twoVariations)
-        reply("info depth " + std::to_string(searches) + " multipv 2 score cp -10 pv d2d4 d7d5");
+        reply("info depth " + std::to_string(searches) + " multipv 2 score cp -10 nodes 1000 nps 50000 pv d2d4 d7d5");
 }
 
 [[noreturn]] void hang()
@@ -104,8 +104,9 @@ int main(int argc, char *argv[])
                 std::cout << "info depth 99 score cp 1 pv e2e4" << std::flush;
                 std::_Exit(42);
             }
-            // With a time limit the search ends on its own, otherwise only with "stop".
-            if (line.find("movetime") != string::npos && mode != "ignores-time") {
+            // With a limit for time or nodes the search ends on its own, otherwise only with "stop".
+            const bool limited = line.find("movetime") != string::npos || line.find("nodes") != string::npos;
+            if (limited && mode != "ignores-time") {
                 reply("bestmove e2e4 ponder e7e5");
                 searching = false;
             }

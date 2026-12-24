@@ -15,6 +15,19 @@ int centipawns(const Analysis &analysis)
     return std::get<Centipawns>(analysis.variations.constFirst().score).value;
 }
 
+// Everything except for the speed
+QString text(const Analysis &analysis)
+{
+    QStringList parts{QString::number(analysis.depth), QString::number(analysis.nodes)};
+    for (const Variation &variation : analysis.variations) {
+        const Mate *mate = std::get_if<Mate>(&variation.score);
+        parts << (mate ? QStringLiteral("mate %1").arg(mate->moves)
+                       : QString::number(std::get<Centipawns>(variation.score).value));
+        parts << variation.moves.join(' ');
+    }
+    return parts.join('|');
+}
+
 // One side is a queen up, with either side to move.
 const QString whiteWinsWhiteToMove = QStringLiteral("4k3/pppp4/8/8/8/8/PPPP4/3QK3 w - - 0 1");
 const QString whiteWinsBlackToMove = QStringLiteral("4k3/pppp4/8/8/8/8/PPPP4/3QK3 b - - 0 1");
@@ -43,6 +56,8 @@ private slots:
     void returnsSeveralVariations();
     void returnsFewerVariationsThanAsked();
     void respectsTime();
+    void repeatsResults();
+    void agreesOnEveryDevice();
     void stops();
     void stopsWhileSearchBegins();
     void replacesSearches();
@@ -215,6 +230,47 @@ void TestStockfish::respectsTime()
     QVERIFY(m_log->waitForEnd());
     QCOMPARE(m_log->results.size(), 1);
     QVERIFY2(timer.elapsed() >= 250 && timer.elapsed() < 5000, qPrintable(QString::number(timer.elapsed())));
+}
+
+// With a number of nodes, nothing from earlier searches may have an influence.
+void TestStockfish::repeatsResults()
+{
+    const Position position{"r1bqkb1r/pp1npppp/2p2n2/6N1/3P4/8/PPP2PPP/R1BQKBNR w KQkq - 4 6", {}};
+    const auto search = [&] {
+        const qsizetype before = m_log->results.size();
+        m_engine->setOptions({.multiPv = 2});
+        m_engine->analyze(position, {.nodes = 50'000});
+        return m_log->waitForEnd(int(before) + 1) ? text(m_log->results.constLast().analysis) : QString();
+    };
+    const QString first = search();
+    QVERIFY(!first.isEmpty());
+
+    // The same position, so that its results are still in the hash, and other options
+    m_engine->setOptions({.hashMb = 32, .multiPv = 1});
+    m_engine->analyze(position, {.depth = 14});
+    QVERIFY(m_log->waitForEnd(2));
+    QCOMPARE(search(), first);
+    // In the middle of a search
+    m_engine->analyze({});
+    QTest::qWait(50);
+    QCOMPARE(search(), first);
+    m_engine = createRealStockfish();
+    m_log = std::make_unique<SearchLog>(m_engine.get());
+    m_engine->start();
+    QCOMPARE(search(), first);
+}
+
+// The numbers must be the same for every processor and as program, library and WebAssembly. They only change
+// with the version of Stockfish. Its small variant for the browser has another network.
+void TestStockfish::agreesOnEveryDevice()
+{
+    m_engine->setOptions({.multiPv = 2});
+    m_engine->analyze({"r2q1rk1/pp3ppp/2n1bn2/2bp2B1/3N4/2N5/PPP1BPPP/R2Q1RK1 w - - 0 11", {}}, {.nodes = 100'000});
+    QVERIFY(m_log->waitForEnd());
+    if (m_engine->identity().version.contains("Lite"))
+        QSKIP("Another network");
+    QCOMPARE(text(m_log->results.constFirst().analysis),
+             "13|100072|-3|d4e6 f7e6 g1h1 d8d6 f2f3 a7a6 f3f4 c6d4|-4|d4b3");
 }
 
 void TestStockfish::stops()
