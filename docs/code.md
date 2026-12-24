@@ -390,10 +390,10 @@ TextGuestExchange texts;
 GuestPairing pairing(createWebRtcLink(Side::Guest), texts);
 connect(&texts, &TextGuestExchange::answerReady, this, &Window::showAnswer); // to copy
 connect(&pairing, &GuestPairing::invited, this, [&](const QByteArray &secret) {
-    if (!participant)
+    if (!participant) // Every further one is for the same room.
         participant.emplace([&] { return pairing.dial(); }, Access{secret}, readAppStatus, time);
 });
-pairing.start();
+pairing.start(); // or start(access.secret) to come back after a restart of the app
 showTextProblem(texts.enterInvitation(pastedText));
 ```
 
@@ -474,7 +474,11 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `connections/data/`, `connections/exchange/` | Offers, answers and texts: every field out of range, cut off, exchanged, changed at random with a fixed seed, surrounded by other text, expired |
 | `connections/pairing/` | Course of a pairing with an invented link: loss, return with old and new data, every failure. Splitting of messages |
 | `connections/webrtc/tst_link.cpp` | Two real links over 127.0.0.1: order, large messages, wrong certificate and password, limits, closing and destroying at any moment |
-| `connections/webrtc/tst_room.cpp` | A whole game with `RoomHost`, two participants and texts, and a game that goes on after a loss |
+| `connections/webrtc/tst_native_link.cpp` | Limits for waiting messages in both directions, settings of Mbed TLS |
+| `connections/webrtc/tst_missing_certificate.cpp` | A guest without a certificate stays outside. Replaces a function of Mbed TLS with an option of the linker, so only on Linux |
+| `connections/webrtc/tst_broken_handshake.cpp` | A guest that disappears during the handshake and comes back. Also only on Linux |
+| `connections/webrtc/browser_link_test.mjs` | `browser_link.js` with an invented WebRTC in Node.js. Left out if Node.js is missing |
+| `connections/webrtc/tst_room.cpp` | A whole game with `RoomHost`, two participants and texts, a game that goes on after a loss, and an invitation of a stranger in between |
 | `connections/webrtc/tst_session_description.cpp`, `connections/local/` | Session descriptions, choice of the addresses, connection within the app |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 

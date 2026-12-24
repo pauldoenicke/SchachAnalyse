@@ -59,6 +59,7 @@ private:
     bool m_isOpen = false;
     bool m_isSearching = false; // The current attempt knows the remote side.
     QTimer m_gathering;
+    QTimer m_handshake;
     QTimer m_retry;
 
     // The current attempt

@@ -44,18 +44,22 @@ class TextGuestExchange : public GuestExchange
 public:
     using GuestExchange::GuestExchange;
 
-    // Another invitation can be entered at any time, as long as there is no connection.
+    // Another invitation of the same room can be entered at any time, as long as there is no connection. For another
+    // room, the guest needs a new pairing and a new exchange.
     std::optional<TextProblem> enterInvitation(const QString &text);
 
-    void fetch() override;
+    void fetch(const QByteArray &secret) override;
     void reply(const Answer &answer) override;
     void cancel() override;
 
 signals:
     void answerReady(const QString &text);
+    // Only a hint, because the clock of this device may be wrong. The invitation is used anyway.
+    void invitationSeemsExpired();
 
 private:
     bool m_isWaiting = false;
+    QByteArray m_secret; // of the room, once it is known
     int m_run = 0;
     QDateTime m_expires;
 };

@@ -18,7 +18,9 @@ constexpr QByteArrayView kMark = "ChessRoom";
 constexpr qsizetype kLengthDigits = 2;
 constexpr qsizetype kChecksumSize = 4;
 constexpr qsizetype kTimeSize = 4;
-constexpr qsizetype kLongestInput = 100'000; // Nobody pastes more by intention.
+// Nobody pastes more by intention. Every mark costs time.
+constexpr qsizetype kLongestInput = 100'000;
+constexpr int kMostMarks = 20;
 
 QByteArray checksum(const QByteArray &content)
 {
@@ -83,7 +85,8 @@ std::variant<TextContent<Data>, TextProblem> readText(const QString &text,
     characters.removeIf([](char c) { return base62Digit(c) < 0; });
 
     std::optional<TextProblem> problem;
-    for (qsizetype mark = characters.indexOf(kMark); mark >= 0; mark = characters.indexOf(kMark, mark + 1)) {
+    qsizetype mark = characters.indexOf(kMark);
+    for (int i = 0; i < kMostMarks && mark >= 0; ++i, mark = characters.indexOf(kMark, mark + 1)) {
         const std::variant<Envelope, TextProblem> result
             = openEnvelope(QByteArrayView(characters).sliced(mark + kMark.size()));
         if (const Envelope *envelope = std::get_if<Envelope>(&result)) {

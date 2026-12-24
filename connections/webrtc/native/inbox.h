@@ -18,6 +18,7 @@ class Inbox
 public:
     enum class State {
         Gathered, // knows all of its addresses
+        Found, // a way to the other side, the handshake begins
         Opened,
         Closed, // also if this side is too slow for the other one
     };

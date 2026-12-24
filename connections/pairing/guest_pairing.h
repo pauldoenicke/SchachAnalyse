@@ -28,8 +28,10 @@ public:
                  QObject *parent = nullptr);
     ~GuestPairing() override;
 
-    // Waits for the first offer.
-    void start();
+    // Waits for the first offer. From then on, this object belongs to one room and ignores offers of any other,
+    // because the player would lose the seat and tell a stranger the secrets of the room. Whoever comes back to a room
+    // after a restart of the app gives its secret.
+    void start(const QByteArray &secret = {});
     // For room::Dial, after invited(). Opens as soon as there is a way to the host. Every further call after a loss
     // tries again with the known data and also accepts new ones.
     std::unique_ptr<room::Connection> dial();
@@ -50,7 +52,9 @@ private:
     GuestExchange &m_exchange;
     const PairingLimits m_limits;
     QTimer m_connecting;
+    QByteArray m_secret; // of the room, once it is known
     QByteArray m_offer; // offerId() of the offer that still needs an answer
+    bool m_knowsHost = false; // There was an offer.
     bool m_isRunning = false; // looks for a way or has found one
     QPointer<LinkConnection> m_connection; // the last one from dial(), belongs to the caller
 };

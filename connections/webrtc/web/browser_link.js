@@ -72,12 +72,13 @@ Module["schachanalyseCreateLink"] = function (settings, onEvent) {
       certificates,
     });
     peer = created;
+    const loseThis = () => peer === created && lose();
     created.onconnectionstatechange = () => {
       if (created.connectionState === "failed" && isOpen)
-        lose();
+        loseThis();
     };
     // Both sides only use the one that they have agreed on.
-    created.ondatachannel = lose;
+    created.ondatachannel = loseThis;
     channel = created.createDataChannel("room", { negotiated: true, id: settings.channel });
     channel.binaryType = "arraybuffer";
     channel.onopen = () => {
@@ -85,9 +86,9 @@ Module["schachanalyseCreateLink"] = function (settings, onEvent) {
       clearInterval(retry);
       onEvent("opened");
     };
-    channel.onclose = lose;
+    channel.onclose = loseThis;
     channel.onmessage = (event) =>
-      event.data instanceof ArrayBuffer ? onEvent("received", new Uint8Array(event.data)) : lose();
+      event.data instanceof ArrayBuffer ? onEvent("received", new Uint8Array(event.data)) : loseThis();
 
     if (settings.isHost) {
       await created.setLocalDescription(await created.createOffer());
@@ -122,7 +123,9 @@ Module["schachanalyseCreateLink"] = function (settings, onEvent) {
       if (!isOpen || channel.readyState !== "open")
         return true; // "closed" follows.
       if (channel.bufferedAmount + bytes.length > settings.largestBacklog) {
-        setTimeout(lose);
+        // By then, the link may have started again.
+        const current = peer;
+        setTimeout(() => peer === current && lose());
         return false;
       }
       channel.send(bytes);

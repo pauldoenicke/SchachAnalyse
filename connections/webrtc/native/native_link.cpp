@@ -58,6 +58,11 @@ NativeLink::NativeLink(Side side, const WebRtcSettings &settings)
     prepareLibrary();
     m_gathering.setSingleShot(true);
     connect(&m_gathering, &QTimer::timeout, this, &NativeLink::describe);
+    m_handshake.setSingleShot(true);
+    connect(&m_handshake, &QTimer::timeout, this, [this] {
+        endAttempt();
+        retryLater();
+    });
     m_retry.setSingleShot(true);
     connect(&m_retry, &QTimer::timeout, this, &NativeLink::beginAttempt);
 }
@@ -128,6 +133,10 @@ void NativeLink::beginAttempt()
             if (state == State::Disconnected || state == State::Failed || state == State::Closed)
                 inbox->add(Inbox::State::Closed);
         });
+        m_peer->onIceStateChange([inbox = m_inbox](rtc::PeerConnection::IceState state) {
+            if (state == rtc::PeerConnection::IceState::Connected)
+                inbox->add(Inbox::State::Found);
+        });
         // Both sides only use the one that they have agreed on.
         m_peer->onDataChannel([inbox = m_inbox](const std::shared_ptr<rtc::DataChannel> &) {
             inbox->add(Inbox::State::Closed);
@@ -173,6 +182,7 @@ void NativeLink::connectToRemote()
 
 void NativeLink::endAttempt()
 {
+    m_handshake.stop();
     if (m_inbox)
         m_inbox->close();
     m_inbox.reset();
@@ -214,7 +224,11 @@ void NativeLink::handle(Inbox::State state)
     case Inbox::State::Gathered:
         describe();
         break;
+    case Inbox::State::Found:
+        m_handshake.start(m_settings.handshake);
+        break;
     case Inbox::State::Opened:
+        m_handshake.stop();
         if (!isRightPeer()) {
             endAttempt();
             retryLater();

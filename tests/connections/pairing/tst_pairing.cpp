@@ -91,7 +91,8 @@ struct GuestApp
 // A host and a guest that are connected
 struct ConnectedApps
 {
-    explicit ConnectedApps(const PairingLimits &hostLimits = {}) : host(exchange.host, hostLimits)
+    explicit ConnectedApps(const PairingLimits &hostLimits = {}, const PairingLimits &guestLimits = {})
+        : host(exchange.host, hostLimits), guest(exchange.guest, guestLimits)
     {
         guest.pairing.start();
         host.pairing.invite();
@@ -107,7 +108,7 @@ struct ConnectedApps
 
     DirectExchange exchange;
     HostApp host;
-    GuestApp guest{exchange.guest};
+    GuestApp guest;
 };
 
 } // namespace
@@ -307,7 +308,7 @@ private slots:
         QVERIFY(!guest.link->isRunning);
     }
 
-    // Before the first connection, the host stops. Afterwards, the guest can always come back with the known data.
+    // Neither a missing network nor a failed search ends the wait for a guest who may come back.
     void hostKeepsWaitingForItsGuest()
     {
         ConnectedApps room({.connecting = 1ms, .networkRetry = 1ms});
@@ -315,13 +316,80 @@ private slots:
         emit room.host.link->closed();
         emit room.host.link->failed(PairingProblem::NoNetwork);
         QTRY_COMPARE(room.host.link->starts, 3);
-        QCOMPARE(failed.size(), 0);
         emit room.host.link->described(peer("host"));
-        emit room.exchange.host.failed(PairingProblem::Expired);
-        QCOMPARE(failed.size(), 1);
-        QVERIFY(room.host.link->isRunning);
+        const int offers = room.exchange.offers;
+        emit room.exchange.host.answered({{}, peer("moved")});
+        QTRY_COMPARE(room.host.link->starts, 4);
+        emit room.host.link->described(peer("host"));
+        QCOMPARE(room.exchange.offers, offers + 1);
+        QCOMPARE(failed.size(), 0);
         emit room.host.link->opened();
         QCOMPARE(room.host.arrivals, 2);
+    }
+
+    // Nobody may have to delete the pairing to stop the requests to the STUN server.
+    void waitingEndsForBoth()
+    {
+        ConnectedApps room({.exchange = 20ms, .networkRetry = 1ms}, {.exchange = 20ms});
+        QSignalSpy hostFailed(&room.host.pairing, &HostPairing::failed);
+        QSignalSpy guestFailed(&room.guest.pairing, &GuestPairing::failed);
+        room.exchange.works = false;
+        emit room.host.link->closed();
+        emit room.host.link->described(peer("host"));
+        emit room.guest.link->closed();
+        room.guest.connection = room.guest.pairing.dial();
+        QVERIFY(room.guest.link->isRunning);
+        QTRY_COMPARE(hostFailed.size(), 1);
+        QCOMPARE(hostFailed[0][0].value<PairingProblem>(), PairingProblem::Expired);
+        QTRY_COMPARE(guestFailed.size(), 1);
+        QVERIFY(!room.host.link->isRunning);
+        QVERIFY(!room.guest.link->isRunning);
+
+        // The exchange may be the first one to notice.
+        room.host.pairing.invite();
+        emit room.host.link->opened();
+        emit room.host.link->closed();
+        emit room.exchange.host.failed(PairingProblem::Expired);
+        QVERIFY(!room.host.link->isRunning);
+        const int starts = room.host.link->starts;
+        QTest::qWait(40);
+        QCOMPARE(room.host.link->starts, starts);
+        QCOMPARE(hostFailed.size(), 2);
+    }
+
+    // Otherwise the stranger would get the secrets of the room, and the game would be over.
+    void offerOfAnotherRoomIsIgnored()
+    {
+        ConnectedApps room;
+        QSignalSpy invited(&room.guest.pairing, &GuestPairing::invited);
+        emit room.guest.link->closed();
+        room.guest.connection = room.guest.pairing.dial();
+        const int starts = room.guest.link->starts;
+        Offer other{exampleOffer().secret, peer("stranger")};
+        other.secret.fill('0');
+        emit room.exchange.guest.offered(other);
+        QCOMPARE(room.guest.link->remote, peer("host"));
+        QCOMPARE(room.guest.link->starts, starts);
+        QCOMPARE(invited.size(), 0);
+    }
+
+    // After a restart of the app, the room is known, but not the way to its host.
+    void guestComesBackAfterARestart()
+    {
+        DirectExchange exchange;
+        HostApp host(exchange.host);
+        GuestApp guest(exchange.guest);
+        guest.pairing.start(exampleOffer().secret);
+        const std::unique_ptr<Connection> connection = guest.pairing.dial();
+        QVERIFY(!guest.link->isRunning);
+        Offer other{exampleOffer().secret, peer("stranger")};
+        other.secret.fill('0');
+        emit exchange.guest.offered(other);
+        QVERIFY(!guest.link->isRunning);
+        host.pairing.invite();
+        emit host.link->described(peer("host"));
+        QTRY_COMPARE(guest.link->remote, peer("host"));
+        QVERIFY(guest.link->isRunning);
     }
 
     void newInvitationEndsTheConnection()

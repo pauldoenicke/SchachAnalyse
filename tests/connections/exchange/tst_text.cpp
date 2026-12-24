@@ -114,6 +114,14 @@ private slots:
         QCOMPARE(std::get<TextProblem>(readAnswerText(text)), TextProblem::InvitationInsteadOfAnswer);
     }
 
+    // Looking at every mark in a long text would keep the user interface busy.
+    void fewMarksAreExamined()
+    {
+        const QString text = invitation();
+        QCOMPARE(problemOf(QString(u"ChessRoomzz"_s).repeated(10) + text), std::nullopt);
+        QCOMPARE(problemOf(QString(u"ChessRoomzz"_s).repeated(1000) + text), TextProblem::Damaged);
+    }
+
     // The envelope never changes, so that an old app can say that it is too old.
     void otherVersionIsRecognized()
     {

@@ -26,7 +26,7 @@ private slots:
         host.publish(exampleOffer(), 1h);
         QVERIFY(invitation.isEmpty());
         QVERIFY(invitation.wait());
-        guest.fetch();
+        guest.fetch({});
         QCOMPARE(guest.enterInvitation(invitation[0][0].toString()), std::nullopt);
         QVERIFY(offered.isEmpty());
         QVERIFY(offered.wait());
@@ -63,13 +63,41 @@ private slots:
         QVERIFY(failed.wait());
         QCOMPARE(failed[0][0].value<PairingProblem>(), PairingProblem::Expired);
         QCOMPARE(host.enterAnswer(answer), TextProblem::Expired);
+    }
 
-        // The guest allows for a clock that is a little wrong.
+    // Its clock may be hours ahead. Only the host knows better.
+    void guestOnlyGivesAHintAboutExpiredInvitations()
+    {
         TextGuestExchange guest;
-        guest.fetch();
+        QSignalSpy offered(&guest, &GuestExchange::offered);
+        QSignalSpy hint(&guest, &TextGuestExchange::invitationSeemsExpired);
+        guest.fetch({});
         const QDateTime now = QDateTime::currentDateTimeUtc();
-        QCOMPARE(guest.enterInvitation(writeText(exampleOffer(), now.addSecs(-60))), std::nullopt);
-        QCOMPARE(guest.enterInvitation(writeText(exampleOffer(), now.addSecs(-600))), TextProblem::Expired);
+        QCOMPARE(guest.enterInvitation(writeText(exampleOffer(), now.addSecs(60))), std::nullopt);
+        QVERIFY(offered.wait());
+        QCOMPARE(hint.size(), 0);
+        QCOMPARE(guest.enterInvitation(writeText(exampleOffer(), now.addSecs(-7200))), std::nullopt);
+        QVERIFY(offered.wait());
+        QCOMPARE(hint.size(), 1);
+    }
+
+    void guestStaysInItsRoom()
+    {
+        const QDateTime later = QDateTime::currentDateTimeUtc().addSecs(60);
+        Offer other = exampleOffer();
+        other.secret.fill('0');
+        TextGuestExchange guest;
+        QSignalSpy offered(&guest, &GuestExchange::offered);
+        guest.fetch({});
+        QCOMPARE(guest.enterInvitation(writeText(exampleOffer(), later)), std::nullopt);
+        QCOMPARE(guest.enterInvitation(writeText(other, later)), TextProblem::OtherRoom);
+        // As after a loss or a restart of the app
+        guest.fetch(exampleOffer().secret);
+        QCOMPARE(guest.enterInvitation(writeText(other, later)), TextProblem::OtherRoom);
+        QTest::qWait(10);
+        QCOMPARE(offered.size(), 0);
+        QCOMPARE(guest.enterInvitation(writeText(exampleOffer(), later)), std::nullopt);
+        QVERIFY(offered.wait());
     }
 
     void nothingFollowsAfterCancelling()
@@ -88,7 +116,7 @@ private slots:
         TextGuestExchange guest;
         QSignalSpy offered(&guest, &GuestExchange::offered);
         QCOMPARE(guest.enterInvitation(writeText(exampleOffer(), later)), TextProblem::NotExpected);
-        guest.fetch();
+        guest.fetch({});
         QCOMPARE(guest.enterInvitation(writeText(exampleOffer(), later)), std::nullopt);
         guest.cancel();
 

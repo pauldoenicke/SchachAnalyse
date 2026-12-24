@@ -2,13 +2,11 @@
 #include "connections/exchange/text/text_exchange.h"
 
 #include "connections/exchange/text/text_envelope.h"
+#include "room/access/secret.h"
 
 namespace connections {
 
 namespace {
-
-// The clocks of two devices differ. The host decides with its own clock anyway.
-constexpr std::chrono::seconds kClockDifference = std::chrono::minutes(5);
 
 // Signals must not be emitted from within the functions of the interface, and not after cancel().
 template <typename Object, typename Function>
@@ -72,16 +70,20 @@ std::optional<TextProblem> TextGuestExchange::enterInvitation(const QString &tex
     if (!m_isWaiting)
         return TextProblem::NotExpected;
     const auto &[offer, expires] = std::get<TextContent<Offer>>(result);
-    if (QDateTime::currentDateTimeUtc() >= expires.addDuration(kClockDifference))
-        return TextProblem::Expired;
+    if (!m_secret.isEmpty() && !room::isSameSecret(offer.secret, m_secret))
+        return TextProblem::OtherRoom;
+    m_secret = offer.secret;
     m_expires = expires;
+    if (QDateTime::currentDateTimeUtc() >= expires)
+        later(this, m_run, [this] { emit invitationSeemsExpired(); });
     later(this, m_run, [this, offer] { emit offered(offer); });
     return std::nullopt;
 }
 
-void TextGuestExchange::fetch()
+void TextGuestExchange::fetch(const QByteArray &secret)
 {
     cancel();
+    m_secret = secret;
     m_isWaiting = true;
 }
 

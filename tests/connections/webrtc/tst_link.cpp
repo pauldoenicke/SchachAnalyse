@@ -207,7 +207,7 @@ private slots:
         QCOMPARE(pair.guest.opened + pair.host.opened, 0);
     }
 
-    // Whoever sends more than the other side reads loses the connection, but the memory stays.
+    // Whoever sends more than the other side reads loses the connection. tst_native_link.cpp checks both limits.
     void backlogIsLimited()
     {
         Pair pair;

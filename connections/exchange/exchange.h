@@ -44,15 +44,16 @@ class GuestExchange : public QObject
 public:
     using QObject::QObject;
 
-    // Waits for an offer of the host. It may also come later, for example once the host has noticed the loss.
-    virtual void fetch() = 0;
+    // Waits for an offer of the host. It may also come later, for example once the host has noticed the loss. With a
+    // secret, only offers of this room count.
+    virtual void fetch(const QByteArray &secret) = 0;
     // To the last offer
     virtual void reply(const Answer &answer) = 0;
     // No signal follows until the next fetch().
     virtual void cancel() = 0;
 
 signals:
-    // A second offer replaces the first one.
+    // A second offer replaces the first one, but always comes from the same room.
     void offered(const connections::Offer &offer);
     void failed(connections::PairingProblem problem);
 };

@@ -17,3 +17,21 @@ connections_test(session_description webrtc/tst_session_description.cpp example_
 connections_test(link webrtc/tst_link.cpp)
 connections_test(room webrtc/tst_room.cpp direct_exchange.h)
 connections_test(local local/tst_local_connection.cpp)
+
+connections_test(native_link webrtc/tst_native_link.cpp)
+target_link_libraries(tst_connections_native_link PRIVATE LibDataChannel::LibDataChannelStatic MbedTLS::MbedTLS)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  connections_test(missing_certificate webrtc/tst_missing_certificate.cpp)
+  target_link_libraries(tst_connections_missing_certificate PRIVATE MbedTLS::MbedTLS)
+  target_link_options(tst_connections_missing_certificate PRIVATE LINKER:--wrap=mbedtls_ssl_conf_own_cert)
+  connections_test(broken_handshake webrtc/tst_broken_handshake.cpp)
+  target_link_libraries(tst_connections_broken_handshake PRIVATE MbedTLS::MbedTLS)
+  target_link_options(tst_connections_broken_handshake PRIVATE LINKER:--wrap=mbedtls_ssl_handshake)
+endif()
+
+find_program(NODE node)
+if(NODE)
+  add_test(NAME connections.browser_link COMMAND "${NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/webrtc/browser_link_test.mjs"
+    "${PROJECT_SOURCE_DIR}/connections/webrtc/web/browser_link.js")
+  set_tests_properties(connections.browser_link PROPERTIES TIMEOUT 60)
+endif()

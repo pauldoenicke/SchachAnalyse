@@ -2,6 +2,7 @@
 #include "connections/pairing/guest_pairing.h"
 
 #include "connections/pairing/link_connection.h"
+#include "room/access/secret.h"
 
 #include <utility>
 
@@ -15,6 +16,11 @@ GuestPairing::GuestPairing(std::unique_ptr<Link> link, GuestExchange &exchange, 
     connect(&m_connecting, &QTimer::timeout, this, [this] { fail(PairingProblem::NoDirectWay); });
 
     connect(&m_exchange, &GuestExchange::offered, this, [this](const Offer &offer) {
+        // The exchange should have noticed it already.
+        if (!m_secret.isEmpty() && !room::isSameSecret(offer.secret, m_secret))
+            return;
+        m_secret = offer.secret;
+        m_knowsHost = true;
         m_offer = offerId(offer);
         m_isRunning = true;
         m_link->setRemote(offer.peer);
@@ -44,9 +50,11 @@ GuestPairing::~GuestPairing()
     loseConnection();
 }
 
-void GuestPairing::start()
+void GuestPairing::start(const QByteArray &secret)
 {
-    m_exchange.fetch();
+    m_secret = secret;
+    m_knowsHost = false;
+    m_exchange.fetch(m_secret);
 }
 
 std::unique_ptr<room::Connection> GuestPairing::dial()
@@ -63,8 +71,11 @@ std::unique_ptr<room::Connection> GuestPairing::dial()
     connect(connection.get(), &QObject::destroyed, this, &GuestPairing::stop);
     connect(connection.get(), &room::Connection::lost, this, &GuestPairing::stop);
     if (!std::exchange(m_isRunning, true)) {
-        m_link->start();
-        m_exchange.fetch();
+        if (m_knowsHost) {
+            m_connecting.start(m_limits.exchange);
+            m_link->start();
+        }
+        m_exchange.fetch(m_secret);
     }
     return connection;
 }

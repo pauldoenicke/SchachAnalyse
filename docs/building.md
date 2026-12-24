@@ -8,7 +8,7 @@
 | CMake | 3.25 or newer | The AppImage needs CPack 4.2 or newer |
 | Compiler | C++20 and C | MinGW-w64 15.1 on Windows, see below |
 | Ninja | any | Not needed for iOS, which uses Xcode |
-| Node.js | any | Only for the tests of the browser engine |
+| Node.js | any | Only for the tests of the browser engine and of the connections in the browser |
 | OpenSSL 3 | any | Only for the AppImage, which contains it |
 | Perl, make | any | Only for Android, to build OpenSSL. The build machine has to run Linux or macOS |
 

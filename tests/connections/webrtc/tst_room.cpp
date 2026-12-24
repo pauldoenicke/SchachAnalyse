@@ -123,6 +123,36 @@ private slots:
         QCOMPARE(guest.player->problem(), room::RoomProblem::RoomClosed);
     }
 
+    // By mistake, or because a stranger has sent it
+    void invitationOfAnotherRoomDoesNotEndTheGame()
+    {
+        TextHostExchange hostTexts;
+        TextHostExchange strangerTexts;
+        TextGuestExchange guestTexts;
+        QSignalSpy invitation(&hostTexts, &TextHostExchange::invitationReady);
+        QSignalSpy otherInvitation(&strangerTexts, &TextHostExchange::invitationReady);
+        QSignalSpy answer(&guestTexts, &TextGuestExchange::answerReady);
+        HostApp host(hostTexts);
+        HostApp stranger(strangerTexts);
+        GuestApp guest(guestTexts);
+        QTRY_VERIFY_WITH_TIMEOUT(!invitation.isEmpty() && !otherInvitation.isEmpty(), 10s);
+        QCOMPARE(guestTexts.enterInvitation(invitation[0][0].toString()), std::nullopt);
+        QTRY_COMPARE_WITH_TIMEOUT(answer.size(), 1, 10s);
+        QCOMPARE(hostTexts.enterAnswer(answer[0][0].toString()), std::nullopt);
+        QTRY_VERIFY_WITH_TIMEOUT(isPlaying(host.player) && guest.player && isPlaying(*guest.player), 30s);
+
+        host.pairing.invite();
+        QTRY_VERIFY_WITH_TIMEOUT(guest.player->state() == Participant::State::Interrupted, 20s);
+        // Until the guest waits for a new text
+        std::optional<TextProblem> problem;
+        QTRY_VERIFY_WITH_TIMEOUT((problem = guestTexts.enterInvitation(otherInvitation[0][0].toString()))
+                                     != TextProblem::NotExpected || isPlaying(*guest.player), 20s);
+        QVERIFY(problem == TextProblem::OtherRoom || problem == TextProblem::NotExpected);
+        QTRY_VERIFY_WITH_TIMEOUT(isPlaying(*guest.player), 60s);
+        QCOMPARE(answer.size(), 1);
+        play(host.player, *guest.player, {"e2e4", "e7e5"});
+    }
+
     void gameGoesOnAfterALoss_data()
     {
         QTest::addColumn<bool>("exchangeWorks");

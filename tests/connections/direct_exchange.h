@@ -31,8 +31,9 @@ public:
     public:
         explicit GuestEnd(DirectExchange &exchange) : m_exchange(exchange) { }
 
-        void fetch() override
+        void fetch(const QByteArray &secret) override
         {
+            m_exchange.m_secret = secret;
             m_exchange.m_isFetching = true;
             m_exchange.passOffer();
         }
@@ -53,12 +54,14 @@ private:
     void passOffer()
     {
         QMetaObject::invokeMethod(&guest, [this] {
-            if (works && m_offer && m_isFetching && m_offer != m_passed) {
+            if (works && m_offer && m_isFetching && m_offer != m_passed && isRightRoom()) {
                 m_passed = m_offer;
                 emit guest.offered(*m_offer);
             }
         }, Qt::QueuedConnection);
     }
+
+    bool isRightRoom() const { return m_secret.isEmpty() || m_secret == m_offer->secret; }
 
     void passAnswer(const connections::Answer &answer)
     {
@@ -72,5 +75,6 @@ private:
 
     std::optional<connections::Offer> m_offer;
     std::optional<connections::Offer> m_passed;
+    QByteArray m_secret;
     bool m_isFetching = false;
 };

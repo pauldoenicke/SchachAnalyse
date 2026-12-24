@@ -42,14 +42,16 @@ public:
     void invite();
 
 signals:
-    // Nothing follows until the next invite(). Only a guest who was already connected can still come back, as long as
-    // the known data lead to this device.
+    // Everything has stopped, and nothing follows until the next invite(). A guest who was already connected can come
+    // back for as long as an invitation is valid, so until then only Expired is reported.
     void failed(connections::PairingProblem problem);
 
 private:
     void open();
+    void waitForGuest();
     void listenAgain();
     void fail(PairingProblem problem);
+    void stop();
     void dropConnection();
 
     const std::unique_ptr<Link> m_link;
@@ -59,7 +61,7 @@ private:
     const PairingLimits m_limits;
     QTimer m_connecting;
     QTimer m_networkRetry;
-    bool m_wasConnected = false;
+    QTimer m_waiting; // for a guest who was already connected
     QPointer<LinkConnection> m_connection; // belongs to the receiver
 };
 

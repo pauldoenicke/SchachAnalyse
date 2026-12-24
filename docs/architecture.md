@@ -520,7 +520,7 @@ flowchart LR
 | `connections/webrtc/` | `Link` with libdatachannel (`native/`) or with the WebRTC of the browser (`web/`) | `data/`, `Link` |
 | `connections/local/` | Connection within the app, for the player who is the host | nothing else |
 
-**Steps:** The host describes itself: a random password for the search, the fingerprint of its certificate, and its addresses. This and the secret of the room are the offer. The guest creates its own description from it, the answer. As soon as the host has the answer, both look for a way to each other. One offer is for one guest. The limits are in `PairingLimits`: 15 minutes for the exchange and 60 seconds for the search.
+**Steps:** The host describes itself: a random password for the search, the fingerprint of its certificate, and its addresses. This and the secret of the room are the offer. The guest creates its own description from it, the answer. As soon as the host has the answer, both look for a way to each other. One offer is for one guest. The limits are in `PairingLimits`: 15 minutes for the exchange and 60 seconds for the search. Then everything stops, including the requests to the STUN server.
 
 **Encryption:** The data channel uses DTLS. Both sides only accept the certificate whose fingerprint is in the offer or answer. So the connection is as safe as the way of these data: whoever can read and change them, for example the operator of a messenger, could step in between.
 
@@ -529,7 +529,8 @@ flowchart LR
 #### After a loss
 
 - An interruption of up to about 25 seconds is bridged. The messages arrive afterwards.
-- After that, the connection is lost, and `Participant` calls `dial()` again. Two things then happen at the same time. Both apps try the data that they already have, because certificate, password and port stay the same during a pairing. And the host hands a new offer to the exchange, in case that its address has changed.
+- After that, the connection is lost, and `Participant` calls `dial()` again. Two things then happen at the same time. Both apps try the data that they already have, because certificate, password and port stay the same during a pairing. And the host hands a new offer to the exchange, in case that its address has changed. Both wait for at most 15 minutes, longer than any game can.
+- **One room only:** After the first invitation, a `GuestPairing` ignores those of other rooms, and `TextProblem::OtherRoom` says so. Otherwise a guest who pastes the wrong text during an interruption would lose the seat and send its token to a stranger. For another room, the app creates a new pairing. After a restart, it passes the secret of the stored `Access` to `start()`.
 
 | Situation, measured with simulated routers | What happens |
 |---|---|
@@ -548,7 +549,7 @@ An implementation for a server that keeps the data for a moment derives from `Ho
 
 1. Transport the bytes of `writeOffer()` and `writeAnswer()`, and read them with `readOffer()` and `readAnswer()`, which check everything. Keep them secret and unchanged on the way, for example encrypted with a key that the server does not know. `Offer::secret` opens the room.
 2. `publish()` replaces the offer before, ends with `answered()` or `failed()`, and respects the limit. Only pass on an answer whose `offer` is the `offerId()` of the last offer, and only one per offer.
-3. `fetch()` also waits for an offer that comes later: after a loss, the guest often asks before the host has noticed anything. An offer that was already used does not count again.
+3. `fetch()` only accepts offers with the given secret, once there is one. It also waits for an offer that comes later: after a loss, the guest often asks before the host has noticed anything. An offer that was already used does not count again.
 4. `cancel()` stops everything. No signal comes from within a function, or after `cancel()`.
 5. Everything can happen again at any time during a game. Remember what is needed for that, such as a code.
 6. A new reason for a failure needs a value in `PairingProblem`.
@@ -557,7 +558,7 @@ An implementation for a server that keeps the data for a moment derives from `Ho
 
 #### Texts
 
-`TextHostExchange` and `TextGuestExchange` work without any server. A text is the word `ChessRoom`, its length, and letters and digits (Base62) with the end of its validity, the data and a checksum. Line breaks, spaces, quotation marks and words around it do not matter. With one address in the local network, one of the router and one with IPv6, an invitation has 179 characters and an answer 165. `TextProblem` names what is wrong. The word, the length and the checksum have to stay the same in every version, so that an old app can say that it is too old.
+`TextHostExchange` and `TextGuestExchange` work without any server. A text is the word `ChessRoom`, its length, and letters and digits (Base62) with the end of its validity, the data and a checksum. Line breaks, spaces, quotation marks and words around it do not matter. With one address in the local network, one of the router and one with IPv6, an invitation has 179 characters and an answer 165. `TextProblem` names what is wrong. Only the host decides whether an invitation has expired, by its own clock. The guest merely gets a hint, `invitationSeemsExpired()`, because its clock may be wrong. The word, the length and the checksum have to stay the same in every version, so that an old app can say that it is too old.
 
 #### Addresses and privacy
 
@@ -580,9 +581,10 @@ An own STUN server is a small program without data, for example coturn.
 `cmake/WebRtc.cmake` builds libdatachannel with libjuice, usrsctp and Mbed TLS from the unchanged source code, as static libraries, without media and WebSockets. Everything about it stays in `connections/webrtc/native/`.
 
 - **Threads:** The library calls back from its own threads. `Inbox` is the only place that they reach, and it brings everything to the thread of the link in the same order.
-- **Attempts:** libdatachannel gives up the search after 40 seconds. `NativeLink` therefore starts one attempt after another, so that players have minutes for their texts.
+- **Attempts:** libdatachannel gives up the search after 40 seconds. `NativeLink` therefore starts one attempt after another, so that players have minutes for their texts. It also ends an attempt whose handshake takes more than 10 seconds. Otherwise a side that has disappeared in the middle of it could not come back for a minute.
 - **Mbed TLS** encrypts on all systems, also where Qt brings OpenSSL. That way, the tests on Linux check the same code that runs everywhere, and nothing has to be installed for the build. It adds about 0.6 MB, all libraries together 2.7 MB.
-- **Fingerprint:** With Mbed TLS, libdatachannel 0.25.0 lets a guest in that shows no certificate at all. `NativeLink::isRightPeer()` closes this gap. Do not remove it without a check of the current version.
+- **Fingerprint:** With Mbed TLS, libdatachannel 0.25.0 lets a guest in that shows no certificate at all. `NativeLink::isRightPeer()` closes this gap. `tst_missing_certificate.cpp` checks it.
+- **Settings of Mbed TLS:** `cmake/mbedtls/` switches off what no data channel needs, for example RSA, passwords shared in advance and TLS 1.3.
 
 In the browser, `browser_link.js` uses `RTCPeerConnection`. It was tested in Chromium against the native link. `browser_link.cpp` has not been compiled with Emscripten yet.
 
