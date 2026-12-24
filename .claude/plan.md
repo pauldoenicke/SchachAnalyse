@@ -173,7 +173,12 @@ Decision of the user on 2026-12-24: two apps connect directly, whoever creates t
 - **Fairness:** The analysis exists only after the end by checkmate, draw, time or resignation. Until then, the engine, evaluation bar, coach and loading other games are locked in both apps. The host reports the end, only then does the app open the analysis. A disconnection does not lift the lock. The app cannot prevent third-party programs.
 - **Presentation:** only for finished games. One person leads. Position, variations, arrows and marked squares appear for the other. The control can be handed over, whoever watches can look around freely and follow again.
 - **Analysis:** The leading app calculates and shares the result, so that both see the same values. If it goes to the background on the phone, the analysis pauses, and the other person sees that.
-- **Connection:** always encrypted, and the secret of the invitation proves that the right two are talking. How two apps behind home routers reach each other is open, see "Open". A browser cannot accept connections, so there it depends on that decision who can host.
+- **Connection** (decision of the user on 2026-12-24): WebRTC data channel, reliable and in order, with a public STUN server that only helps to find the way. The host sends an invitation, the guest sends an answer back, both as text. Always encrypted, and the secret of the invitation proves that the right two are talking. Browsers can be hosts as well. In some networks no direct way exists, then the app says so. The library and everything about WebRTC stay behind the interface for the connection, so that the structure can change later.
+- **Fair play checks** (wish of the user): Both apps check each other regularly during the game. The user asked for TCP between the two apps. The checks use the existing data channel instead, because it gives the same guarantees and a separate TCP connection would need an open port in the router again. They are a layer of their own above the connection and can be replaced or extended without changing the rules of the game.
+  - **During the game:** same position, moves and clocks on both sides, same version of the protocol, engine and analysis locked, and how often and how long the app was not in front. A missing or wrong answer is noted, it never ends the game by itself.
+  - **After the game:** both see the same short report. Hints are no proof, so the text accuses nobody.
+  - **Privacy:** Nothing about other programs, windows, files or the device is read or sent. Before joining, both see what is checked. The host can switch the checks off for a room.
+  - **Limit:** The source code is open and every app runs on the device of its user. A changed app can lie, and a second device is never noticed. The documentation says so.
 
 ## Work packages
 
@@ -189,7 +194,7 @@ One subagent and one feature branch per work package.
 | 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | implemented, open on devices |
 | 7 | Coach, arrow for the best move, preview board for variations | 6 | One test position per motif | implemented, open on devices |
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | implemented, open on Windows and macOS |
-| 9 | `room/`: room and game, direct connection | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end | open |
+| 9 | `room/`: room and game, direct connection | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end, fair play checks | open |
 | 10 | Presentation mode | 6, 9 | Desktop, phone and browser in the same room | open |
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | implemented, open on Windows and macOS |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
@@ -280,7 +285,6 @@ Every work package already records its part in bullet points, so that nothing is
 
 - **Access for friends:** With a private repo, only whoever has read access to the repo sees the releases. This belongs to the decision whether it becomes public.
 - **Android developer verification:** Before the first Android release, the user chooses one of the three ways under "Phone".
-- **Way through home routers:** Either the host listens and the router forwards a port (one invitation, but often a setting in the router), or WebRTC with a public STUN server (mostly without a setting, but the guest has to send an answer back). Decision of the user before the first connection over the internet is built. The room itself does not depend on it.
 - **Location of the browser version:** GitHub Pages needs a public repo with GitHub Free. Until then, it lies as a ZIP on the release.
 
 ## CI and release

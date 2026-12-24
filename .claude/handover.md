@@ -98,7 +98,7 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 **Open**
 
 - Way for the Android developer verification and signing key (before the first Android release)
-- Way through home routers for rooms, see the plan. Location of the browser version, postponed to later
+- Location of the browser version, postponed to later
 
 ## Review of the branches
 
