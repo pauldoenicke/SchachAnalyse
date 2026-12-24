@@ -344,6 +344,61 @@ Names come from strangers, so they have to be shown as plain text.
 
 A new message needs a structure in `message.h`, a function for writing and one for reading in `json_format.cpp`, a `handle()` on the side that receives it, and a new `kProtocolVersion`. A new check needs a field in `CheckAnswer`, the answer in `witness.cpp`, the comparison in `referee.cpp` and a counter in `PlayerChecks`.
 
+## Connections (`connections/`)
+
+| File | Purpose |
+|---|---|
+| `data/peer_description.*` | `PeerDescription` and `Candidate`: how an app can be reached, and whether that is valid |
+| `data/connection_data.*` | `Offer` and `Answer` as bytes, `offerId()` |
+| `exchange/exchange.h` | Interfaces `HostExchange` and `GuestExchange` |
+| `exchange/text/text_exchange.*` | `TextHostExchange`, `TextGuestExchange`: the players pass on texts |
+| `exchange/text/text_envelope.*`, `exchange/text/base62.*` | Form of the texts, finds them within other text |
+| `exchange/text/text_problem.h` | Reasons why a text is of no use |
+| `pairing/host_pairing.*`, `pairing/guest_pairing.*` | Connect with the other app, also after a loss |
+| `pairing/pairing_problem.h`, `pairing/pairing_limits.h` | Reasons for a failure, time limits |
+| `pairing/link.h` | Interface `Link`: the way to one other app |
+| `pairing/link_connection.*` | `room::Connection` that uses a link |
+| `pairing/message_chunks.*` | Splits large messages |
+| `webrtc/create_link.h`, `webrtc/web_rtc_settings.h` | `createWebRtcLink()`, STUN server |
+| `webrtc/session_description.*` | Writes and reads the descriptions that WebRTC needs (SDP) |
+| `webrtc/candidate_choice.*` | Which addresses the other side gets to know |
+| `webrtc/native/native_link.*` | `NativeLink` with libdatachannel |
+| `webrtc/native/inbox.*`, `webrtc/native/certificate.*` | Way out of the threads of the library, own certificate |
+| `webrtc/web/browser_link.*` | `BrowserLink`: `browser_link.js` talks to the browser, the C++ part translates |
+| `local/local_connection.*` | `dialWithinApp()`: connection within the app |
+
+The app of the host:
+
+```cpp
+const QByteArray secret = room::createSecret();
+RoomHost host(terms, secret, time);
+const auto add = [&](std::unique_ptr<room::Connection> connection) { host.add(std::move(connection)); };
+Participant participant(dialWithinApp(add), {.secret = secret}, readAppStatus, time);
+
+TextHostExchange texts;
+HostPairing pairing(createWebRtcLink(Side::Host), texts, secret, add);
+connect(&texts, &TextHostExchange::invitationReady, this, &Window::showInvitation); // to copy
+connect(&pairing, &HostPairing::failed, this, &Window::showProblem);
+pairing.invite();
+showTextProblem(texts.enterAnswer(pastedText)); // empty if everything is fine
+```
+
+The app of the guest:
+
+```cpp
+TextGuestExchange texts;
+GuestPairing pairing(createWebRtcLink(Side::Guest), texts);
+connect(&texts, &TextGuestExchange::answerReady, this, &Window::showAnswer); // to copy
+connect(&pairing, &GuestPairing::invited, this, [&](const QByteArray &secret) {
+    if (!participant)
+        participant.emplace([&] { return pairing.dial(); }, Access{secret}, readAppStatus, time);
+});
+pairing.start();
+showTextProblem(texts.enterInvitation(pastedText));
+```
+
+After a loss, `invitationReady` comes again with a new text. It is only needed if the guest does not come back by itself. The room and the participants have to be destroyed before the pairing, and the pairing before the exchange.
+
 ## CMake (`cmake/`)
 
 | File | Purpose |
@@ -355,6 +410,7 @@ A new message needs a structure in `message.h`, a function for writing and one f
 | `StockfishVersion.cmake` | Version and checksums of Stockfish, the only place to change them |
 | `Stockfish.cmake` | Downloads and verifies Stockfish |
 | `AndroidOpenSsl.cmake` | Builds OpenSSL for Android |
+| `WebRtc.cmake`, `mbedtls/` | Downloads and builds libdatachannel with Mbed TLS, versions, checksums and settings |
 | `LicenseTexts.cmake` | List of the license texts for every package |
 
 ## Tests (`tests/`)
@@ -415,6 +471,11 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `room/connection/tst_discarding.cpp` | Deleting both sides within a signal of their connection |
 | `room/tst_random.cpp` | Nonsense to both sides, random games with failures that end the same for both |
 | `room/tst_random_rooms.cpp` | Rooms with three games, slow and broken lines, restarts, sleeping devices, players who leave and join again. `ROOMS=1500 SEED=100000` in the environment runs more and others |
+| `connections/data/`, `connections/exchange/` | Offers, answers and texts: every field out of range, cut off, exchanged, changed at random with a fixed seed, surrounded by other text, expired |
+| `connections/pairing/` | Course of a pairing with an invented link: loss, return with old and new data, every failure. Splitting of messages |
+| `connections/webrtc/tst_link.cpp` | Two real links over 127.0.0.1: order, large messages, wrong certificate and password, limits, closing and destroying at any moment |
+| `connections/webrtc/tst_room.cpp` | A whole game with `RoomHost`, two participants and texts, and a game that goes on after a loss |
+| `connections/webrtc/tst_session_description.cpp`, `connections/local/` | Session descriptions, choice of the addresses, connection within the app |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them. Requests to Chess.com fail at once, unless a test uses `app/fake_chesscom.h`, the local server with invented games.
@@ -425,6 +486,8 @@ The tests of the user interface use `app/app_window.h`. It loads the real window
 The tests of new Stockfish versions use `engine/update/fake_github.h`, a local server with small archives that contain `engine/test_engine.cpp` or a script that starts it. They never contact GitHub.
 
 The tests in `room/` use a simulated time (`simulated_time.h`) and a connection in memory with delay and failures (`memory_connection.h`). Nobody waits for real.
+
+The tests in `connections/` need neither a network nor a STUN server.
 
 The tests in `sources/` use a local HTTP server (`test_server.h`) and invented games (`fake_archive.h`). They never contact Chess.com.
 
@@ -443,7 +506,7 @@ tests/scripts/next-version-test.sh
 | Script | Purpose | Run again |
 |---|---|---|
 | `scripts/check.sh` | Checks the scripts, builds the app and runs all tests | before every push |
-| `scripts/third_party_licenses.py <Qt version>` | Collects third-party license texts into `licenses/third-party.txt` and `licenses/third-party-android.txt` | after changing the version of Qt or Stockfish or the modules in use |
+| `scripts/third_party_licenses.py <Qt version>` | Collects third-party license texts into `licenses/third-party.txt` and `licenses/third-party-android.txt` | after changing the version of Qt, Stockfish or libdatachannel or the modules in use |
 | `scripts/raster_icons.py` | Generates the platform icons in `packaging/` from `assets/icons/app.svg`, needs `rsvg-convert` and `magick` | after changing the icon |
 | `.github/scripts/next-version.sh` | Prints the next version, empty if there is nothing to release | – |
 

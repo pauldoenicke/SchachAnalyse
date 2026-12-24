@@ -48,6 +48,27 @@ EXTRA = [
     # Same version as in engine/update/CMakeLists.txt.
     ("miniz 3.1.2 (only Linux, Windows and macOS)\nLicense: MIT\nSource code: https://github.com/richgel999/miniz",
      GITHUB + "richgel999/miniz/3.1.2/LICENSE"),
+    # Same versions as in cmake/WebRtc.cmake.
+    ("libdatachannel 0.25.0 (not in the browser)\nLicense: Mozilla Public License 2.0\n"
+     "Copyright (C) 2019-2026 Paul-Louis Ageneau and contributors\n"
+     "Source code: https://github.com/paullouisageneau/libdatachannel/tree/v0.25.0",
+     GITHUB + "paullouisageneau/libdatachannel/v0.25.0/LICENSE"),
+    ("libjuice 1.7.6, in libdatachannel (not in the browser)\nLicense: Mozilla Public License 2.0\n"
+     "Copyright (C) 2020-2026 Paul-Louis Ageneau and contributors\n"
+     "This includes picohash by Kazuho Oku, public domain.\n"
+     "Source code: https://github.com/paullouisageneau/libjuice/tree/v1.7.6",
+     GITHUB + "paullouisageneau/libjuice/v1.7.6/LICENSE"),
+    ("usrsctp, commit 6a768c46 of 2026-11-22, in libdatachannel (not in the browser)\n"
+     "License: BSD 3-clause \"New\" or \"Revised\" License\nSource code: https://github.com/sctplab/usrsctp",
+     GITHUB + "sctplab/usrsctp/6a768c4618ca2442cfda21064075f84ff94c1863/LICENSE.md"),
+    ("plog, commit 94899e0b, in libdatachannel (not in the browser)\nLicense: MIT\n"
+     "Source code: https://github.com/SergiusTheBest/plog",
+     GITHUB + "SergiusTheBest/plog/94899e0b926ac1b0f4750bfbd495167b4a6ae9ef/LICENSE"),
+    ("Mbed TLS 4.1.2 with TF-PSA-Crypto (not in the browser)\n"
+     "License: Apache License 2.0 or GNU General Public License 2 or later\n"
+     "Copyright (C) The Mbed TLS Contributors, INRIA and Microsoft Corporation, Arm Limited\n"
+     "Source code: https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-4.1.2",
+     "https://www.apache.org/licenses/LICENSE-2.0.txt"),
     (f"Stockfish {VERSIONS['STOCKFISH_VERSION']}\nLicense: GNU General Public License 3 or later\n"
      "Copyright (C) 2004-2026 The Stockfish developers\n"
      f"Source code: https://github.com/official-stockfish/Stockfish/tree/sf_{VERSIONS['STOCKFISH_VERSION']}",
