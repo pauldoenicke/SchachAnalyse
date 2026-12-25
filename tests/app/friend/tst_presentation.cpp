@@ -4,6 +4,8 @@
 #include "presentation/presentation.h"
 #include "presentation/shared_board.h"
 
+#include <QElapsedTimer>
+#include <algorithm>
 #include <QFontMetricsF>
 #include <QScopeGuard>
 
@@ -97,6 +99,21 @@ private slots:
     void loadingAnotherGameEnds();
     void barFitsEverywhere_data();
     void barFitsEverywhere();
+    void rematchLeavesAWorkingAnalysis();
+    void otherGameCancelledStaysInTheRoom();
+    void backFromTheBackgroundWhileInterrupted();
+    void friendAwayOnTheHost();
+    void olderUnsavedGame_data();
+    void olderUnsavedGame();
+    void hostLoadedAnotherGame_data();
+    void hostLoadedAnotherGame();
+    void floodOfViews();
+    void linesWhileLookingAround();
+    void leavingNeedsNoNote();
+    void startPositionCounts();
+    void presentedGameWithoutResult();
+    void receivedGameIsUnsaved();
+    void followerCannotNavigate();
 
 private:
     FriendWindow &anna() { return *friends_->anna; }
@@ -145,6 +162,19 @@ private:
         QCOMPARE(anna().game()->state(), FriendGame::Inviting);
         friends_->invite();
         QCOMPARE(ben().game()->state(), FriendGame::Invited);
+    }
+    // Both apps have an engine.
+    void withEngines()
+    {
+        friends_.reset();
+        friends_ = std::make_unique<TwoFriends>(engineProgram(QStringLiteral(TEST_ENGINE)));
+    }
+    // Ben joins the room of presentLoaded().
+    void joinLoaded()
+    {
+        ben().game()->join();
+        pass();
+        pass();
     }
     // Ben with an app that has no engine, so whatever he knows about the game comes from Anna
     void withEngineOnlyForAnna()
@@ -248,7 +278,7 @@ void TestPresentation::drawingsFollow()
 void TestPresentation::handOverAndTakeOver()
 {
     present();
-    anna().press("Steuerung übergeben");
+    anna().press("Übergeben");
     // At once, before the room has answered
     QCOMPARE(presentation(anna())->role(), Presentation::Following);
     pass();
@@ -260,7 +290,7 @@ void TestPresentation::handOverAndTakeOver()
     QCOMPARE(place(anna())->ply, 0);
 
     // Anna takes it back without asking.
-    anna().press("Steuerung übernehmen");
+    anna().press("Übernehmen");
     QCOMPARE(presentation(anna())->role(), Presentation::Leading);
     pass();
     QCOMPARE(presentation(ben())->role(), Presentation::Following);
@@ -280,7 +310,7 @@ void TestPresentation::handOverAndTakeOver()
 void TestPresentation::lookingAround()
 {
     present();
-    ben().press("Frei umsehen");
+    ben().press("Umsehen");
     QCOMPARE(presentation(ben())->role(), Presentation::LookingAround);
     QVERIFY(ben().shows("Du siehst dich frei um. Anna präsentiert weiter."));
     QVERIFY(!ben().session()->isSteered());
@@ -291,7 +321,7 @@ void TestPresentation::lookingAround()
     QCOMPARE(place(ben())->ply, 0); // stays
     QCOMPARE(place(anna())->ply, 3);
 
-    ben().press("Wieder folgen");
+    ben().press("Folgen");
     pass();
     QCOMPARE(presentation(ben())->role(), Presentation::Following);
     QVERIFY(samePlace(anna(), ben()));
@@ -480,6 +510,11 @@ void TestPresentation::onlyFinishedGames()
     anna().game()->setName(QStringLiteral("Anna"));
     QVERIFY(!anna().game()->presentProblem().isEmpty());
     QVERIFY(!anna().shows("Präsentieren …"));
+    // The overview says why.
+    anna().item("AnalysisPage")->setProperty("chosenTab", "overview");
+    QVERIFY(anna().shows(QTest::currentDataTag() == QByteArray("open")
+        ? "Genauigkeit, Zugklassen und Präsentieren gibt es nur für beendete Partien. Diese Partie ist noch offen."
+        : "Genauigkeit, Zugklassen und Präsentieren gibt es nur für beendete Partien. Das hier ist eine einzelne Stellung."));
     anna().key(Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
     QCOMPARE(anna().view(), QStringLiteral("analysis"));
     anna().game()->present();
@@ -552,12 +587,23 @@ void TestPresentation::barFitsEverywhere()
     present();
     FriendWindow &app = role == "leading" ? anna() : ben();
     if (role == "looking around")
-        ben().press("Frei umsehen");
+        ben().press("Umsehen");
     if (role == "paused")
         presentation(anna())->setInBackground(true);
     if (role == "ended")
         anna().press("Beenden");
     pass();
+    // T4: in every view with the board, and only once
+    for (const char *view : {"analysis", "friend", "load", "appearance", "analysisSettings", "friendSettings"}) {
+        app.window()->setProperty("view", view);
+        app.window()->grabWindow();
+        QVERIFY2(app.item("PresentationBar"), view);
+        const QList<QQuickItem *> shown = visibleItems(app.window()->contentItem());
+        QCOMPARE(std::ranges::count_if(shown, [](QQuickItem *item) {
+                     return QString::fromLatin1(item->metaObject()->className()).startsWith(u"PresentationBar_QML");
+                 }), 1);
+    }
+    app.window()->setProperty("view", "analysis");
     for (const bool wide : {false, true}) {
         QGuiApplication::setFont(wide ? wideFont() : font);
         for (const int textSize : {100, 200}) {
@@ -570,6 +616,12 @@ void TestPresentation::barFitsEverywhere()
                 const QByteArray where = QStringLiteral("%1x%2, %3 %%4").arg(size.width()).arg(size.height()).arg(textSize)
                                              .arg(wide ? ", wide" : "").toUtf8();
                 QVERIFY2(bar && bar->isVisible() && bar->height() > 0, where);
+                // H3: the moves stay in view below a following board, at least two rows of them.
+                if (role == "following" && !wide && textSize == 100 && size.height() > size.width()) {
+                    QQuickItem *moves = app.item("MoveList");
+                    QQuickItem *row = app.item("MoveRow");
+                    QVERIFY2(moves && row && moves->height() >= 2 * row->height(), where);
+                }
                 const QRectF barArea = AppWindow::area(bar);
                 QVERIFY2(barArea.left() >= -1 && barArea.right() <= size.width() + 1 && barArea.top() >= -1
                              && barArea.bottom() <= size.height() + 1, where);
@@ -597,8 +649,299 @@ void TestPresentation::barFitsEverywhere()
     }
 }
 
+// Blocker: the analysis of the follower stayed shared after a rematch, and so dead for every game.
+void TestPresentation::rematchLeavesAWorkingAnalysis()
+{
+    withEngines();
+    present();
+    QVERIFY(ben().analysis()->isSharedGame());
+    anna().game()->agreeToRematch();
+    ben().game()->agreeToRematch();
+    pass();
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    QCOMPARE(presentation(ben())->role(), Presentation::None);
+    friends_->play({{"f2", "f3"}, {"e7", "e5"}, {"g2", "g4"}, {"d8", "h4"}});
+    QCOMPARE(ben().game()->state(), FriendGame::Over);
+    for (FriendWindow *app : {&anna(), &ben()}) {
+        QVERIFY(!app->analysis()->isSharedGame());
+        app->game()->openInAnalysis();
+        pass();
+        app->analysis()->start();
+        QTRY_COMPARE(app->analysis()->state(), GameAnalysis::Finished);
+        QCOMPARE(app->analysis()->evaluatedCount(), app->analysis()->positionCount());
+    }
+    // Also another game
+    ben().session()->markSaved();
+    ben().session()->setGame(gameOf(kOpera));
+    // The presented game from before the rematch is still unsaved.
+    QVERIFY(ben().session()->isAsking());
+    ben().session()->settle();
+    ben().analysis()->start();
+    QTRY_COMPARE(ben().analysis()->state(), GameAnalysis::Finished);
+    QCOMPARE(ben().analysis()->positionCount(), 34);
+}
+
+// Ben would load another game, but keeps the presented one after all.
+void TestPresentation::otherGameCancelledStaysInTheRoom()
+{
+    presentLoaded();
+    joinLoaded();
+    QCOMPARE(presentation(ben())->role(), Presentation::Following);
+    ben().session()->setGame(gameOf("1. f3 e5 2. g4 Qh4# 0-1"));
+    QVERIFY(ben().session()->isReplacementPending());
+    ben().session()->cancelReplacement();
+    pass();
+    QVERIFY(ben().game()->state() != FriendGame::Lobby);
+    QCOMPARE(presentation(ben())->role(), Presentation::Following);
+    QCOMPARE(presentation(anna())->role(), Presentation::Leading);
+}
+
+// The pause ends while the connection is interrupted.
+void TestPresentation::backFromTheBackgroundWhileInterrupted()
+{
+    present();
+    presentation(anna())->setInBackground(true);
+    pass();
+    QVERIFY(ben().game()->participant()->presentation().isOtherPaused());
+    friends_->rooms.reachable = false;
+    friends_->rooms.cut();
+    pass(1s);
+    presentation(anna())->setInBackground(false);
+    pass();
+    friends_->rooms.reachable = true;
+    pass(10s);
+    pass();
+    QCOMPARE(presentation(ben())->role(), Presentation::Following);
+    QVERIFY(!ben().game()->participant()->presentation().isOtherPaused());
+    QVERIFY(!ben().shows("Anna hat die App verlassen. Die Analyse wartet, bis Anna zurück ist."));
+}
+
+// T3 on the side of the host: Anna follows Ben, who is gone.
+void TestPresentation::friendAwayOnTheHost()
+{
+    present();
+    anna().press("Übergeben");
+    pass();
+    QVERIFY(anna().session()->isSteered());
+    friends_->rooms.reachable = false;
+    friends_->rooms.cut();
+    pass(1s);
+    QVERIFY(!anna().game()->isFriendPresent());
+    QVERIFY(!anna().session()->isSteered());
+    QVERIFY(anna().shows("Ben ist gerade nicht erreichbar. Du kannst dich frei umsehen, bis Ben zurück ist."));
+    QVERIFY(!anna().shows("Ben präsentiert. Dein Brett folgt automatisch."));
+    anna().key(Qt::Key_Home);
+    QCOMPARE(place(anna())->ply, 0);
+    pass(5min);
+    pass(1s);
+    QCOMPARE(presentation(anna())->role(), Presentation::None);
+    QVERIFY(anna().shows("Die Verbindung zu Ben ist abgebrochen, deshalb ist die Präsentation zu Ende. Deine Analyse bleibt."));
+}
+
+void TestPresentation::olderUnsavedGame_data()
+{
+    QTest::addColumn<bool>("discards");
+    QTest::newRow("discarded") << true;
+    QTest::newRow("kept") << false;
+}
+
+// Anna has an unsaved game from before. The question about it comes first, and the analysis is that of the game.
+void TestPresentation::olderUnsavedGame()
+{
+    QFETCH(bool, discards);
+    withEngineOnlyForAnna();
+    anna().session()->setGame(gameOf(kOpera), {}, false);
+    finishGame();
+    anna().press("Gemeinsam analysieren");
+    pass();
+    QVERIFY(anna().session()->isAsking());
+    if (!discards) {
+        anna().session()->stay();
+        pass();
+        pass();
+        QCOMPARE(presentation(anna())->role(), Presentation::None);
+        QVERIFY(anna().shows("Die Partie ist nicht auf dein Brett gekommen, deshalb ist die Präsentation zu Ende."));
+        QCOMPARE(presentation(ben())->role(), Presentation::None);
+        QVERIFY(ben().shows("Anna hat die Präsentation beendet. Deine Analyse bleibt."));
+        return;
+    }
+    anna().session()->settle();
+    pass();
+    QCOMPARE(anna().session()->game().mainLine().size(), 5u);
+    QTRY_COMPARE(anna().analysis()->state(), GameAnalysis::Finished);
+    QCOMPARE(anna().analysis()->positionCount(), 5);
+    pass();
+    QTRY_COMPARE(ben().analysis()->evaluatedCount(), 5);
+    QCOMPARE(ben().analysis()->whiteAccuracy(), anna().analysis()->whiteAccuracy());
+}
+
+void TestPresentation::hostLoadedAnotherGame_data()
+{
+    QTest::addColumn<bool>("discards");
+    QTest::newRow("discarded") << true;
+    QTest::newRow("kept") << false;
+}
+
+// While waiting for Ben, Anna has loaded another game. The presented one comes back.
+void TestPresentation::hostLoadedAnotherGame()
+{
+    QFETCH(bool, discards);
+    presentLoaded();
+    anna().session()->setGame(gameOf("1. f3 e5 2. g4 Qh4# 0-1"), {}, false);
+    QCOMPARE(anna().session()->game().mainLine().size(), 5u);
+    joinLoaded();
+    QVERIFY(anna().session()->isAsking());
+    if (!discards) {
+        anna().session()->stay();
+        pass();
+        pass();
+        QCOMPARE(anna().session()->game().mainLine().size(), 5u);
+        QVERIFY(anna().session()->isModified());
+        QCOMPARE(presentation(anna())->role(), Presentation::None);
+        QVERIFY(anna().shows("Die Partie ist nicht auf dein Brett gekommen, deshalb ist die Präsentation zu Ende."));
+        QCOMPARE(presentation(ben())->role(), Presentation::None);
+        return;
+    }
+    anna().session()->settle();
+    pass();
+    QCOMPARE(anna().session()->game().mainLine().size(), 34u);
+    QCOMPARE(presentation(anna())->role(), Presentation::Leading);
+    anna().key(Qt::Key_End);
+    pass();
+    QCOMPARE(place(ben())->ply, 33);
+}
+
+// A changed app sends long lines, many at once. Ben shows the newest, quickly, and does not keep all of them.
+void TestPresentation::floodOfViews()
+{
+    present();
+    const char *shuffle[] = {"b1c3", "b8c6", "c3b1", "c6b8"};
+    const std::vector<std::string> firsts{"a2a3", "b2b3", "c2c3", "d2d3", "e2e3", "h2h3", "a2a4", "b2b4", "c2c4", "d2d4",
+                                          "e2e4", "h2h4", "g2g4", "g1h3", "g1f3", "g2g3"};
+    const auto lineOf = [&](const std::string &first) {
+        std::vector<std::string> line{first, "a7a6"};
+        while (line.size() < room::kLongestSharedLine)
+            line.push_back(shuffle[(line.size() - 2) % 4]);
+        return line;
+    };
+    QElapsedTimer timer;
+    timer.start();
+    for (const std::string &first : firsts)
+        anna().game()->participant()->present({0, lineOf(first), {}, {}});
+    // The room passes on one message per turn of the event loop.
+    for (int turn = 0; turn < 20 && place(ben())->line != lineOf(firsts.back()); ++turn)
+        pass();
+    QCOMPARE(place(ben())->line, lineOf(firsts.back()));
+    QVERIFY2(timer.elapsed() < 2000, qPrintable(QString::number(timer.elapsed())));
+
+    // One after the other, each in its own turn
+    for (int round = 0; round < 4; ++round) {
+        for (const std::string &first : firsts) {
+            anna().game()->participant()->present({round, lineOf(first), {}, {}});
+            pass();
+        }
+    }
+    // What stays is limited: far beyond what a presentation needs, it ends.
+    std::size_t nodes = 0;
+    for (core::Game::NodeId id = 0; ben().session()->game().contains(id); ++id)
+        ++nodes;
+    QVERIFY2(nodes <= 4600, qPrintable(QString::number(nodes)));
+    QCOMPARE(presentation(ben())->role(), Presentation::None);
+    QCOMPARE(presentation(anna())->role(), Presentation::None);
+    QVERIFY(ben().shows("Von Anna kamen mehr ausprobierte Züge, als eine Präsentation braucht. Deshalb ist sie zu Ende. Deine Analyse bleibt."));
+}
+
+// The leader's lines for moves tried out while Ben looked around are there when he follows again.
+void TestPresentation::linesWhileLookingAround()
+{
+    withEngineOnlyForAnna();
+    present();
+    QTRY_COMPARE(anna().analysis()->state(), GameAnalysis::Finished);
+    pass();
+    ben().press("Umsehen");
+    anna().key(Qt::Key_Home);
+    // White to move, because the test engine always answers with 1. e4 e5
+    anna().clickMove("d2", "d4");
+    anna().clickMove("d7", "d5");
+    QTRY_VERIFY(anna().analysis()->position().valid && anna().analysis()->position().node == anna().session()->currentNode());
+    pass();
+    pass();
+    ben().press("Folgen");
+    pass();
+    QCOMPARE(place(ben())->line, (std::vector<std::string>{"d2d4", "d7d5"}));
+    QTRY_VERIFY(ben().analysis()->position().valid);
+    QCOMPARE(ben().analysis()->position().node, ben().session()->currentNode());
+    QCOMPARE(ben().analysis()->position().scoreText, anna().analysis()->position().scoreText);
+    // Anna's second line of the test engine is not a legal one here, so only the first is shared.
+    QVERIFY(!ben().analysis()->position().lines.isEmpty());
+}
+
+// Whoever leaves knows why the presentation is over.
+void TestPresentation::leavingNeedsNoNote()
+{
+    present();
+    ben().game()->leave();
+    pass();
+    QCOMPARE(presentation(ben())->role(), Presentation::None);
+    QCOMPARE(presentation(ben())->note(), QString());
+    QVERIFY(anna().shows("Ben hat den Raum verlassen, deshalb ist die Präsentation zu Ende. Deine Analyse bleibt."));
+}
+
+// The same moves from another position are another game.
+void TestPresentation::startPositionCounts()
+{
+    presentLoaded("[FEN \"rnbqkbnr/ppppppp1/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\"]\n[SetUp \"1\"]\n\n1. f3 e5 2. g4 Qh4# 0-1\n");
+    joinLoaded();
+    QCOMPARE(presentation(ben())->role(), Presentation::Following);
+    ben().session()->setGame(gameOf("1. f3 e5 2. g4 Qh4# 0-1"));
+    ben().session()->settle();
+    pass();
+    QCOMPARE(ben().session()->game().node(core::Game::kStart).position.fen(), core::Position().fen());
+    QCOMPARE(presentation(ben())->role(), Presentation::None);
+}
+
+// Broken off, so finished, but without a result
+void TestPresentation::presentedGameWithoutResult()
+{
+    presentLoaded("[White \"Anna\"]\n[Black \"Ben\"]\n[Termination \"abandoned\"]\n\n1. e4 e5 *\n");
+    QVERIFY(ben().shows("Ohne Ergebnis"));
+}
+
+// The question before it is lost speaks of the friend's game, not of moves tried out.
+void TestPresentation::receivedGameIsUnsaved()
+{
+    presentLoaded();
+    joinLoaded();
+    ben().press("Beenden");
+    pass();
+    pass();
+    ben().session()->setGame(gameOf("1. f3 e5 2. g4 Qh4# 0-1"));
+    pass();
+    QVERIFY(ben().session()->isAsking());
+    QVERIFY(ben().shows("Die Partie deines Freundes ist noch nicht gespeichert und geht sonst verloren."));
+}
+
+// Buttons that do nothing look like it.
+void TestPresentation::followerCannotNavigate()
+{
+    present();
+    for (const char *command : {"Zum Anfang", "Zug zurück", "Zeichenmodus"}) {
+        QVERIFY2(!ben().itemWithText(command), command);
+        QVERIFY2(anna().itemWithText(command), command);
+    }
+    QVERIFY(!ben().shows("Rechtsklick markiert ein Feld, Rechtsklick und Ziehen zeichnet einen Pfeil. Umschalt, Alt oder Strg ändern die Farbe, ein Linksklick löscht alles."));
+    // Also after the board has followed a move of the leader
+    anna().key(Qt::Key_Left);
+    pass();
+    pass();
+    QCOMPARE(place(ben())->ply, place(anna())->ply);
+    for (const char *command : {"Zum Anfang", "Zug zurück", "Zug vor", "Zum Ende", "Zeichenmodus"})
+        QVERIFY2(!ben().itemWithText(command), command);
+}
+
 int main(int argc, char **argv)
 {
     return runAppTest<TestPresentation>(argc, argv);
 }
 #include "tst_presentation.moc"
+

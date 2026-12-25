@@ -15,14 +15,24 @@ GameSession::GameSession(QObject *parent) : QObject(parent)
 
 void GameSession::setGame(core::Game game, GameFile file, bool isSaved)
 {
+    load({std::move(game), std::move(file), isSaved});
+}
+
+void GameSession::receiveGame(core::Game game)
+{
+    load({.game = std::move(game), .file = {}, .isSaved = false, .isReceived = true});
+}
+
+void GameSession::load(Replacement replacement)
+{
     if (locked_ && (live_ || std::ranges::any_of(aside_, &Shown::isLive)))
         return; // Nothing takes the place of a running game against a friend.
     stay();
     if (!modified_ && covered_.empty()) {
-        replace({std::move(game), std::move(file), isSaved});
+        replace(std::move(replacement));
         return;
     }
-    pending_ = {std::move(game), std::move(file), isSaved};
+    pending_ = std::move(replacement);
     intention_ = Load;
     emit replacementPendingChanged();
     goOn();
@@ -124,8 +134,9 @@ void GameSession::goOn()
     if (intention == Load) {
         aside_.clear();
         Replacement replacement = *std::exchange(pending_, std::nullopt);
-        emit replacementPendingChanged();
+        // Only with the new game on the board, so that nobody sees a moment without either
         replace(std::move(replacement));
+        emit replacementPendingChanged();
     } else if (intention == Analyze) {
         if (!aside_.empty()) {
             Shown first = std::move(aside_.front());
@@ -228,9 +239,8 @@ bool GameSession::showShared(const MovePath &path, const QList<DrawnShape> &squa
 {
     if (locked_ || live_ || !path.leadsThrough(game_))
         return false;
-    const bool steered = std::exchange(steered_, false);
-    follow(path);
-    steered_ = steered;
+    // The board stays steered all the while, so that nothing offers to move away in between.
+    walk(path);
     board_.setMovable(isMovable());
     drawing_.replace(squares, arrows);
     return true;
@@ -272,7 +282,8 @@ void GameSession::markSavedTo(const GameFile &file)
 
 GameSession::Shown GameSession::take()
 {
-    return {std::exchange(game_, core::Game()), std::exchange(file_, {}), current_, lastPlayed_, modified_, givenUp_, isFriendGame_, live_};
+    return {std::exchange(game_, core::Game()), std::exchange(file_, {}), current_, lastPlayed_, modified_, givenUp_, isFriendGame_, live_,
+            isReceived_};
 }
 
 void GameSession::put(Shown shown)
@@ -284,6 +295,7 @@ void GameSession::put(Shown shown)
     modified_ = shown.isModified;
     givenUp_ = shown.isGivenUp;
     isFriendGame_ = shown.isFriendGame;
+    isReceived_ = shown.isReceived;
     const bool wasLive = std::exchange(live_, shown.isLive);
     moves_.show(game_);
     emit fileChanged();
@@ -304,7 +316,8 @@ void GameSession::switchTo(Shown shown)
 
 void GameSession::replace(Replacement replacement)
 {
-    put({.game = std::move(replacement.game), .file = std::move(replacement.file), .isModified = !replacement.isSaved});
+    put({.game = std::move(replacement.game), .file = std::move(replacement.file), .isModified = !replacement.isSaved,
+         .isReceived = replacement.isReceived});
 }
 
 QString GameSession::lastMove() const
@@ -402,6 +415,11 @@ void GameSession::follow(const MovePath &path)
 {
     if (locked_ || steered_ || live_ || !path.leadsThrough(game_))
         return;
+    walk(path);
+}
+
+void GameSession::walk(const MovePath &path)
+{
     const std::vector<core::Move> line = path.movesIn(game_);
     const auto origin = lastPlayed_;
     // First where the line begins, so that its first move can be followed with the eyes.

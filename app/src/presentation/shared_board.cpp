@@ -74,6 +74,22 @@ MovePath pathOf(const core::Game &game, const room::SharedView &view)
     return path;
 }
 
+int newMovesOf(const core::Game &game, const room::SharedView &view)
+{
+    if (view.ply < 0 || view.ply >= std::ssize(game.mainLine()))
+        return 0;
+    core::Game::NodeId id = game.mainLine()[static_cast<std::size_t>(view.ply)];
+    for (std::size_t index = 0; index < view.line.size(); ++index) {
+        const std::optional<core::Move> move = core::readUci(game.node(id).position, view.line[index]);
+        const std::vector<core::Game::NodeId> &children = game.node(id).children;
+        const auto child = std::ranges::find_if(children, [&](core::Game::NodeId next) { return game.node(next).move == move; });
+        if (!move || child == children.end())
+            return static_cast<int>(view.line.size() - index);
+        id = *child;
+    }
+    return 0;
+}
+
 QList<DrawnShape> shapesOf(const std::vector<room::Mark> &marks)
 {
     QList<DrawnShape> shapes;

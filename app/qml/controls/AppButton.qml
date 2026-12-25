@@ -7,6 +7,8 @@ Button {
 
     // The most important button of a view
     property bool primary: false
+    // With a line around it, for a surface of the same color
+    property bool outlined: false
     // Shrinks its text instead of wrapping it
     property bool singleLine: false
     property color ink: primary ? Theme.accentInk : Theme.ink
@@ -30,7 +32,8 @@ Button {
     background: Rectangle {
         radius: Theme.radius
         color: control.primary ? Theme.accent : control.hovered || control.down ? Theme.hovered : Theme.raised
-        border.color: control.primary && (control.hovered || control.down) ? Theme.accentInk : "transparent"
+        border.color: control.primary && (control.hovered || control.down) ? Theme.accentInk
+            : control.outlined && !control.primary ? Theme.accentLine : "transparent"
         border.width: 2
 
         FocusRing { target: control }

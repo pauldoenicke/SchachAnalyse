@@ -447,6 +447,9 @@ QtObject {
         keys: "Z"
         listening: root.listening
         checkable: true
+        // While the board follows a presentation, the drawings are those of the leader.
+        enabled: !GameSession.drawing.frozen
+        onEnabledChanged: if (!enabled) checked = false
     }
     readonly property Command clearDrawing: Command {
         text: qsTr("Alle Markierungen löschen")

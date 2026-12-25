@@ -40,6 +40,12 @@ public:
         return {};
     }
 
+    // Nobody plays in a room for a presentation, so the game that comes there is the presented one.
+    static QString presentationProblem()
+    {
+        return tr("Von der App deines Freundes kam eine Partie, die nicht zu den Regeln passt. Deshalb ist die Präsentation zu Ende. Aktualisiert beide SchachAnalyse und beginnt mit einer neuen Einladung.");
+    }
+
     static QString timeControl(const std::optional<room::TimeControl> &control)
     {
         if (!control)
@@ -125,8 +131,10 @@ public:
 
 } // namespace
 
-QString roomProblemText(room::RoomProblem problem, bool hasGame)
+QString roomProblemText(room::RoomProblem problem, bool hasGame, bool isPresentation)
 {
+    if (isPresentation && problem == room::RoomProblem::ImpossibleGame)
+        return RoomText::presentationProblem();
     return RoomText::problem(problem, hasGame);
 }
 
@@ -171,6 +179,9 @@ QString presentedDetailsText(const room::PresentationInfo &info)
         else
             date = QStringLiteral("%1.%2.%3").arg(parts[2], parts[1], parts[0]);
     }
-    const QString result = info.result == u"1/2-1/2" ? QStringLiteral("½–½") : info.result;
+    // Broken off, so finished, but without a result
+    const QString result = info.result == u"1/2-1/2" ? QStringLiteral("½–½")
+        : info.result == u"*"                       ? QCoreApplication::translate("RoomText", "Ohne Ergebnis")
+                                                    : info.result;
     return date.isEmpty() ? result : QCoreApplication::translate("RoomText", "%1 · %2").arg(result, date);
 }

@@ -76,8 +76,8 @@ ScrollColumn {
     }
     Hint {
         visible: !GameAnalysis.rated
-        text: root.single ? qsTr("Genauigkeit und Zugklassen gibt es nur für beendete Partien. Das hier ist eine einzelne Stellung.")
-                          : qsTr("Genauigkeit und Zugklassen gibt es nur für beendete Partien. Diese Partie ist noch offen.")
+        text: root.single ? qsTr("Genauigkeit, Zugklassen und Präsentieren gibt es nur für beendete Partien. Das hier ist eine einzelne Stellung.")
+                          : qsTr("Genauigkeit, Zugklassen und Präsentieren gibt es nur für beendete Partien. Diese Partie ist noch offen.")
     }
     LevelChoice {
         Layout.fillWidth: true

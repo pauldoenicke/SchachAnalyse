@@ -220,24 +220,24 @@ int GameAnalysis::expectedSeconds(Level level) const
 void GameAnalysis::setShared(bool game, bool board)
 {
     resetIfReplaced();
-    if (isLocked() || (game == sharedGame_ && board == sharedBoard_))
+    if (game == sharedGame_ && board == sharedBoard_)
         return;
     const bool gameChanges = game != sharedGame_;
+    sharedGame_ = game;
     sharedBoard_ = board;
-    if (game && gameChanges) {
-        // Both apps show the same, so nothing of the own analysis stays.
-        sharedGame_ = true;
-        reset();
-        setState(Running);
-    } else if (gameChanges) {
-        sharedGame_ = false;
-        if (!knowsWholeGame() || isOutdated()) {
-            reset();
-            start();
-        }
-    }
     if (gameChanges)
         emit sharedChanged();
+    // During a game against a friend nothing searches. Afterwards the own analysis has to work again.
+    if (isLocked())
+        return;
+    if (game && gameChanges) {
+        // Both apps show the same, so nothing of the own analysis stays.
+        reset();
+        setState(Running);
+    } else if (gameChanges && (!knowsWholeGame() || isOutdated())) {
+        reset();
+        start();
+    }
     emit outdatedChanged();
     updatePosition();
     emit positionChanged();

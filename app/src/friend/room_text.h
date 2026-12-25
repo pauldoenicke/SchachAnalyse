@@ -15,8 +15,9 @@
 
 // Everything that room/ reports, in words. Names come from strangers, so the texts have to be shown as plain text.
 
-// Why the player is not in the room any more, and what to do. hasGame: a game was running.
-QString roomProblemText(room::RoomProblem problem, bool hasGame);
+// Why the player is not in the room any more, and what to do. hasGame: a game was running. isPresentation: in a room
+// for a presentation, where nobody plays.
+QString roomProblemText(room::RoomProblem problem, bool hasGame, bool isPresentation = false);
 
 // For example 10 min or 3 min + 2 s, or without a clock
 QString timeControlText(const std::optional<room::TimeControl> &control);

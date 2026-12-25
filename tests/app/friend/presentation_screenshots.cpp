@@ -76,12 +76,17 @@ void savePresentation(const QString &folder)
         anna.session()->goTo(static_cast<int>(anna.session()->game().mainLine()[5]));
         anna.drag("d1", "h5", Qt::RightButton);
         anna.click("f7", Qt::RightButton);
+        // The follower shows the leader's view in the next turn of the event loop.
         friends.pass();
+        friends.pass();
+        if (!ben.session()->isSteered())
+            qFatal("Ben does not follow Anna");
         album.save(anna, QStringLiteral("02-leading"));
         album.save(ben, QStringLiteral("03-following"));
-        ben.press(QStringLiteral("Frei umsehen"));
+        ben.press(QStringLiteral("Umsehen"));
+        friends.pass();
         album.save(ben, QStringLiteral("04-looking-around"));
-        ben.press(QStringLiteral("Wieder folgen"));
+        ben.press(QStringLiteral("Folgen"));
         presentationOf(anna)->setInBackground(true);
         friends.pass();
         album.save(ben, QStringLiteral("05-leader-away"));

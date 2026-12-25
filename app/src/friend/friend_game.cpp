@@ -61,10 +61,14 @@ FriendGame::FriendGame(GameSession *session, GameAnalysis *analysis, FriendGameA
     // presentProblem depends on them.
     connect(session_, &GameSession::gameChanged, this, &FriendGame::changed);
     connect(analysis_, &GameAnalysis::lockedChanged, this, &FriendGame::changed);
-    // The guest would not see the presented game.
+    // The guest would not see the presented game. Other games may be cancelled as usual.
     connect(session_, &GameSession::replacementCancelled, this, [this] {
-        if (isPresentationRoom() && !isHost_ && presentedGameShown_)
+        if (std::exchange(waitsForPresentedGame_, false) && isPresentationRoom() && !isHost_)
             leave();
+    });
+    connect(session_, &GameSession::gameChanged, this, [this] {
+        if (!session_->isReplacementPending())
+            waitsForPresentedGame_ = false;
     });
 }
 
@@ -403,6 +407,7 @@ bool FriendGame::begin(std::unique_ptr<RoomWay> way, bool isHost)
     joins_ = false;
     presentedGameShown_ = false;
     presentationAsked_ = false;
+    waitsForPresentedGame_ = false;
     connect(way_.get(), &RoomWay::changed, this, &FriendGame::update);
     connect(way_.get(), &RoomWay::found, this, &FriendGame::useSecret);
     connect(way_.get(), &RoomWay::failed, this, [this](const QString &problem) {
@@ -578,6 +583,8 @@ void FriendGame::takeOver()
 
 void FriendGame::leave()
 {
+    if (!isPlaying())
+        emit left();
     problem_.clear();
     textProblem_.clear();
     if (isPlaying()) {
@@ -709,7 +716,7 @@ void FriendGame::handleEnd()
     const bool hasGame = game() || (restored_ && restored_->game.mainLine().size() > 1);
     const bool isUnfinished = hasGame && !(game() && game()->end());
     if (problem) {
-        const QString text = roomProblemText(*problem, isUnfinished);
+        const QString text = roomProblemText(*problem, isUnfinished, isPresentationRoom());
         if (isUnfinished)
             endText_ = text;
         else if (problem != room::RoomProblem::NotConnected || problem_.isEmpty())
@@ -836,8 +843,13 @@ void FriendGame::followPresentation()
         return;
     }
     // Like a loaded game that is in no file. Unsaved moves on the board are asked about first.
-    if (!isHost_ && participant_->presentationGame() && !std::exchange(presentedGameShown_, true))
-        session_->setGame(*participant_->presentationGame(), {}, false);
+    if (!isHost_ && participant_->presentationGame() && !std::exchange(presentedGameShown_, true)) {
+        session_->receiveGame(*participant_->presentationGame());
+        waitsForPresentedGame_ = session_->isReplacementPending();
+    }
+    // After a long absence the room ends the presentation, and it begins again when the friend is back.
+    if (isHost_ && !isFriendPresent())
+        presentationAsked_ = false;
     if (isHost_ && isFriendPresent() && !presentation.active && !std::exchange(presentationAsked_, true))
         participant_->startPresentation();
 }

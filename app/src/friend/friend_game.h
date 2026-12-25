@@ -253,6 +253,8 @@ signals:
     void openedInAnalysis();
     // The finished game is in this file now.
     void gameKept(const QUrl &file);
+    // The user has left the room.
+    void left();
 
 private:
     struct Times {
@@ -317,6 +319,7 @@ private:
     bool joins_ = false; // The guest has agreed to the room.
     bool presentedGameShown_ = false; // The guest has put the presented game on the board.
     bool presentationAsked_ = false; // The host has asked to begin the presentation.
+    bool waitsForPresentedGame_ = false; // The guest has been asked about the game that the presented one replaces.
     std::optional<room::milliseconds> fullSince_; // The room does not know yet that the old connection is gone.
     std::unique_ptr<room::Alarm> nextTry_;
     std::optional<room::milliseconds> interruptedSince_;

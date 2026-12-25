@@ -15,8 +15,11 @@
 
 namespace {
 
-// What waits for the game to come on the board. More would have to come from a changed app.
+// What waits for its position to come on the board. More would have to come from a changed app.
 constexpr std::size_t kMostWaiting = 4096;
+// Moves that the views of the leader may add to the game. Far more than a presentation needs, and no view is ever
+// taken away again, because the moves of the follower may lead through it.
+constexpr int kMostSharedMoves = 4500;
 
 } // namespace
 
@@ -24,10 +27,16 @@ Presentation::Presentation(FriendGame *friendGame, GameSession *session, GameAna
     : QObject(parent), friendGame_(friendGame), session_(session), analysis_(analysis)
 {
     connect(friendGame_, &FriendGame::changed, this, &Presentation::update);
+    // Whoever leaves knows why it is over.
+    connect(friendGame_, &FriendGame::left, this, [this] {
+        if (role_ != None)
+            endedHere_ = true;
+    });
     connect(session_, &GameSession::gameChanged, this, &Presentation::update);
     connect(session_, &GameSession::liveChanged, this, &Presentation::update);
     connect(session_, &GameSession::replacementPendingChanged, this, &Presentation::update);
     connect(session_, &GameSession::asksChanged, this, &Presentation::update);
+    connect(session_, &GameSession::settled, this, &Presentation::update);
     connect(session_, &GameSession::positionChanged, this, &Presentation::sendView);
     connect(session_->drawing(), &BoardDrawing::changed, this, &Presentation::sendView);
     connect(analysis_, &GameAnalysis::resultFound, this, [this](core::Game::NodeId node, bool forGame) {
@@ -66,6 +75,8 @@ QString Presentation::status() const
     const QString name = friendGame_->friendName();
     if (role_ != None && !isConnected())
         return tr("Die Verbindung zu %1 ist unterbrochen. Du kannst dich frei umsehen, bis sie wieder steht.").arg(name);
+    if (role_ != None && !friendGame_->isFriendPresent())
+        return tr("%1 ist gerade nicht erreichbar. Du kannst dich frei umsehen, bis %1 zurück ist.").arg(name);
     switch (role_) {
     case None: break;
     case Leading: return tr("Du präsentierst. %1 sieht dein Brett.").arg(name);
@@ -185,12 +196,10 @@ void Presentation::refresh()
         ending_ = false;
     const bool onBoard = role != None && isGameOnBoard();
     // Another game has taken the place of the presented one.
-    const bool settles = session_->isSwitching() || session_->isAsking() || session_->isReplacementPending();
-    if (role != None && hadGame_ && !onBoard && !settles && !ending_) {
-        endedHere_ = true;
-        ending_ = true;
-        participant->endPresentation();
-    }
+    const bool settles = session_->isSwitching() || session_->isAsking() || session_->isReplacementPending()
+        || session_->isSettling();
+    if (role != None && (hadGame_ || awaitsGame_) && !onBoard && !settles && !ending_)
+        stop(hadGame_ ? QString() : tr("Die Partie ist nicht auf dein Brett gekommen, deshalb ist die Präsentation zu Ende."));
     if (ending_)
         role = None;
 
@@ -204,18 +213,24 @@ void Presentation::refresh()
     if (role == None)
         return;
 
-    hadGame_ = hadGame_ || onBoard;
-    const bool joined = isConnected();
+    if (onBoard && !settles && !std::exchange(hadGame_, true)) {
+        awaitsGame_ = false;
+        // Only now, because questions about other games may have come first
+        if (participant->presentation().isSource())
+            analysis_->start();
+    }
+    // Both apps are in the room, so the board can follow.
+    const bool joined = isConnected() && friendGame_->isFriendPresent();
+    const bool steers = onBoard && joined && role == Following;
+    const bool steered = std::exchange(steers_, steers);
     if (onBoard) {
-        analysis_->setShared(!participant->presentation().isSource(), role == Following && joined);
+        analysis_->setShared(!participant->presentation().isSource(), steers);
         takeWaiting();
     }
-    const bool steers = onBoard && joined && role == Following;
     session_->setSteered(steers);
     const bool viewChanged = participant->presentation().leaderView() != shownView_;
-    if (steers && (!std::exchange(steers_, true) || viewChanged))
-        showLeaderView();
-    steers_ = steers;
+    if (steers && (!steered || viewChanged))
+        queueLeaderView();
     if (role != Leading)
         sentView_.reset();
     if (!onBoard || !joined)
@@ -226,8 +241,8 @@ void Presentation::refresh()
         sentView_.reset();
         if (participant->presentation().isSource())
             shareGame();
-        if (inBackground_)
-            participant->setPaused(true);
+        // Also false: the other one may have missed the end of a pause.
+        participant->setPaused(inBackground_);
     }
     if (role == Leading)
         sendView();
@@ -251,22 +266,29 @@ bool Presentation::isGameOnBoard() const
     if (!presented || session_->isLive() || session_->isReplacementPending())
         return false;
     const core::Game &shown = session_->game();
-    return std::ranges::equal(shown.mainLine(), presented->mainLine(), [&](core::Game::NodeId a, core::Game::NodeId b) {
-        return shown.node(a).move == presented->node(b).move;
-    });
+    return shown.node(core::Game::kStart).position.fen() == presented->node(core::Game::kStart).position.fen()
+        && std::ranges::equal(shown.mainLine(), presented->mainLine(), [&](core::Game::NodeId a, core::Game::NodeId b) {
+               return shown.node(a).move == presented->node(b).move;
+           });
 }
 
 void Presentation::begin()
 {
     note_.clear();
+    ownNote_.clear();
     endedHere_ = false;
     hadGame_ = false;
     audience_ = -1;
-    // After a game against a friend, it becomes one like any other. Unsaved games may be asked about first.
-    if (friendGame_->state() == FriendGame::Over)
+    sharedMoves_ = 0;
+    waiting_.clear();
+    // The guest of a room for a presentation gets the game from FriendGame, everybody else has it.
+    awaitsGame_ = !friendGame_->isPresentationRoom() || friendGame_->isHost();
+    // After a game against a friend, it becomes one like any other. Unsaved games may be asked about first, and so
+    // about another game that the host has loaded while waiting.
+    if (!friendGame_->isPresentationRoom() && friendGame_->state() == FriendGame::Over)
         friendGame_->openInAnalysis();
-    if (participant()->presentation().isSource())
-        analysis_->start();
+    else if (awaitsGame_ && !isGameOnBoard() && participant()->presentationGame())
+        session_->setGame(*participant()->presentationGame());
     emit begun();
 }
 
@@ -274,7 +296,7 @@ void Presentation::finish(bool endedByOther)
 {
     const QString name = friendGame_->friendName();
     if (endedHere_)
-        note_.clear();
+        note_ = ownNote_;
     else if (endedByOther && !friendGame_->isFriendPresent())
         note_ = tr("%1 hat den Raum verlassen, deshalb ist die Präsentation zu Ende. Deine Analyse bleibt.").arg(name);
     else if (endedByOther)
@@ -283,7 +305,9 @@ void Presentation::finish(bool endedByOther)
         note_ = tr("Die Verbindung zu %1 ist abgebrochen, deshalb ist die Präsentation zu Ende. Deine Analyse bleibt.").arg(name);
     endedHere_ = false;
     hadGame_ = false;
+    awaitsGame_ = false;
     steers_ = false;
+    ownNote_.clear();
     audience_ = -1;
     sentView_.reset();
     shownView_.reset();
@@ -293,13 +317,42 @@ void Presentation::finish(bool endedByOther)
     analysis_->setShared(false, false);
 }
 
+void Presentation::stop(const QString &note)
+{
+    ownNote_ = note;
+    endedHere_ = true;
+    ending_ = true;
+    if (participant())
+        participant()->endPresentation();
+}
+
+void Presentation::queueLeaderView()
+{
+    if (std::exchange(showsLater_, true))
+        return;
+    QMetaObject::invokeMethod(this, [this] {
+        showsLater_ = false;
+        if (steers_)
+            showLeaderView();
+    }, Qt::QueuedConnection);
+}
+
 void Presentation::showLeaderView()
 {
-    const std::optional<room::SharedView> &view = participant()->presentation().leaderView();
+    const std::optional<room::SharedView> view = participant() ? participant()->presentation().leaderView() : std::nullopt;
     if (!view)
         return;
     shownView_ = view;
+    sharedMoves_ += newMovesOf(session_->game(), *view);
+    if (sharedMoves_ > kMostSharedMoves) {
+        stop(tr("Von %1 kamen mehr ausprobierte Züge, als eine Präsentation braucht. Deshalb ist sie zu Ende. Deine Analyse bleibt.")
+                 .arg(friendGame_->friendName()));
+        update();
+        return;
+    }
     session_->showShared(pathOf(session_->game(), *view), shapesOf(view->squares), shapesOf(view->arrows));
+    // Lines for moves that were not on the board yet
+    takeWaiting();
 }
 
 void Presentation::sendView()
@@ -359,17 +412,30 @@ void Presentation::sendQueued()
 void Presentation::receive(const std::vector<room::SharedEvaluation> &evaluations)
 {
     for (const room::SharedEvaluation &evaluation : evaluations) {
-        if (waiting_.size() < kMostWaiting)
+        const auto same = std::ranges::find_if(waiting_, [&](const room::SharedEvaluation &waiting) {
+            return waiting.forGame == evaluation.forGame && waiting.ply == evaluation.ply && waiting.line == evaluation.line;
+        });
+        if (same != waiting_.end())
+            *same = evaluation;
+        else if (waiting_.size() < kMostWaiting)
             waiting_.push_back(evaluation);
     }
     if (role_ != None && isGameOnBoard())
         takeWaiting();
 }
 
+// Results of the game count at once. Those of the board wait while it does not follow the leader, and until the
+// leader has shown their position.
 void Presentation::takeWaiting()
 {
-    for (const room::SharedEvaluation &evaluation : std::exchange(waiting_, {})) {
-        if (const std::optional<core::Game::NodeId> node = nodeAt(session_->game(), evaluation.ply, evaluation.line))
+    std::vector<room::SharedEvaluation> later;
+    for (room::SharedEvaluation &evaluation : std::exchange(waiting_, {})) {
+        const std::optional<core::Game::NodeId> node = nodeAt(session_->game(), evaluation.ply, evaluation.line);
+        if (node && (evaluation.forGame || steers_))
             analysis_->takeShared(*node, analysisOf(evaluation), evaluation.forGame);
+        else if (!evaluation.forGame)
+            later.push_back(std::move(evaluation));
     }
+    waiting_ = std::move(later);
 }
+

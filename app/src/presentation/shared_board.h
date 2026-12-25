@@ -29,4 +29,6 @@ std::optional<core::Game::NodeId> nodeAt(const core::Game &game, int ply, const 
 std::optional<room::SharedView> sharedView(const core::Game &game, core::Game::NodeId node, const BoardDrawing &drawing);
 // The way to the position of a view, for GameSession::showShared()
 MovePath pathOf(const core::Game &game, const room::SharedView &view);
+// How many moves of its line showing the view adds to the game
+int newMovesOf(const core::Game &game, const room::SharedView &view);
 QList<DrawnShape> shapesOf(const std::vector<room::Mark> &marks);

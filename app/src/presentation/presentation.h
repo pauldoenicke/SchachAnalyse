@@ -85,6 +85,10 @@ private:
     bool isGameOnBoard() const;
     void begin();
     void finish(bool endedByOther);
+    // Ends it from here, with a note why
+    void stop(const QString &note);
+    // Only the newest view of a turn of the event loop is shown, see showLeaderView().
+    void queueLeaderView();
     void showLeaderView();
     void sendView();
     void shareGame();
@@ -103,12 +107,17 @@ private:
     bool endedHere_ = false;
     bool ending_ = false; // This app has ended it, but the room has not answered yet.
     bool hadGame_ = false; // The game has been on the board during this presentation.
+    bool awaitsGame_ = false; // This app puts the game on the board, which has not happened yet.
+    bool showsLater_ = false; // The leader's view will be shown in the next turn of the event loop.
+    int sharedMoves_ = 0; // moves that views of the leader have added to the game
     bool inBackground_ = false;
     bool updating_ = false;
     bool updatesAgain_ = false;
     QString note_;
+    QString ownNote_; // why this app ends it
     std::optional<room::SharedView> sentView_;
     std::optional<room::SharedView> shownView_;
     std::vector<std::pair<int, bool>> queued_; // results to share, as node and forGame
-    std::vector<room::SharedEvaluation> waiting_; // until the game is on the board
+    // Until their position is on the board, or until it follows the leader. The newest one for each position.
+    std::vector<room::SharedEvaluation> waiting_;
 };

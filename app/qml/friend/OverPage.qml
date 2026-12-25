@@ -30,10 +30,6 @@ ScrollColumn {
         warns: true
         text: FriendGame.keepProblem
     }
-    PresentationBar {
-        Layout.fillWidth: true
-        commands: root.commands
-    }
     AppButton {
         Layout.fillWidth: true
         visible: FriendGame.hasMoves

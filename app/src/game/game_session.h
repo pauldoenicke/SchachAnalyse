@@ -39,6 +39,8 @@ class GameSession : public QObject
     Q_PROPERTY(bool modified READ isModified NOTIFY modifiedChanged FINAL)
     // The game on the board was played against a friend with this app and is in no file.
     Q_PROPERTY(bool onlyHere READ isOnlyHere NOTIFY modifiedChanged FINAL)
+    // A game from the friend's app, see receiveGame(), that is in no file yet
+    Q_PROPERTY(bool received READ isReceived NOTIFY modifiedChanged FINAL)
     // The user has to decide about the game on the board, because it would be lost: settle() or stay().
     Q_PROPERTY(bool asks READ isAsking NOTIFY asksChanged FINAL)
     // That is because the app shall close.
@@ -72,6 +74,8 @@ public:
     // If unsaved games would be lost, this waits for the decisions about them. A game that is saved nowhere, for
     // example one that was received from a presentation, is unsaved from the beginning.
     void setGame(core::Game game, GameFile file = {}, bool isSaved = true);
+    // From the app of a friend, so it is in no file. Unsaved moves on the board are asked about first.
+    void receiveGame(core::Game game);
 
     bool isLive() const { return live_; }
     bool coversMoves() const { return !covered_.empty(); }
@@ -94,8 +98,11 @@ public:
 
     bool isModified() const { return modified_; }
     bool isOnlyHere() const { return modified_ && isFriendGame_ && file_.url.isEmpty(); }
+    bool isReceived() const { return modified_ && isReceived_ && file_.url.isEmpty(); }
     bool isAsking() const { return asks_; }
     bool isQuitting() const { return intention_ == Quit; }
+    // Until settled(): the board may still change.
+    bool isSettling() const { return intention_ != NoIntention; }
     bool isReplacementPending() const { return pending_.has_value(); }
     GameFile pendingFile() const { return pending_ ? pending_->file : GameFile(); }
 
@@ -179,6 +186,7 @@ private:
         core::Game game;
         GameFile file;
         bool isSaved = true;
+        bool isReceived = false;
     };
 
     // Everything about a game that is on the board or comes back there
@@ -191,6 +199,7 @@ private:
         bool isGivenUp = false;
         bool isFriendGame = false;
         bool isLive = false;
+        bool isReceived = false;
     };
 
     Shown take();
@@ -202,6 +211,9 @@ private:
     void setAside();
     void switchTo(Shown shown);
     void replace(Replacement replacement);
+    // follow() without asking whether the user may
+    void walk(const MovePath &path);
+    void load(Replacement replacement);
     // The user has moved a piece on the board.
     void play(const core::Move &move);
     bool isMovable() const;
@@ -222,6 +234,7 @@ private:
     bool givenUp_ = false; // for the current intention
     GameFile file_;
     bool isFriendGame_ = false;
+    bool isReceived_ = false;
     core::Game::NodeId current_ = core::Game::kStart;
     core::Game::NodeId lastPlayed_ = core::Game::kStart;
     std::optional<core::Move> promotion_;
