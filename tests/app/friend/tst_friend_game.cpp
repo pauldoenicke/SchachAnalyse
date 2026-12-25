@@ -280,7 +280,7 @@ void TestFriendGame::clocks()
     QTRY_COMPARE(text(anna(), true), "0:08,5");
     // Whoever pages back still sees the running clocks.
     ben().key(Qt::Key_Home);
-    QVERIFY(ben().shows("0:08,5"));
+    QTRY_VERIFY(ben().shows("0:08,5"));
 }
 
 void TestFriendGame::timeRunsOut()

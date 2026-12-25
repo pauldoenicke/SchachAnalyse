@@ -51,7 +51,8 @@ jobs:
       matrix:
         name: ${{ fromJSON(inputs.platform == 'all' && '["linux", "windows", "macos"]' || format('["{0}"]', inputs.platform)) }}
     # The AppImage only runs on systems whose glibc is at least as new as the one here.
-    runs-on: ${{ matrix.name == 'linux' && 'ubuntu-24.04' || format('{0}-latest', matrix.name) }}
+    # GitHub often has no free Mac with an Apple chip. An Intel one builds for both chips as well.
+    runs-on: ${{ matrix.name == 'linux' && 'ubuntu-24.04' || matrix.name == 'macos' && 'macos-26-intel' || 'windows-latest' }}
     steps:
       - uses: actions/checkout@v7
       - name: Install CMake and appimagetool
@@ -215,13 +216,19 @@ jobs:
           lipo "$app/Contents/MacOS/SchachAnalyse" -verify_arch x86_64 arm64
           codesign --verify --deep --strict "$app"
 
+          # This Intel machine cannot run the part for Apple chips. They start nothing without a valid signature, a
+          # local one is enough, so every program and library is checked for both.
+          find "$app" -type f -print0 | while IFS= read -r -d '' file; do
+            if [[ $(file -b "$file") == *Mach-O* ]]; then
+              lipo "$file" -verify_arch x86_64 arm64 || { echo "::error::Not for both chips: $file"; exit 1; }
+              codesign --verify --architecture arm64 "$file" || { echo "::error::Wrong signature: $file"; exit 1; }
+            fi
+          done
+
           # A changed signature would break the Intel slice, see packaging/macos/package.cmake.
           engine="$app/Contents/Resources/stockfish"
           cmp "$engine" build/libexec/schachanalyse/stockfish
-          sudo softwareupdate --install-rosetta --agree-to-license
-          for architecture in arm64 x86_64; do
-            arch "-$architecture" "$engine" go depth 5 | grep bestmove
-          done
+          "$engine" go depth 5 | grep bestmove
           hdiutil detach "$RUNNER_TEMP/dmg"
       - uses: actions/upload-artifact@v7
         with:
@@ -346,7 +353,7 @@ jobs:
 
   ios:
     if: github.ref == 'refs/heads/main' && contains(fromJSON('["all", "ios"]'), inputs.platform)
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/qt
