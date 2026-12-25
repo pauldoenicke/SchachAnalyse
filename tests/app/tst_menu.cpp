@@ -5,9 +5,9 @@
 #include "analysis/game_analysis.h"
 #include "menu/key_names.h"
 #include "menu/mac_menu_names.h"
+#include "tests/app/wide_font.h"
 
 #include <QClipboard>
-#include <QFontMetricsF>
 #include <QKeySequence>
 #include <QQmlExpression>
 #include <QScopeGuard>
@@ -280,9 +280,7 @@ void TestMenu::namesAreComplete()
         app_->appearance()->setTextSize(100);
         app_->resize({1360, 860});
     });
-    QFont wide = font;
-    wide.setPixelSize(100);
-    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
+    const QFont wide = wideFont();
     QGuiApplication::setFont(wide);
     app_->appearance()->setTextSize(200);
     for (const QSize size : {QSize(480, 640), QSize(1360, 860)}) {

@@ -531,7 +531,7 @@ The tests of the user interface use `app/app_window.h`. It loads the real window
 The tests of a game against a friend open two windows with a data folder each (`app/friend/friend_window.h`). Most of them use rooms in memory with a short code (`memory_rooms.h`), those of the connection an invented network (`link_network.h`) or WebRTC.
 The tests of the coach need no engine. `core/coach/games/` holds four historical games with the results of Stockfish for every position, `core/coach/analyzed_game.h` reads them. For the test in the real window, `app/coach/engine_script.h` lets the test engine answer with them.
 
-The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them.
+The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them. `app/wide_font.h` makes the font of the system as wide as one of the widest, so that every system checks whether all texts fit.
 
 The tests of new Stockfish versions use `engine/update/fake_github.h`, a local server with small archives that contain `engine/test_engine.cpp` or a script that starts it. They never contact GitHub.
 

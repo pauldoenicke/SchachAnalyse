@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app_window.h"
+#include "tests/app/wide_font.h"
 
-#include <QFontMetricsF>
 #include <QMarginsF>
 #include <QQmlContext>
 #include <QQmlProperty>
@@ -32,18 +32,6 @@ private slots:
 private:
     AppWindow app_;
 };
-
-namespace {
-
-QFont wideFont()
-{
-    QFont wide = QGuiApplication::font();
-    wide.setPixelSize(100);
-    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
-    return wide;
-}
-
-} // namespace
 
 void TestLayout::arrangement_data()
 {
@@ -137,14 +125,14 @@ void TestLayout::nothingIsTooWide()
 {
     QFETCH(QString, view);
     QFETCH(int, textSize);
-    // Default fonts differ. Stretch the one here to a fixed width, a bit more than DejaVu Sans,
-    // which is one of the widest.
     const QFont font = QGuiApplication::font();
     const auto restore = qScopeGuard([&font] { QGuiApplication::setFont(font); });
-    QGuiApplication::setFont(wideFont());
     app_.appearance()->setTextSize(textSize);
     app_.window()->setProperty("view", view);
-    for (const QSize size : {QSize(360, 800), QSize(800, 360), QSize(1024, 768)}) {
+    // The font of this system as it is, and one as wide as on some systems
+    for (const auto &[used, size] : {std::pair(font, QSize(360, 800)), std::pair(font, QSize(800, 360)), std::pair(wideFont(), QSize(360, 800)),
+                                     std::pair(wideFont(), QSize(800, 360)), std::pair(wideFont(), QSize(1024, 768))}) {
+        QGuiApplication::setFont(used);
         app_.resize(size);
         QList<QQuickItem *> open{app_.window()->contentItem()};
         while (!open.isEmpty()) {
@@ -159,7 +147,7 @@ void TestLayout::nothingIsTooWide()
                      qPrintable(QStringLiteral("%1 at width %2").arg(item->property("text").toString()).arg(size.width())));
             const QVariant contentWidth = item->property("contentWidth");
             if (contentWidth.isValid() && !item->inherits("QQuickTextInput")) // A field scrolls its text.
-                QVERIFY2(contentWidth.toDouble() <= item->width() + 1, qPrintable(item->property("text").toString()));
+                QVERIFY2(contentWidth.toDouble() <= item->width() + 1, describeWidth(item));
         }
     }
     app_.appearance()->setTextSize(100);

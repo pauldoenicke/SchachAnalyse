@@ -2,8 +2,8 @@
 #include "analysis/analysis_settings.h"
 #include "analysis/game_analysis.h"
 #include "app_window.h"
+#include "tests/app/wide_font.h"
 
-#include <QFontMetricsF>
 #include <QJSValue>
 #include <QPointingDevice>
 #include <QQmlContext>
@@ -716,9 +716,7 @@ void TestAnalysisView::everythingFits()
     QFETCH(QSize, size);
     // As in tst_layout: a bit wider than one of the widest fonts
     const QFont font = QGuiApplication::font();
-    QFont wide = font;
-    wide.setPixelSize(100);
-    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
+    const QFont wide = wideFont();
     QGuiApplication::setFont(wide);
     const auto restore = qScopeGuard([&] {
         QGuiApplication::setFont(font);
@@ -770,7 +768,7 @@ void TestAnalysisView::everythingFits()
                 const QRectF area = AppWindow::area(item);
                 QVERIFY2(area.left() >= -1 && area.right() <= size.width() + 1, qPrintable(where + ": " + text));
                 const QVariant contentWidth = item->property("contentWidth");
-                QVERIFY2(!contentWidth.isValid() || contentWidth.toDouble() <= item->width() + 1, qPrintable(where + ": " + text));
+                QVERIFY2(!contentWidth.isValid() || contentWidth.toDouble() <= item->width() + 1, qPrintable(where) + (": " + describeWidth(item)));
                 // Only variations and names of openings may be shortened, they are complete elsewhere.
                 QVERIFY2(!item->property("truncated").toBool() || text.contains(". ") || text == analysis()->openingName(),
                          qPrintable(where + " cuts off: " + text));

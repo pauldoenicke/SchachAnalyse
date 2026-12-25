@@ -8,9 +8,9 @@
 #include "app_window.h"
 #include "coach/best_move.h"
 #include "coach/coach.h"
+#include "tests/app/wide_font.h"
 
 #include <QAccessible>
-#include <QFontMetricsF>
 #include <QPointingDevice>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -1018,11 +1018,17 @@ void TestCoachView::secondFingerEndsTheChoice()
     QTRY_VERIFY(preview()->source());
     touch().stationary(0).press(1, second);
     end();
+    if (QTest::currentTestFailed())
+        return; // Another position is on the board now, without these moves.
     // Before that
+    QSignalSpy rested(lineMoves()[0], SIGNAL(pressAndHold()));
     touch().press(0, first);
     touch().stationary(0).press(1, second);
-    QTest::qWait(120); // longer than a finger has to rest
+    // Not a fixed time, because a slow computer may process the end of this wait before the timer of the button.
+    QVERIFY(!rested.isEmpty() || rested.wait());
     end();
+    if (QTest::currentTestFailed())
+        return;
     // The next touch is an ordinary one again.
     const QString expected = after(pathOf(lineMoves()[1]));
     touch().press(0, second);
@@ -1356,9 +1362,7 @@ void TestCoachView::everythingFits()
 {
     // As in tst_layout: a bit wider than one of the widest fonts
     const QFont font = QGuiApplication::font();
-    QFont wide = font;
-    wide.setPixelSize(100);
-    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
+    const QFont wide = wideFont();
     showOpera(kWeakMove);
     QGuiApplication::setFont(wide);
     const auto restore = qScopeGuard([&] {

@@ -3,11 +3,11 @@
 #include "friend_window.h"
 #include "presentation/presentation.h"
 #include "presentation/shared_board.h"
+#include "tests/app/wide_font.h"
 
 #include <QElapsedTimer>
 #include <QHash>
 #include <algorithm>
-#include <QFontMetricsF>
 #include <QScopeGuard>
 
 using namespace std::chrono_literals;
@@ -27,15 +27,6 @@ const char *kOpera = R"([Event "Paris"]
 core::Game gameOf(const char *pgn)
 {
     return core::readPgn(pgn).games.front();
-}
-
-// Wider than most fonts, see tst_friend_view
-QFont wideFont()
-{
-    QFont wide = QGuiApplication::font();
-    wide.setPixelSize(100);
-    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
-    return wide;
 }
 
 QList<QQuickItem *> visibleItems(QQuickItem *root)

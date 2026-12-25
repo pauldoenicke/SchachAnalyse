@@ -2,10 +2,10 @@
 #include "app_window.h"
 #include "fake_chesscom.h"
 #include "search/game_text.h"
+#include "tests/app/wide_font.h"
 
 #include <QClipboard>
 #include <QDropEvent>
-#include <QFontMetricsF>
 #include <QMimeData>
 #include <QPointingDevice>
 #include <QQmlContext>
@@ -391,17 +391,23 @@ void TestSearch::quickFiltersOnThePhone()
 
     static QPointingDevice *finger = QTest::createTouchDevice();
     const QPoint start = AppWindow::center(option("Remis"));
-    QTest::touchEvent(app_->window(), finger).press(0, start);
-    for (int step = 1; step <= 10; ++step) {
-        QTest::qWait(10);
-        QTest::touchEvent(app_->window(), finger).move(0, start - QPoint(20 * step, 0));
+    const auto left = [this] { return AppWindow::area(option("Blitz")).left(); };
+    // On a slow computer the finger is slow as well, and then the line stops where the finger does.
+    for (int swipe = 0; swipe < 3 && left() >= 375 - 50; ++swipe) {
+        const double leftBefore = left();
+        QTest::touchEvent(app_->window(), finger).press(0, start);
+        for (int step = 1; step <= 10; ++step) {
+            QTest::qWait(10);
+            QTest::touchEvent(app_->window(), finger).move(0, start - QPoint(20 * step, 0));
+        }
+        QTest::touchEvent(app_->window(), finger).release(0, start - QPoint(200, 0));
+        QCOMPARE(app_->search()->filterCount(), 0); // Swiping does not choose anything.
+        QVERIFY2(left() < leftBefore - 100, qPrintable(QStringLiteral("%1 -> %2").arg(leftBefore).arg(left())));
+        // It goes on moving for a while. A tap would only stop it.
+        double before = 0;
+        WAIT_FOR(std::exchange(before, left()) == before && (QTest::qWait(30), before == left()));
     }
-    QTest::touchEvent(app_->window(), finger).release(0, start - QPoint(200, 0));
-    QCOMPARE(app_->search()->filterCount(), 0); // Swiping does not choose anything.
-    WAIT_FOR(AppWindow::area(option("Blitz")).left() < 375 - 50);
-    // It goes on moving for a while. A tap would only stop it.
-    double before = 0;
-    WAIT_FOR(std::exchange(before, AppWindow::area(option("Blitz")).left()) == before && (QTest::qWait(30), before == AppWindow::area(option("Blitz")).left()));
+    QVERIFY2(left() < 375 - 50, QByteArray::number(left()));
     for (const QString name : {"Bullet", "Blitz", "Schnellschach"}) {
         const QPoint place = AppWindow::center(option(name));
         if (place.x() < 30 || place.x() > 340)
@@ -1090,9 +1096,7 @@ void TestSearch::fitsEveryWindow()
     QFETCH(QSize, size);
     QFETCH(int, textSize);
     const QFont font = QGuiApplication::font();
-    QFont wide = font;
-    wide.setPixelSize(100);
-    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
+    const QFont wide = wideFont();
     QGuiApplication::setFont(wide);
     const auto restore = qScopeGuard([&font] { QGuiApplication::setFont(font); });
     app_->appearance()->setTextSize(textSize);
@@ -1118,9 +1122,9 @@ void TestSearch::fitsEveryWindow()
             QVERIFY2(area.left() >= -1 && area.right() <= size.width() + 1, where);
             // Text fields scroll their content.
             // Next to the board, only the names of the players may be shortened.
-            QVERIFY2(!item->property("truncated").toBool() || view() == "analysis", where);
+            QVERIFY2(!item->property("truncated").toBool() || view() == "analysis", where + ", " + describeWidth(item));
             if (const QVariant width = item->property("contentWidth"); width.isValid() && !item->inherits("QQuickTextInput"))
-                QVERIFY2(width.toDouble() <= item->width() + 1, where);
+                QVERIFY2(width.toDouble() <= item->width() + 1, where + ", " + describeWidth(item));
             if (item->inherits("QQuickAbstractButton"))
                 QVERIFY2(item->height() >= 32 && item->width() >= 32, where);
         }

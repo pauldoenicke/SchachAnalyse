@@ -2,8 +2,8 @@
 #include "../analysis/child_processes.h"
 #include "stockfish_setup.h"
 #include "stockfish/update_error_text.h"
+#include "tests/app/wide_font.h"
 
-#include <QFontMetricsF>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -876,9 +876,7 @@ void TestStockfishVersions::everythingFits()
 
     // As in tst_layout: a bit wider than one of the widest fonts
     const QFont font = QGuiApplication::font();
-    QFont wide = font;
-    wide.setPixelSize(100);
-    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
+    const QFont wide = wideFont();
     QGuiApplication::setFont(wide);
     const auto restore = qScopeGuard([&font] { QGuiApplication::setFont(font); });
     const bool asking = state == "confirmation" || state == "removal";
@@ -909,7 +907,7 @@ void TestStockfishVersions::everythingFits()
                     QVERIFY2(area.right() <= right + 1, text.toUtf8() + where);
                 const QVariant contentWidth = item->property("contentWidth");
                 if (contentWidth.isValid())
-                    QVERIFY2(contentWidth.toDouble() <= item->width() + 1, text.toUtf8() + where);
+                    QVERIFY2(contentWidth.toDouble() <= item->width() + 1, describeWidth(item) + where);
                 const QVariant contentHeight = item->property("contentHeight");
                 if (contentHeight.isValid() && page->isAncestorOf(item))
                     QVERIFY2(contentHeight.toDouble() <= item->height() + 1, text.toUtf8() + where);
