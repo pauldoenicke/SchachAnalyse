@@ -323,6 +323,9 @@ void TestFiles::otherArguments()
 // The real program, as the system starts it after a double click
 void TestFiles::programOpensItsArgument()
 {
+#ifndef Q_OS_LINUX
+    QSKIP("Only on Linux, the program can use the settings of this test instead of those of the user.");
+#endif
     const QUrl url = file("Müllers Partie.pgn", "1. d4 d5 *");
     QProcess program;
     program.setProcessChannelMode(QProcess::ForwardedChannels);
@@ -790,7 +793,7 @@ void TestFiles::listSurvivesARestart()
     QCOMPARE(recent()->names(), names);
 
     // Through the menu
-    QTest::keyClick(app_->window(), Qt::Key_D, Qt::AltModifier);
+    app_->openMenu("&Datei");
     QTRY_VERIFY(app_->itemWithText("Zuletzt geöffnet"));
     app_->click(app_->itemWithText("Zuletzt geöffnet"));
     app_->window()->grabWindow();

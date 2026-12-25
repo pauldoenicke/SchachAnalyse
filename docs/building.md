@@ -28,7 +28,14 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Some tests run only on Linux: `engine.engine_updater`, `app.stockfish.stockfish_versions` and all `app.friend_*` except `app.friend_text`. They need data folders of their own and set them with `XDG_DATA_HOME`, which Qt ignores on Windows and macOS. There, they are built but listed as disabled, see `needs_own_data_folder()` in `tests/CMakeLists.txt`. The other tests of the user interface change the settings of the app for the current user on these two systems.
+Some tests do not run on every system. They are built everywhere, but listed as disabled where they cannot work, see `tests/CMakeLists.txt`:
+
+- All `app.friend_*` except `app.friend_text` run only on Linux. Each of the two players needs a data folder, set with `XDG_DATA_HOME`, which Qt ignores on Windows and macOS.
+- `engine.engine_updater` and `app.stockfish.stockfish_versions` do not run on Windows, because their versions of Stockfish are shell scripts.
+
+The tests of the user interface never touch the settings and data of the user. On Windows and macOS, their data is in the folder that Qt keeps for tests (`qttest`).
+
+On Windows, the tests of the user interface need `QT_QPA_FONTDIR` with the path of a folder that contains some fonts, for example copies of Arial and Segoe UI. Without a screen, Qt does not find those of Windows. The app itself needs no such setting.
 
 If CMake does not find Qt, add `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<kit>`.
 
@@ -112,7 +119,7 @@ For the desktop, run CPack after the build:
 cpack --config build/CPackConfig.cmake -C Release -B dist
 ```
 
-On Linux CPack also needs `appimagetool` and `patchelf`. For a universal macOS app, configure with `-DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"`.
+On Linux CPack also needs `appimagetool` and `patchelf`. For a universal macOS app, configure with `-DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"`. With `-DCMAKE_OSX_DEPLOYMENT_TARGET=14.4`, the oldest version that Qt 6.12 supports, it also runs on systems older than the build machine. The kit for iOS sets its own minimum, iOS 18.
 
 A package only offers the app for PGN files, it never makes it the default. To try the Linux entry without changing your own desktop, install into a folder of its own and point `XDG_DATA_HOME`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to it before calling `update-desktop-database` and `gio launch`.
 

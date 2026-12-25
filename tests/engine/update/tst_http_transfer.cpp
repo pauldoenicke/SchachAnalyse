@@ -90,7 +90,7 @@ void TestHttpTransfer::refusesUntrustedCertificates()
     if (program.isEmpty())
         QSKIP("Needs the program openssl to create a certificate");
     QCOMPARE(QProcess::execute(program, {"req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=127.0.0.1", "-addext",
-                                         "subjectAltName=IP:127.0.0.1", "-keyout", key, "-out", certificate}), 0);
+                                         "subjectAltName=IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", key, "-out", certificate}), 0);
     QFile keyFile(key);
     QVERIFY(keyFile.open(QIODevice::ReadOnly));
     const QList<QSslCertificate> certificates = QSslCertificate::fromPath(certificate);

@@ -211,7 +211,8 @@ int main(int argc, char **argv)
 {
     // Not the settings of the person who runs this
     const QTemporaryDir home;
-    qputenv("XDG_CONFIG_HOME", home.path().toUtf8());
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, home.path());
     QCoreApplication app(argc, argv);
     QCoreApplication::setOrganizationName("SchachAnalyse");
     QCoreApplication::setApplicationName("tst_friend_text");

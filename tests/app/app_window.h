@@ -10,10 +10,12 @@
 
 #include <QDeadlineTimer>
 #include <QGuiApplication>
+#include <QKeySequence>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -120,6 +122,16 @@ public:
     static QRectF area(QQuickItem *item) { return item->mapRectToScene(QRectF(0, 0, item->width(), item->height())); }
     static QPoint center(QQuickItem *item) { return area(item).center().toPoint(); }
 
+    // title with the mark for the keyboard, for example "&Datei". macOS has no such keys.
+    void openMenu(const QString &title)
+    {
+        const QKeySequence keys = QKeySequence::mnemonic(title);
+        if (keys.isEmpty())
+            click(itemWithText(title));
+        else
+            QTest::keyClick(window_, keys[0].key(), keys[0].keyboardModifiers());
+    }
+
     // New game without the question about unsaved moves
     void startOver()
     {
@@ -189,6 +201,12 @@ inline void isolateFromDesktop(const QTemporaryDir &home)
     qputenv("XDG_CONFIG_HOME", home.path().toUtf8());
     qputenv("XDG_DATA_HOME", home.path().toUtf8());
     qputenv("XDG_CACHE_HOME", home.path().toUtf8());
+#ifndef Q_OS_LINUX
+    // Qt ignores these variables here. The settings would be in the registry or in the preferences of the user.
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, home.path());
+    QStandardPaths::setTestModeEnabled(true);
+#endif
     // No windows on the screen, even if the environment asks for a different platform
     qputenv("QT_QPA_PLATFORM", "offscreen");
     // No dialogs of the desktop either, they would appear in spite of that.
