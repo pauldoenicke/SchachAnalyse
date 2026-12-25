@@ -392,6 +392,10 @@ void TestSearch::quickFiltersOnThePhone()
     static QPointingDevice *finger = QTest::createTouchDevice();
     const QPoint start = AppWindow::center(option("Remis"));
     const auto left = [this] { return AppWindow::area(option("Blitz")).left(); };
+    const QQuickItem *line = option("Blitz");
+    while (line && !line->inherits("QQuickFlickable"))
+        line = line->parentItem();
+    QVERIFY(line);
     // On a slow computer the finger is slow as well, and then the line stops where the finger does.
     for (int swipe = 0; swipe < 3 && left() >= 375 - 50; ++swipe) {
         const double leftBefore = left();
@@ -403,9 +407,9 @@ void TestSearch::quickFiltersOnThePhone()
         QTest::touchEvent(app_->window(), finger).release(0, start - QPoint(200, 0));
         QCOMPARE(app_->search()->filterCount(), 0); // Swiping does not choose anything.
         QVERIFY2(left() < leftBefore - 100, qPrintable(QStringLiteral("%1 -> %2").arg(leftBefore).arg(left())));
-        // It goes on moving for a while. A tap would only stop it.
-        double before = 0;
-        WAIT_FOR(std::exchange(before, left()) == before && (QTest::qWait(30), before == left()));
+        // It goes on moving for a while. A tap would only stop it. The place alone does not tell: on a slow computer it
+        // may stay the same for longer than any fixed time.
+        WAIT_FOR(!line->property("moving").toBool());
     }
     QVERIFY2(left() < 375 - 50, QByteArray::number(left()));
     for (const QString name : {"Bullet", "Blitz", "Schnellschach"}) {
