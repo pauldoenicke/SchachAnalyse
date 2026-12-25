@@ -433,7 +433,7 @@ void TestBack::graphStillFollowsTheFinger()
     // Enough for the graph to appear
     for (const auto id : app_->session()->game().mainLine())
         analysis->takeShared(id, {.depth = 10, .variations = {{Centipawns{20}, {"e2e4"}}}}, true);
-    app_->resize({393, 1100});
+    app_->resize({393, 1400}); // Below the board, there is space for the graph with every font.
     app_->window()->setProperty("returnsToResults", true);
     QQuickItem *graph = nullptr;
     QTRY_VERIFY((graph = app_->item("EvaluationGraph")));

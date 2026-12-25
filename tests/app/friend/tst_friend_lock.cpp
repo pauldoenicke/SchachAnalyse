@@ -452,6 +452,7 @@ void TestFriendLock::phoneIsClosedDuringAGame()
     }
     checkLocked(ben());
     QCOMPARE(ben().session()->coversMoves(), unsaved);
+    QCOMPARE(ben().window()->property("viewToKeep").toString(), "analysis"); // where the game is, once it is over
 
     ben().game()->enter(anna().game()->outgoing());
     pass(10s);

@@ -223,7 +223,10 @@ void TestIncoming::contents()
 
 void TestIncoming::slowFileCanBeStopped()
 {
+    app_->loader()->fail("Of an earlier file");
     receiveFile();
+    QCOMPARE(app_->loader()->error(), "");
+    app_->window()->setProperty("view", "analysis"); // The error has opened the view for loading.
     QVERIFY(shows("Datei wird gelesen …"));
     app_->drag("e2", "e4"); // Everything else still works.
     QCOMPARE(moveCount(), 0);
