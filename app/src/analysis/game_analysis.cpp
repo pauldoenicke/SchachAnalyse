@@ -143,7 +143,7 @@ void GameAnalysis::abandonEngine()
 bool GameAnalysis::replaceBrokenEngine(const EngineError &error)
 {
     const bool starts = analyzers_->isProven() && error.code != EngineError::Code::ProgramMissing
-        && error.code != EngineError::Code::ProgramNotStartable;
+        && error.code != EngineError::Code::ProgramNotStartable && error.code != EngineError::Code::NotForThisDevice;
     if (starts || (runningEngine_ == settings_->engine() && !settings_->fallBack()))
         return false;
     // Otherwise adoptChoice() has already taken care of it.
@@ -165,10 +165,15 @@ void GameAnalysis::setFollowsBoard(bool follows)
     searchNext();
 }
 
+QString GameAnalysis::errorText() const
+{
+    return isPossible() ? errorText_ : engineErrorText(EngineError::Code::NotForThisDevice);
+}
+
 void GameAnalysis::start()
 {
     resetIfReplaced();
-    if (isLocked() || state_ == Running || (state_ == Finished && !isOutdated()))
+    if (!isPossible() || isLocked() || state_ == Running || (state_ == Finished && !isOutdated()))
         return;
     if (sharedGame_) {
         setState(Running);
@@ -290,8 +295,10 @@ void GameAnalysis::reset()
 {
     cancelSearches();
     const bool wasOutdated = isOutdated();
-    if (runningEngine_ != settings_->engine())
+    if (runningEngine_ != settings_->engine()) {
         analyzers_->discardEngines();
+        possible_ = true;
+    }
     usedLevel_ = level_;
     usedEngine_ = settings_->engine();
     runningEngine_ = usedEngine_;
@@ -441,6 +448,8 @@ void GameAnalysis::useRemembered()
 std::vector<GameAnalysis::Search> GameAnalysis::nextSearches(int count) const
 {
     std::vector<Search> searches;
+    if (!possible_)
+        return searches;
     if (const std::optional<Search> board = nextBoardSearch())
         searches.push_back(*board);
     const std::vector<NodeId> &line = session_->game().mainLine();
@@ -604,6 +613,7 @@ void GameAnalysis::handleFailure(const EngineError &error, int engine)
     const bool downloaded = std::exchange(download_, -1) >= 0;
     failed_ = search ? std::optional(search->node) : std::nullopt;
     cancelSearches();
+    possible_ = error.code != EngineError::Code::NotForThisDevice;
     // In a presentation, the results of the game come from the other app anyway.
     setState(state_ == Running && !sharedGame_ ? Failed : state_, engineErrorText(error.code));
     if (downloaded)

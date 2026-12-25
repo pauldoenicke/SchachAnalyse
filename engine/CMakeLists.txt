@@ -42,6 +42,8 @@ else()
       uci/create_engine.cpp
       uci/line_splitter.cpp
       uci/line_splitter.h
+      uci/memory_pages.cpp
+      uci/memory_pages.h
       uci/process_channel.cpp
       uci/process_channel.h
       uci/stockfish_path.cpp

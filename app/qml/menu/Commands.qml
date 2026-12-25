@@ -308,7 +308,7 @@ QtObject {
         icon.source: "qrc:/icons/analysis/" + (GameAnalysis.state === GameAnalysis.Running ? "pause" : "start") + ".svg"
         keys: "A"
         listening: root.listening
-        enabled: root.canAnalyze && (GameAnalysis.state !== GameAnalysis.Finished || GameAnalysis.outdated) && !(single && GameAnalysis.followsBoard)
+        enabled: root.canAnalyze && GameAnalysis.possible && (GameAnalysis.state !== GameAnalysis.Finished || GameAnalysis.outdated) && !(single && GameAnalysis.followsBoard)
         onTriggered: {
             if (GameAnalysis.state === GameAnalysis.Running) {
                 GameAnalysis.pause();
