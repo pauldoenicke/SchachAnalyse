@@ -12,15 +12,16 @@ function(download_pinned url file sha256)
   if(NOT sha256 MATCHES "^[0-9a-f]+$")
     message(FATAL_ERROR "No valid SHA-256 checksum for ${url}: \"${sha256}\"")
   endif()
-  if(EXISTS "${file}")
+  if(EXISTS "${file}" AND NOT IS_DIRECTORY "${file}")
     file(SHA256 "${file}" actual)
     if(actual STREQUAL sha256)
       return()
     endif()
   endif()
 
-  # Only a complete and verified file gets the final name.
-  set(part "${file}.part")
+  # Only a complete and verified file gets the final name. Several builds can share the folder, so each has its own.
+  string(RANDOM LENGTH 12 unique)
+  set(part "${file}.${unique}.part")
   set(pauses 2 5 15 40) # Seconds before each further attempt
   while(TRUE)
     # Not EXPECTED_HASH, which reports a failed download as an error that cannot be handled.
@@ -52,5 +53,9 @@ function(download_pinned url file sha256)
     message(FATAL_ERROR "The downloaded file has the wrong checksum.\nSource: ${url}\n"
       "Expected: ${sha256}\nReceived: ${actual}")
   endif()
-  file(RENAME "${part}" "${file}")
+  file(RENAME "${part}" "${file}" RESULT result)
+  if(NOT result EQUAL 0)
+    file(REMOVE "${part}")
+    message(FATAL_ERROR "The downloaded file cannot be renamed.\nFile: ${file}\nReason: ${result}")
+  endif()
 endfunction()
