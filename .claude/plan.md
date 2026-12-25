@@ -29,6 +29,7 @@ The app is under GPL-3.0-or-later and can therefore become open source. Checked 
 | Qt for desktop, Android and iOS | LGPL-3.0, some modules GPL-3.0 | fits GPL-3.0 |
 | Qt for WebAssembly | GPL-3.0 | requires a GPL-compatible app |
 | `Disservin/chess-library` | MIT | include the license text |
+| Puzzle database of Lichess (from work package 23) | CC0-1.0 | no conditions, name the source anyway |
 | Font Figtree | OFL-1.1 | include the license text |
 | `chess.js` (only in the mockup) | BSD-2-Clause | loaded from the CDN, not in the repo |
 | androidx, Kotlin, JSpecify, Guava (Android) | Apache-2.0, Boost part BSL-1.0 | text is included |
@@ -54,6 +55,7 @@ The app is under GPL-3.0-or-later and can therefore become open source. Checked 
 | `core/` | Position, moves, PGN/FEN, evaluation, coach. Without GUI |
 | `engine/` | Interface `Engine` with UCI process (desktop, Android), built-in library (iOS) and Web Worker (browser) |
 | `sources/` | Interface `GameSource` with Chess.com PubAPI, links, PGN/FEN |
+| `puzzles/` | Puzzles, modes and rating. Without GUI, comes with work package 23 |
 | `connections/` | Ways for two apps to reach each other: WebRTC, exchange of the invitation, connection within the app |
 | `room/` | Rooms, game and presentation: the host with the rules, the guest, and the replaceable connection between them |
 | `app/` | QML user interface, themes, settings, platform integration (menus, files, sharing, back gesture) |
@@ -209,9 +211,10 @@ One subagent and one feature branch per work package.
 | 18 | Current design artifacts for easier changes of the user interface | 1–17 | Every view of the app is shown, comparison with screenshots of the app, a new session finds and uses them on its own | open |
 | 19 | Check of the analysis against Chess.com, adjustments only after confirmation by the user | 1–18 | Accuracy on several hundred games, move classes on games that the user reviewed on Chess.com, report with deviations and proposals | open |
 | 21 | Short code for rooms and place of the host: plan together with the user first, then build | 9, 10 | Decisions of the user are written down, two apps in different networks find each other by the code, wrong and expired codes, no way to the other side | open, to be planned |
-| 22 | Updates of the app: look for a newer version on GitHub, download, check and install it | 8, 12, first release | From an older to a newer version on every system, wrong checksum, abort, offline, no space, no write permission, never during a game against a friend | open |
+| 22 | Updates of the app: look for a newer version on GitHub, download, check and install it | 8, first release | From an older to a newer version on every system, wrong checksum, abort, offline, no space, no write permission, never during a game against a friend | open |
+| 23 | Puzzles with several modes: rated, against the clock, three mistakes, puzzle of the day, themes, duel against a friend | 2, 4, 7, duel also 9 | Every mode played through on desktop, phone and in the browser, rating against known values, wrong and alternative solutions, offline, damaged puzzle file, time running out | open |
 
-After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 22, 20, 16, 14, 15, 17, 18, 19 and 21 follow in this order.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. The order from here on (decision of the user on 2026-12-25): work package 13, which has already begun, then 22 as the next one, then 12, 23, 20, 16, 14, 15, 17, 18, 19 and 21. The puzzles come before the languages and the documentation, so that both include them.
 
 **Profile pictures (work package 20)**
 
@@ -242,6 +245,30 @@ After work package 1, work packages 2 and 3 can run in parallel, after work pack
 - **Nothing gets lost:** never during a game against a friend or a presentation, unsaved games are asked about first, settings and games stay. If the new version does not start, the old one can be used again.
 - **Reuse:** list of releases, download and checksum from `engine/update/`, made general instead of copied.
 - [ ] Decision of the user: sign releases with a key of our own that only the user keeps?
+
+**Puzzles (work package 23)**
+
+- **Source:** the puzzle database of Lichess, `lichess_db_puzzle.csv.zst` from <https://database.lichess.org/#puzzles>. License CC0, about 6.2 million puzzles with rating, themes and openings (checked on 2026-12-25). No puzzles, names, texts or graphics from Chess.com.
+- **Format:** `FEN` is the position before the move of the opponent. The first move of `Moves` leads to the puzzle, the solution begins with the second one. Every move of the solution is the only good one, except that any checkmate counts for a mate in one.
+- **In the app:** a selection with good ratings and many plays, spread evenly over difficulty and themes, in a compact file made by a script. It works offline and in the browser. More can be downloaded on the desktop later, with a checksum like Stockfish.
+- **Modes,** with names of our own:
+
+| Mode | What happens |
+|---|---|
+| Rated | Puzzles that fit the own rating, no time limit. A mistake counts as not solved. The rating follows Glicko-2 and stays on the device |
+| Against the clock | As many as possible in three or five minutes, slowly getting harder, over after three mistakes |
+| Three mistakes | The same without a clock |
+| Puzzle of the day | The same one for everybody on a day, chosen from the shipped file by the date, with a streak |
+| Themes | Practice without a rating: motif such as fork or pin, opening, difficulty, own mistakes again |
+| Duel | Two friends get the same puzzles in a room and see the score of the other one. Uses the connection of the rooms |
+
+- **Help and explanation:** a hint shows first the piece, then the move, and the puzzle then no longer counts. Afterwards the solution can be played through, with the coach, and opened in the analysis.
+- **Statistics:** rating over time, best results per mode, strong and weak themes. Only on the device.
+- **Fairness:** During a game against a friend, puzzles are locked like everything else. In a duel, hints, engine and analysis are locked in both apps until its end.
+- **Structure:** choosing puzzles, checking solutions, rating and the rules of the modes without Qt Quick and tested on their own, the views under `app/qml/puzzles/`. New top-level folder `puzzles/`.
+- **Phone:** the board as large as possible, time and mistakes above it, everything by touch.
+- [ ] Decision of the user: how large may the shipped file be? Measure first, then propose.
+- [ ] Decision of the user: is the duel part of the first version, or does it follow later?
 
 **App languages (work package 16)**
 
