@@ -95,7 +95,7 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Limits for every subagent:** at most 5 or 6 parallel compiler jobs, because 74 at once once filled 16 GB of memory. Build folders on the disk, own XDG folders, never the real settings of the user, no processes ended by name.
 - **Before a push:** `scripts/check.sh`, all tests on two cores, tests of `app` with three fonts, view the images, search the diff for private addresses and paths.
 - **Merge, only after the OK of the user:** `gh pr merge <no.> --squash --match-head-commit <sha> --author-email <noreply address> --subject "<title> (#<no.>)" --body ""`, then check the addresses as CLAUDE.md says and remove the worktree. Move a branch that builds on it with `git rebase --onto origin/main <old base>`, a merge would give false conflicts.
-- **CI:** look at the result when it is there, do not poll, no auto-merge.
+- **CI:** look at the result when it is there, do not poll, no auto-merge. The first run of a new branch compiles nearly everything, because it only sees its own cache and that of `main`. That takes about 25 minutes, later runs much less.
 - **What an agent claims about quality** needs an independent check, see the coach texts above.
 
 ## Decisions by the user
