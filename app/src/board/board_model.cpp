@@ -50,7 +50,7 @@ void BoardModel::select(int square)
 {
     const core::Square origin{static_cast<std::uint8_t>(square)};
     const auto piece = position_.pieceAt(origin);
-    const int selected = piece && piece->color == position_.sideToMove() ? square : -1;
+    const int selected = movable_ && piece && piece->color == position_.sideToMove() ? square : -1;
     if (selected == selected_)
         return;
     selected_ = selected;

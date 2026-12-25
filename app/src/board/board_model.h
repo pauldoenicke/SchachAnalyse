@@ -28,6 +28,8 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
+    // Whether the user may move the pieces of the side to move. Counts from the next show() on.
+    void setMovable(bool movable) { movable_ = movable; }
     // Also ends the selection.
     void show(const core::Position &position, const std::optional<core::Move> &lastMove);
     const core::Position &position() const { return position_; }
@@ -53,6 +55,7 @@ private:
 
     core::Position position_;
     std::optional<core::Move> lastMove_;
+    bool movable_ = true;
     int checkedKing_ = -1;
     int selected_ = -1;
     std::vector<core::Move> moves_; // of the selected piece

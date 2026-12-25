@@ -209,6 +209,7 @@ void GameAnalysis::setLocked(bool locked)
         return;
     analyzers_->setLocked(locked);
     settings_->setLocked(locked);
+    session_->setLocked(locked);
     reset();
     emit lockedChanged();
 }

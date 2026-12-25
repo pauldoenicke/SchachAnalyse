@@ -34,6 +34,7 @@ flowchart LR
   connections --> network
   connections -. not in the browser .-> webrtc[libdatachannel]
   ui --> sources
+  ui --> connections
   engine --> qtCore[Qt Core]
   ui -. desktop .-> update[SchachAnalyseEngineUpdate]
   update --> engine
@@ -56,6 +57,7 @@ flowchart LR
 |---|---|
 | `GameSession` | The game on the board: position, navigation, moves tried out, drawings |
 | `GameLoader`, `GameSaver` | Games from text, file, clipboard and Chess.com, and back to PGN |
+| `FriendGame`, `FriendGameArchive`, `StunSetting` | A game against a friend from the invitation to the end, the files of finished ones, and the setting for the direct connection |
 | `RecentGames` | Files and games from Chess.com that were opened last. Only used on the desktop |
 | `PlayerSearch` | Search for the games of a player: results, progress, messages, filter |
 | `GameAnalysis`, `AnalysisSettings` | Analysis of the game and of the position on the board, and its settings |
@@ -87,6 +89,7 @@ flowchart LR
 - **Side of the board:** A game from the search, or a link with a given username, turns the board to the side of that player. Every other game keeps the side the user has chosen.
 - **Going back** from a game that was opened from the search leads to the list once, then to the input and to the board. Otherwise the back gesture of Android could never leave the app.
 - **Names searched last** are stored with `QSettings`, at most five, and only if the player exists.
+- **Game against a friend:** `GameSession::beginLive()` puts it on the same board. Then `isLive()` is true, and a move goes to `FriendGame` instead of becoming a move that was tried out. See [Playing against a friend](#playing-against-a-friend).
 - **Unsaved moves:** `GameSession` knows whether the user tried out moves that are not saved. In that case `setGame()` keeps the new game waiting, and the window asks. `confirmReplacement()` or `cancelReplacement()` ends the wait. Closing the window asks as well.
 - **Themes:** `settings/theme_catalog.cpp` is the only list of themes. An entry has the colors of board, accent and areas in light and dark, a set of pieces and a motif from `assets/backdrops/`. Weaker texts and lines are calculated from them. `Appearance` stores the theme and, separately, board, pieces and accent, which the user can change afterwards.
 - **Moves on the board** go through `Game::explore()`. They never change the played moves.
@@ -126,10 +129,11 @@ flowchart LR
 
   The new content replaces the old one at once with `QSaveFile`, so a failure leaves the old file as it was.
 - **Game and file belong together:** `GameSession` holds both, and `setGame()` takes both. While a game waits for the decision about unsaved moves, its file waits with it, so no other command can separate them. `GameLoader::confirmReplacement()` reads the file again if it has changed in the meantime, for example because the moves were just saved into it. While a question or a dialog is open, all commands that change the game or its file are disabled.
+- **Unsaved games:** Several can be there at once. `GameSession` keeps those that something else covers in `covered_`. Whatever would lose some of them is an intention (`GameSession::Intention`: load, analyze, leave the room, quit). It brings them on the board one after the other, each with a question. Only after the last answer does it happen, with `settled()`. Cancelling at any point puts every game back, also those that were already given up. There is only one intention at a time, and a later one, such as closing the window, begins with all questions again. `tst_unsaved_games` tries out the orders of these steps.
 - **Opened last:** at most eight, stored with `QSettings`. Games from Chess.com are stored as a link with the name of one player, so nobody has to be asked again. Files with the same name in folders with the same name are shown with their whole path. A file that is gone is explained and removed from the list.
 - **Only files:** Folders, pipes and devices are refused, because reading them might never end.
 - **Drag and drop:** `GameLoader::dropProblem()` says why something cannot be dropped, for example several files or a picture. The window shows the reason, and the system shows that a drop is not possible. Browsers reveal the content only after the drop, so there it is checked while loading.
-- **Lock:** During a game against a friend, `GameLoader` refuses every way to another game and explains it. `RunningGame` tells the other windows, so that they refuse as well: every window that plays holds a lock file of its own. It belongs to a process, so neither a crash nor a damaged file locks anything. Only one window may play at a time. Whoever starts a game has to look at `RunningGame::exists()` first.
+- **Lock:** During a game against a friend, `GameLoader` refuses every way to another game and explains it, in all windows. See [below](#the-lock).
 - **Window:** `WindowPlacement` stores the normal area and whether the window was maximized or full screen. If the screens no longer show the whole area with its title bar, it is moved and made smaller. Wayland does not tell windows their position, so there only the size returns.
 
 | Platform | How the package offers the app for `.pgn` |
@@ -138,12 +142,92 @@ flowchart LR
 | Windows | `packaging/windows/file-types.iss` adds an entry for "Open with" and for the settings of the default apps. It never changes the default, and the uninstaller removes everything |
 | macOS | `CFBundleDocumentTypes` in `packaging/macos/Info.plist.in`, with the rank `Alternate`, so another default app stays |
 
+### Playing against a friend
+
+`FriendGame` in `app/src/friend/` is all that the user interface knows about a game against a friend: a state, texts and numbers to show, and what the player can do. It holds the `room::Participant`, decides about the lock, and puts the game on the board of `GameSession`. `app/qml/friend/` has one page for each part of the way.
+
+```mermaid
+stateDiagram-v2
+  Lobby --> Inviting: create a room
+  Inviting --> Connecting: enter the answer
+  Connecting --> Waiting: connected
+  Lobby --> Answering: enter an invitation
+  Answering --> Invited: connected
+  Invited --> Waiting: join
+  Waiting --> Playing: both are there
+  Playing --> Over: end of the game
+  Over --> Playing: rematch
+  Returning --> Playing: guest after a restart of the app
+  RoomLost --> Over: host after a restart of the app
+```
+
+`Elsewhere` means that another window plays.
+
+- **Before joining,** the guest sees the time control and what the checks do. That comes from the greeting of the host, so it is known once the apps are connected, not from the text of the invitation.
+- **Texts in other places:** `GameLoader` hands every pasted or dropped text that `RoomWays::recognizes()` to `FriendGame`, also during a game, because the friend may have sent another invitation.
+- **Board:** The own color is at the bottom. Going back through the moves changes nothing, and the clocks go on. The game that was on the board before comes back afterwards only if it has unsaved moves (`coversMoves()`), otherwise the finished one takes its place. If another window has crashed and this one takes over its game, an unsaved finished game waits in the same way.
+- **After the end,** the game can be opened in the analysis like any other. If it has no result, for example because the friend has disappeared, `core::Game::markAbandoned()` says that nobody will go on with it. It counts as finished then, so classes and coach are available, and the PGN keeps that in the header `Termination`.
+- **Report of the fair play checks:** the numbers of `FairPlayReport` in words, without a conclusion. Slow answers are not mentioned.
+- **Room is full:** For up to 20 seconds, `FriendGame` tries again by itself, because the host may not know yet that the old connection of this player is gone.
+- **Resigning without a connection** is remembered, also in the stored seat, and sent after every interruption until the host has ended the game. The player cannot move any more, but the app stays locked, because the game is not over yet.
+- **Leaving:** Closing the window during a game asks first. The room and its connections are closed half a second later, so that the friend still learns about it.
+
+#### Keeping the games
+
+Before the first room, `FriendGame` asks once whether the app keeps finished games. `FriendGameArchive` stores the answer and writes the files. A switch in `FriendSettingsPage.qml` changes it, and resetting the settings leads to the question again.
+
+- **Switched on:** Every game with at least one move is written the moment it ends in this app, for whatever reason, as a file of its own in the folder `friend-games` of the app data. It counts as saved and appears in the list of games opened last.
+- **Never twice, never half:** The file is written at once with `QSaveFile`, before the stored seat is deleted. After a crash in between, the app comes back to the end of the same game and recognizes the file by names, date and time of the beginning, which the stored seat keeps from the first moment. That alone is not enough: the file must also contain all of the moves, and the result if there is one. Otherwise the game gets another file.
+- **Switched off, or writing fails:** The game counts as unsaved. The usual question comes before quitting, before another game is loaded, and before leaving the room if the game would disappear from the board. A rematch does not ask. Only if writing has failed, the last game waits below the new one, because the user wanted to keep it.
+- **Saved by hand during the game:** Every later move and the end mark the game as changed.
+- **Phones and browsers** have neither the question nor the switch: they have no list of games opened last, and a page in the browser forgets its files. There the game is saved by hand.
+
+#### Another way into a room
+
+```mermaid
+flowchart LR
+  qml[qml/friend] --> friendGame[FriendGame]
+  friendGame --> participant[room::Participant]
+  friendGame -- RoomWay --> direct["friend/direct/: texts, WebRTC, RoomHost"]
+  loadWindow["loadWindow(rooms)"] -- RoomWays --> friendGame
+```
+
+`RoomWay` is how a player gets into a room, as far as the players notice it: the steps with their texts (`RoomStep`), something to pass on, something to enter, and a connection for the participant. `ConnectPage.qml` shows whatever steps there are. It hides how the apps find each other, how they are connected, and where the host runs. `directRooms()` is the only implementation, and the default value of `rooms` in `application.h` is the only place that names it.
+
+A short code or a server is another class derived from `RoomWay` for each side, and a function that returns `RoomWays`, with the label for the field in the lobby. If nothing has to come back from the friend, there is no step for it, and `expectsText()` is false. Settings of the connection are a component that `RoomWays::settings` names. The settings page shows it, so nothing else has to know it. For the direct connection, that is `DirectSettings.qml` with `StunSetting`.
+
+Only a way that can make another invitation has `canRenew()`, and only then is there a button for it.
+
+One thing still assumes that the host runs in the app of the creator: after a restart, `FriendGame::resume()` counts the room of the creator as lost. With a host on a server, the creator could come back like the friend. That needs a change there and in the texts that say that the room was in this app (state `RoomLost`, `leave()`, `FriendQuestion.qml`).
+
+`tests/app/friend/memory_rooms.h` is such a second way: a short code, no answer and no settings. `tst_friend_game` plays through the same user interface with it.
+
+#### The lock
+
+`FriendGameLock` calls `GameAnalysis::setLocked()`, which everything that helps depends on: engines, evaluation, coach, arrows, preview, versions of Stockfish, loading, and moves that are tried out. The lock is on in every window as long as `Participant::isPlaying()` is true in one of them.
+
+| Situation | What happens |
+|---|---|
+| Game in this window | Locked with the first message of the host about the game, unlocked with the one about its end |
+| Game in another window | Every window that plays holds a lock file (`RunningGame`). All others look at these files every second, and before they load anything. A lock file belongs to a process, so neither a crash nor a damaged file locks anything |
+| New window during a game | `loadWindow()` starts `FriendGame` before the window exists, so it is locked from the beginning |
+| Two windows, one seat | A second lock file allows a room in one window only |
+| Data folder that cannot be written | No room at all, because other windows would not know about the game. The app says so |
+| Crash or restart of the guest | `SeatStore` keeps the access to the seat, the color and the moves during the game. The app is locked at once and waits for another invitation to the same room. After 5:15 minutes the participant gives up, or the player leaves |
+| Crash or restart of the host | The room is gone, so there is no way back. The app is locked until the player ends the game |
+| Crash while another window is open | That window takes over the seat |
+| Same seat on another device | `OpenedElsewhere`: the lock stays, the seat can only be brought back |
+
+- **Order:** The lock file comes before the stored access and goes after it. So a stored access without a lock file always means a crash, and nothing becomes free in between. A damaged one is deleted.
+- **Stored access:** the file `friend-game.json` in the data folder of the app. Only the user can read it, and it is deleted as soon as the game is over. It never appears in a log. In the browser it is part of the settings of the page, and two tabs do not know about each other.
+- **Fair play checks** get the state of the lock, and from `ForegroundWatch` how often and how long the app was not in front. That is everything they learn about the app.
+
 ### Chess logic
 
 `SchachCore` is a static library in the namespace `core`. Code includes its headers as `core/<folder>/<file>.h`.
 
 - **Position:** `Position` is immutable and always valid. It can only come from the starting position, from `readFen()` or from a legal move.
-- **Game:** `Game` is a tree of moves. The main line holds the played moves, all other moves are analysis. `Game::isFinished()` only considers the result and the played moves.
+- **Game:** `Game` is a tree of moves. The main line holds the played moves, all other moves are analysis. `Game::isFinished()` only considers the result and the played moves. A game without a result is finished as well if its header `Termination` is `abandoned`.
 - **Errors:** Reading functions report errors as enums, never as exceptions or texts. PGN issues also contain the game, line and column.
 - **PGN from strangers:** `readPgn()` needs linear time and no recursion. It accepts at most 32 MiB and 500,000 games, moves, headers and issues combined.
 - **chess-library:** Move generation comes from [chess-library](https://github.com/Disservin/chess-library). CMake downloads the header of a fixed commit and verifies its SHA-256 checksum, so the first configuration needs a network connection. Only `core/rules/position.cpp` includes it.
@@ -199,7 +283,7 @@ A pawn that the opponent may promote is not an offered piece.
 - **Order:** The position on the board always goes first, then the game follows backwards. Moves that were only tried out are evaluated during and after the analysis, or always if the variations are switched on. An interrupted position is searched again.
 - **Class of a move:** Needs the positions before and after it and the one before the opponent's move. As soon as these three are evaluated, the class appears, and it does not change any more.
 - **Finished games only:** Classes and accuracy exist only if `core::Game::isFinished()` is true. The functions in `core/` check that themselves.
-- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It ends all engines and removes all results. Nothing arrives from them any more, but the user interface does not wait until the processes are gone. Whoever does not exit within a second is killed. Only quitting the app waits, for all of them together. `AnalyzerPool` is the only place that creates engines, apart from the [trial of a new version](#versions-of-stockfish), and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
+- **Lock:** `GameAnalysis::setLocked(true)` is for games against a friend. It also stops moves from being tried out. It ends all engines and removes all results. Nothing arrives from them any more, but the user interface does not wait until the processes are gone. Whoever does not exit within a second is killed. Only quitting the app waits, for all of them together. `AnalyzerPool` is the only place that creates engines, apart from the [trial of a new version](#versions-of-stockfish), and it refuses every search while it is locked. QML can only read the lock. It then removes everything about the evaluation, including the menu, and switches off the commands.
 - **Failures:** After a crash the engine restarts and repeats its position, at most twice in a row. If another engine than the first one then still fails, the analysis goes on with fewer, for example because the memory is not enough for all. If the first one fails, the state is `Failed`, and `start()` tries again. A search that does not reach its number of nodes in a very generous time counts as a crash, and its result is dropped. If only a move that was tried out fails, the state stays, `errorText` explains it, and `retry()` tries again.
 - **Another level or engine:** A running analysis begins again. Results that are complete or paused stay, `outdated` is true, and only `start()` replaces them.
 - **An added version that no longer starts:** `AnalysisSettings::fallBack()` chooses the bundled one again and explains that in `notice`. A running analysis begins again, a finished one keeps its results. The same happens if the chosen version is gone. The bundled version has no replacement, so its failures are reported as usual.
@@ -408,7 +492,7 @@ flowchart LR
 
 ### Rooms
 
-`room/` is the library `SchachAnalyseRoom` in the namespace `room`: a game against a friend, without network and user interface. The app does not use it yet. The connections are in [`connections/`](#connections).
+`room/` is the library `SchachAnalyseRoom` in the namespace `room`: a game against a friend, without network and user interface. The connections are in [`connections/`](#connections), and the app uses both for [playing against a friend](#playing-against-a-friend).
 
 One `RoomHost` holds the only valid state of a room. Both players are a `Participant`, also the one in the same app as the host. The host treats both alike, so it can move into a server without a change.
 

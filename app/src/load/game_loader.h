@@ -2,7 +2,6 @@
 #pragma once
 
 #include "game/game_file.h"
-#include "game/running_game.h"
 #include "load/game_choice_model.h"
 #include "sources/game_source.h"
 
@@ -13,12 +12,13 @@
 
 #include <memory>
 
+class FriendGame;
 class GameAnalysis;
 class GameSession;
 
 // The one place where games get into the app: passes text, files, the clipboard and results of the
 // search to the GameSource and hands the loaded game to the GameSession. During a game against a friend, in this
-// or another window of the app, it loads nothing.
+// or another window of the app, it loads nothing. Invitations and answers of friends go to FriendGame.
 class GameLoader : public QObject
 {
     Q_OBJECT
@@ -44,7 +44,7 @@ public:
     enum BottomSide { UnknownSide, WhiteSide, BlackSide };
     Q_ENUM(BottomSide)
 
-    GameLoader(GameSession *session, const GameAnalysis *analysis, QObject *parent = nullptr);
+    GameLoader(GameSession *session, const GameAnalysis *analysis, FriendGame *friendGame, QObject *parent = nullptr);
     ~GameLoader() override;
     static GameLoader *create(QQmlEngine *engine, QJSEngine *);
 
@@ -107,6 +107,7 @@ private:
     };
 
     static QString refusal();
+    bool isLocked() const;
     // Tells the user about it.
     bool refuses();
     void useLock();
@@ -119,8 +120,8 @@ private:
     void setMessages(const QString &error, const QString &notice);
 
     GameSession *session_;
-    const GameAnalysis *analysis_; // knows whether this window plays against a friend
-    RunningGame runningGame_;
+    const GameAnalysis *analysis_; // is locked while any window plays against a friend
+    FriendGame *friendGame_;
     std::unique_ptr<GameSource> source_;
     GameChoiceModel choices_;
     GameFile choicesFile_;

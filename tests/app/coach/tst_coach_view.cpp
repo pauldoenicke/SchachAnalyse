@@ -762,14 +762,14 @@ void TestCoachView::arrowNeverWithoutItsMeaning()
         app_->appearance()->setTextSize(textSize);
         for (const QSize size : {QSize(360, 640), QSize(480, 640), QSize(375, 812), QSize(812, 375), QSize(1024, 768)}) {
             app_->resize(size);
-            // Large text leaves no space for it in the smallest windows, on the desktop because of the menu.
-            const bool fits = textSize == 100 || (size != QSize(360, 640) && size != QSize(480, 640));
+            // In the smallest windows, it depends on the font whether large text leaves space for it.
+            const bool certainlyFits = textSize == 100 || (size != QSize(360, 640) && size != QSize(480, 640));
             for (const char *tab : {"moves", "coach", "lines", "overview"}) {
                 const QByteArray where = describe(size, textSize) + ' ' + tab;
                 setTab(tab);
                 QQuickItem *note = app_->item("BestMoveNote");
-                QVERIFY2((note != nullptr) == fits, where);
-                QVERIFY2(arrows().isEmpty() == !fits, where);
+                QVERIFY2(note || !certainlyFits, where);
+                QVERIFY2(arrows().isEmpty() == (note == nullptr), where);
                 if (QQuickItem *list = app_->item("MoveList"))
                     QVERIFY2(list->height() >= 44, where);
                 if (!note)

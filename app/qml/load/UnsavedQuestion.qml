@@ -11,8 +11,9 @@ QuestionBox {
     signal discardChosen
     signal cancelChosen
 
-    title: leaving ? qsTr("Vor dem Beenden speichern?") : qsTr("Eigene Züge speichern?")
-    text: qsTr("Deine ausprobierten Züge sind noch nicht gespeichert und gehen sonst verloren.")
+    title: leaving ? qsTr("Vor dem Beenden speichern?") : GameSession.onlyHere ? qsTr("Partie speichern?") : qsTr("Eigene Züge speichern?")
+    text: GameSession.onlyHere ? qsTr("Deine Partie gegen einen Freund ist noch nicht gespeichert und geht sonst verloren.")
+                               : qsTr("Deine ausprobierten Züge sind noch nicht gespeichert und gehen sonst verloren.")
     answers: [
         !canSave ? qsTr("PGN kopieren und weiter")
             : GameSession.ownsFile ? qsTr("In „%1“ speichern").arg(GameSession.fileName) : qsTr("Speichern"),

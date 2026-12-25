@@ -225,7 +225,10 @@ void TestFiles::nothingLoadsWhileAnotherWindowPlays()
     open(*app_, url);
     app_->waitForLoader();
     QCOMPARE(moveCount(), 0);
-    QVERIFY(shows(refusal()));
+    // The window already says it while something is dragged over it, and then nothing is dropped.
+    if (QByteArray(QTest::currentDataTag()) != "drag and drop")
+        QVERIFY(shows(refusal()));
+    QVERIFY(app_->singleton<GameAnalysis>("GameAnalysis")->isLocked());
     other.setRunning(false);
     open(*app_, url);
     app_->waitForLoader();

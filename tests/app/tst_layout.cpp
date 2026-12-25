@@ -127,7 +127,7 @@ void TestLayout::nothingIsTooWide_data()
 {
     QTest::addColumn<QString>("view");
     QTest::addColumn<int>("textSize");
-    for (const char *view : {"analysis", "load", "appearance"}) {
+    for (const char *view : {"analysis", "load", "friend", "connection", "appearance"}) {
         for (const int textSize : {100, 200})
             QTest::addRow("%s %d", view, textSize) << view << textSize;
     }
@@ -158,7 +158,7 @@ void TestLayout::nothingIsTooWide()
             QVERIFY2(area.left() >= -1 && area.right() <= size.width() + 1,
                      qPrintable(QStringLiteral("%1 at width %2").arg(item->property("text").toString()).arg(size.width())));
             const QVariant contentWidth = item->property("contentWidth");
-            if (contentWidth.isValid())
+            if (contentWidth.isValid() && !item->inherits("QQuickTextInput")) // A field scrolls its text.
                 QVERIFY2(contentWidth.toDouble() <= item->width() + 1, qPrintable(item->property("text").toString()));
         }
     }
@@ -170,7 +170,7 @@ void TestLayout::choicesShowTheirState_data()
 {
     QTest::addColumn<QString>("view");
     QTest::addColumn<int>("textSize");
-    for (const char *view : {"appearance", "analysisSettings", "stockfish"}) {
+    for (const char *view : {"friend", "appearance", "analysisSettings", "stockfish"}) {
         for (const int textSize : {100, 200})
             QTest::addRow("%s %d", view, textSize) << view << textSize;
     }

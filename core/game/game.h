@@ -81,7 +81,11 @@ public:
     // Decides whether coach and presentation are allowed. Only the result and the played moves count,
     // not a mate in a variation and not an unclaimed draw. A custom starting position without played moves
     // is a mere position and never finished.
+    // A game that was broken off is finished as well, although it has no result, see markAbandoned().
     bool isFinished() const;
+    // Nobody will go on with this game, for example because a player has disappeared. Sets the header "Termination"
+    // of the PGN standard, so a file remembers it.
+    void markAbandoned() { setHeader("Termination", "abandoned"); }
 
 private:
     std::optional<NodeId> childWith(NodeId parent, const Move &move) const;

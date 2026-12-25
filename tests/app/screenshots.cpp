@@ -5,6 +5,7 @@
 #include "coach_screenshots.h"
 #include "desktop_screenshots.h"
 #include "fake_chesscom.h"
+#include "friend/friend_screenshots.h"
 #include "search_screenshots.h"
 #include "stockfish_screenshots.h"
 
@@ -102,6 +103,12 @@ int main(int argc, char **argv)
     setApplicationInfo();
     const QString folder = application.arguments().value(1, QStringLiteral("screenshots"));
     const QString part = application.arguments().value(2);
+    if (part.isEmpty() || part == QStringLiteral("friend")) {
+        saveFriend(folder);
+        if (!part.isEmpty())
+            return 0;
+        QSettings().clear();
+    }
     if (part.isEmpty() || part == QStringLiteral("stockfish")) {
         saveStockfish(folder);
         if (!part.isEmpty())

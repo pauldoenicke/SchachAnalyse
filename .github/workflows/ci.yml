@@ -21,7 +21,8 @@ jobs:
     if: ${{ !github.event.pull_request.draft }}
     # Same system as for the AppImage in build.yml. Only release.yml builds packages.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Compiling everything without a cache alone takes about 17 minutes.
+    timeout-minutes: 45
     steps:
       - name: Check branch name and title
         if: github.event_name == 'pull_request'
@@ -107,9 +108,9 @@ jobs:
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
           CCACHE_DIR: /home/runner/.cache/ccache
           CCACHE_MAXSIZE: 300M
-      # Also after failed tests, because the next push then only compiles what has changed.
+      # Also after failed tests or a timeout, because the next run then only compiles what has changed.
       - name: Save compiled files in the cache
-        if: ${{ !cancelled() && steps.change.outputs.code }}
+        if: ${{ always() && steps.change.outputs.code }}
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache

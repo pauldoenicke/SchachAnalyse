@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Implementation approved on 2026-12-22, work package 1 is in progress. Everything else about the status is in the [handover](handover.md).
+**Status:** Implementation approved on 2026-12-22. Work packages 1 to 9 and 11 are implemented, next is work package 10. Everything else about the status is in the [handover](handover.md).
 
 ## Goal
 
@@ -169,8 +169,9 @@ Decision of the user on 2026-12-24: two apps connect directly, whoever creates t
 - **Layers:** The room knows only an interface for the connection (send and receive messages, connected, lost). The host with the rules and the clock is an object without network and user interface. Today it lives in the app of the creator, later the same object can run in a server. A direct connection is the first implementation of the interface, a server that runs the host can become a second one.
 - **Invitation** (decision of the user on 2026-12-24): for now, invitation and answer are exchanged as longer texts, without a hoster and without an account. Exchanging the connection data is an interface of its own, and text is its first implementation. Short codes and where the host runs are planned together at the end, see work package 21.
 - **Trust:** The host decides about moves and clock, and could cheat with a changed app. That is accepted among friends. The guest checks every move as well.
-- **Room:** two seats, nickname, no account. Nothing is stored permanently.
+- **Room:** two seats, nickname, no account. Nothing about the room is stored permanently.
 - **Game:** The host checks moves and runs the clock. Resigning, draw, rematch and reconnecting are part of it.
+- **Saving** (decision of the user on 2026-12-24): Finished games against a friend can be saved automatically on the device and then appear in the list of recent games. The app asks once how the user wants it, before the first game, when a room is created or joined. A switch in the settings changes it at any time. Without automatic saving, the button after the game stays the way to keep it. Phones and browsers have only the button, because they have no list of recent games.
 - **Fairness:** The analysis exists only after the end by checkmate, draw, time or resignation. Until then, the engine, evaluation bar, coach and loading other games are locked in both apps. The host reports the end, only then does the app open the analysis. A disconnection does not lift the lock. The app cannot prevent third-party programs.
 - **Presentation:** only for finished games. One person leads. Position, variations, arrows and marked squares appear for the other. The control can be handed over, whoever watches can look around freely and follow again.
 - **Analysis:** The leading app calculates and shares the result, so that both see the same values. If it goes to the background on the phone, the analysis pauses, and the other person sees that.
@@ -195,7 +196,7 @@ One subagent and one feature branch per work package.
 | 6 | Evaluation, accuracy, graph | 2, 3, 4 | Measure the deviation from the PubAPI accuracy | implemented, open on devices |
 | 7 | Coach, arrow for the best move, preview board for variations | 6 | One test position per motif | implemented, open on devices |
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | implemented, open on Windows and macOS |
-| 9 | `room/`: room and game, direct connection | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end, fair play checks | open |
+| 9 | `room/`: room and game, direct connection | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end, fair play checks | implemented, open on devices and between two networks |
 | 10 | Presentation mode | 6, 9 | Desktop, phone and browser in the same room | open |
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | implemented, open on Windows and macOS |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |

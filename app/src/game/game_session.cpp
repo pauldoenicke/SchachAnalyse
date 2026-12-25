@@ -4,6 +4,7 @@
 #include "core/notation/uci.h"
 #include "game/move_text.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <utility>
 
@@ -14,34 +15,219 @@ GameSession::GameSession(QObject *parent) : QObject(parent)
 
 void GameSession::setGame(core::Game game, GameFile file)
 {
-    if (!modified_) {
-        replaceGame({std::move(game), std::move(file)});
+    if (locked_ && (live_ || std::ranges::any_of(aside_, &Shown::isLive)))
+        return; // Nothing takes the place of a running game against a friend.
+    stay();
+    if (!modified_ && covered_.empty()) {
+        replace({std::move(game), std::move(file)});
         return;
     }
     pending_ = {std::move(game), std::move(file)};
+    intention_ = Load;
     emit replacementPendingChanged();
+    goOn();
 }
 
 void GameSession::confirmReplacement()
 {
-    if (!pending_)
-        return;
-    Replacement replacement = *std::exchange(pending_, std::nullopt);
-    emit replacementPendingChanged();
-    replaceGame(std::move(replacement));
+    if (pending_)
+        settle();
 }
 
 void GameSession::cancelReplacement()
 {
-    if (!pending_)
+    if (pending_)
+        stay();
+}
+
+void GameSession::intend(Intention intention)
+{
+    stay();
+    intention_ = intention;
+    if (intention == Analyze) {
+        givenUp_ = true; // The question is not about this one. It gets its own as soon as it would be lost.
+        if (!covered_.empty())
+            setAside();
+    }
+    goOn();
+}
+
+bool GameSession::mayQuit(bool goesOnElsewhere)
+{
+    if (!isQuitting()) {
+        stay();
+        intention_ = Quit;
+    }
+    if (goesOnElsewhere && live_)
+        givenUp_ = true;
+    return !ask(); // Again, because the user may have moved since the last decision.
+}
+
+void GameSession::settle()
+{
+    if (!asks_)
         return;
-    pending_.reset();
-    emit replacementPendingChanged();
-    emit replacementCancelled();
+    givenUp_ = true;
+    asks_ = false;
+    emit asksChanged();
+    goOn();
+}
+
+void GameSession::stay()
+{
+    if (intention_ == NoIntention)
+        return;
+    intention_ = NoIntention;
+    asks_ = false;
+    emit asksChanged();
+    if (std::exchange(pending_, std::nullopt)) {
+        emit replacementPendingChanged();
+        emit replacementCancelled();
+    }
+    givenUp_ = false;
+    if (aside_.empty())
+        return;
+    covered_.push_back(take());
+    while (aside_.size() > 1) {
+        covered_.push_back(std::move(aside_.back()));
+        aside_.pop_back();
+    }
+    for (Shown &below : covered_)
+        below.isGivenUp = false;
+    Shown first = std::move(aside_.front());
+    aside_.clear();
+    first.isGivenUp = false;
+    switchTo(std::move(first));
+}
+
+bool GameSession::ask()
+{
+    while (!modified_ || givenUp_) {
+        // The games below stay when the player leaves a room.
+        if (covered_.empty() || intention_ == LeaveRoom)
+            return false;
+        setAside();
+    }
+    asks_ = true;
+    emit asksChanged();
+    emit asked();
+    return true;
+}
+
+void GameSession::goOn()
+{
+    if (ask())
+        return;
+    const Intention intention = intention_;
+    if (intention != Quit) // Otherwise the window still has to say goodbye, and mayQuit() is asked again.
+        intention_ = NoIntention;
+    if (intention == Load) {
+        aside_.clear();
+        Replacement replacement = *std::exchange(pending_, std::nullopt);
+        emit replacementPendingChanged();
+        replace(std::move(replacement));
+    } else if (intention == Analyze) {
+        if (!aside_.empty()) {
+            Shown first = std::move(aside_.front());
+            aside_.clear();
+            first.isLive = false;
+            switchTo(std::move(first));
+        }
+        endLive();
+    }
+    emit settled(intention);
+    if (intention != Quit)
+        givenUp_ = false; // Whatever is on the board now, the decision was not about losing it later.
+}
+
+void GameSession::setAside()
+{
+    aside_.push_back(take());
+    Shown below = std::move(covered_.back());
+    covered_.pop_back();
+    switchTo(std::move(below));
+}
+
+void GameSession::beginLive(std::function<void(const core::Move &)> play)
+{
+    stay();
+    if (modified_ && !live_)
+        covered_.push_back(take());
+    playLive_ = std::move(play);
+    liveSide_.reset();
+    put({.isFriendGame = true, .isLive = true});
+}
+
+void GameSession::showLive(core::Game game, std::optional<core::Color> side)
+{
+    if (!live_)
+        return;
+    const auto &before = game_.mainLine();
+    const auto &after = game.mainLine();
+    const bool ends = game.isFinished() != game_.isFinished() || game.result() != game_.result();
+    const bool hasNews = ends || before.size() != after.size()
+        || game.node(after.back()).move != game_.node(before.back()).move;
+    const bool isSame = !hasNews && side == liveSide_;
+    const bool follows = current_ == before.back();
+    game_ = std::move(game);
+    liveSide_ = side;
+    if (hasNews)
+        setModified(game_.mainLine().size() > 1); // Whatever was saved before is only a part of it.
+    if (isSame)
+        return; // A piece may be selected right now.
+    moves_.show(game_);
+    show(follows || !game_.contains(current_) ? game_.mainLine().back() : current_);
+    if (ends)
+        emit gameChanged();
+}
+
+void GameSession::endLive()
+{
+    for (Shown &shown : aside_)
+        shown.isLive = false;
+    if (!live_)
+        return;
+    live_ = false;
+    playLive_ = nullptr;
+    liveSide_.reset();
+    if ((!modified_ || givenUp_) && !covered_.empty()) {
+        Shown below = std::move(covered_.back());
+        covered_.pop_back();
+        switchTo(std::move(below));
+    } else {
+        show(current_); // The pieces can be moved again.
+    }
+    emit liveChanged();
+}
+
+void GameSession::setLocked(bool locked)
+{
+    locked_ = locked;
+    board_.setMovable(isMovable());
+    if (!isMovable()) {
+        cancelPromotion();
+        board_.select(-1);
+    }
+}
+
+bool GameSession::isMovable() const
+{
+    if (!live_)
+        return !locked_;
+    return atEnd() && liveSide_ == game_.node(current_).position.sideToMove();
+}
+
+void GameSession::play(const core::Move &move)
+{
+    if (live_)
+        playLive_(move);
+    else
+        explore({move}, 1);
 }
 
 void GameSession::setModified(bool modified)
 {
+    givenUp_ = false; // The user has not decided about this state of the game.
     if (modified == modified_)
         return;
     modified_ = modified;
@@ -50,26 +236,47 @@ void GameSession::setModified(bool modified)
 
 void GameSession::markSavedTo(const GameFile &file)
 {
-    setFile(file);
-    setModified(false);
-}
-
-void GameSession::setFile(const GameFile &file)
-{
     file_ = file;
+    modified_ = false;
     emit fileChanged();
+    emit modifiedChanged();
 }
 
-void GameSession::replaceGame(Replacement replacement)
+GameSession::Shown GameSession::take()
 {
-    setModified(false);
-    game_ = std::move(replacement.game);
-    current_ = core::Game::kStart;
-    lastPlayed_ = core::Game::kStart;
+    return {std::exchange(game_, core::Game()), std::exchange(file_, {}), current_, lastPlayed_, modified_, givenUp_, isFriendGame_, live_};
+}
+
+void GameSession::put(Shown shown)
+{
+    game_ = std::move(shown.game);
+    file_ = std::move(shown.file);
+    current_ = shown.current;
+    lastPlayed_ = shown.lastPlayed;
+    modified_ = shown.isModified;
+    givenUp_ = shown.isGivenUp;
+    isFriendGame_ = shown.isFriendGame;
+    const bool wasLive = std::exchange(live_, shown.isLive);
     moves_.show(game_);
-    setFile(replacement.file);
+    emit fileChanged();
+    emit modifiedChanged();
+    emit coveredChanged();
+    if (live_ != wasLive)
+        emit liveChanged();
     show(current_);
     emit gameChanged();
+}
+
+void GameSession::switchTo(Shown shown)
+{
+    switches_ = true;
+    put(std::move(shown));
+    switches_ = false;
+}
+
+void GameSession::replace(Replacement replacement)
+{
+    put({.game = std::move(replacement.game), .file = std::move(replacement.file)});
 }
 
 QString GameSession::lastMove() const
@@ -132,7 +339,7 @@ void GameSession::moveSelectedTo(int square)
         emit promotionSquareChanged();
         return;
     }
-    explore({move}, 1);
+    play(move);
 }
 
 void GameSession::promote(const QString &piece)
@@ -140,8 +347,9 @@ void GameSession::promote(const QString &piece)
     if (!promotion_)
         return;
     const std::string text = core::writeUci(*promotion_) + piece.toLower().toStdString();
+    cancelPromotion();
     if (const auto move = core::readUci(board_.position(), text))
-        explore({*move}, 1);
+        play(*move);
 }
 
 void GameSession::cancelPromotion()
@@ -154,7 +362,7 @@ void GameSession::cancelPromotion()
 
 void GameSession::follow(const MovePath &path)
 {
-    if (!path.leadsThrough(game_))
+    if (locked_ || live_ || !path.leadsThrough(game_))
         return;
     const std::vector<core::Move> line = path.movesIn(game_);
     const auto origin = lastPlayed_;
@@ -198,6 +406,7 @@ void GameSession::show(core::Game::NodeId id)
         lastPlayed_ = id;
     cancelPromotion();
     drawing_.clear();
+    board_.setMovable(isMovable());
     board_.show(game_.node(id).position, game_.node(id).move);
     if (id != before)
         announceRelocations(before);

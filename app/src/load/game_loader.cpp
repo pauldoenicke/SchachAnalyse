@@ -2,6 +2,7 @@
 #include "load/game_loader.h"
 
 #include "analysis/game_analysis.h"
+#include "friend/friend_game.h"
 #include "game/game_session.h"
 #include "load/file_content.h"
 #include "load/problem_text.h"
@@ -17,12 +18,14 @@
 
 #include <utility>
 
-GameLoader::GameLoader(GameSession *session, const GameAnalysis *analysis, QObject *parent)
-    : QObject(parent), session_(session), analysis_(analysis)
+GameLoader::GameLoader(GameSession *session, const GameAnalysis *analysis, FriendGame *friendGame, QObject *parent)
+    : QObject(parent), session_(session), analysis_(analysis), friendGame_(friendGame)
 {
     waitTimer_.setInterval(1000);
     connect(&waitTimer_, &QTimer::timeout, this, &GameLoader::waitTextChanged);
     connect(session, &GameSession::gameChanged, this, [this] {
+        if (session_->isSwitching())
+            return; // The next game still waits.
         // What is still being fetched must not replace the game that the user has chosen in the meantime.
         cancel();
         choices_.setGames({});
@@ -52,7 +55,8 @@ GameLoader::~GameLoader()
 GameLoader *GameLoader::create(QQmlEngine *engine, QJSEngine *)
 {
     return new GameLoader(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"),
-                          engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"));
+                          engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"),
+                          engine->singletonInstance<FriendGame *>("SchachAnalyse", "FriendGame"));
 }
 
 void GameLoader::start(const GameSourceSettings &settings)
@@ -93,6 +97,8 @@ QString GameLoader::waitText() const
 
 QString GameLoader::describe(const QString &text) const
 {
+    if (friendGame_->recognizes(text))
+        return tr("Erkannt: Nachricht für eine Partie mit einem Freund");
     switch (readInput(text).kind) {
     case Input::Kind::Empty: return tr("Die Art der Eingabe wird automatisch erkannt.");
     case Input::Kind::Username: return tr("Erkannt: Benutzername auf Chess.com");
@@ -116,9 +122,16 @@ QString GameLoader::refusal()
     return tr("Während einer Partie gegen einen Freund lässt sich keine andere Partie laden. Spiele sie zuerst zu Ende.");
 }
 
+bool GameLoader::isLocked() const
+{
+    // Another window may have begun or ended a game just now.
+    friendGame_->refreshLock();
+    return analysis_->isLocked();
+}
+
 bool GameLoader::refuses()
 {
-    if (!analysis_->isLocked() && !RunningGame::exists())
+    if (!isLocked())
         return false;
     emit refused(refusal());
     return true;
@@ -126,7 +139,6 @@ bool GameLoader::refuses()
 
 void GameLoader::useLock()
 {
-    runningGame_.setRunning(analysis_->isLocked());
     if (!analysis_->isLocked())
         return;
     cancel();
@@ -136,7 +148,10 @@ void GameLoader::useLock()
 
 QString GameLoader::dropProblem(const QList<QUrl> &addresses, const QString &text) const
 {
-    if (analysis_->isLocked())
+    const bool isLocked = this->isLocked();
+    if (addresses.isEmpty() && friendGame_->recognizes(text) && friendGame_->state() != FriendGame::Elsewhere)
+        return {};
+    if (isLocked)
         return refusal();
     if (addresses.size() > 1)
         return tr("Bitte nur eine Datei ablegen");
@@ -159,6 +174,12 @@ QString GameLoader::dropProblem(const QList<QUrl> &addresses, const QString &tex
 
 void GameLoader::loadText(const QString &text)
 {
+    // During a game, the friend may need another invitation to come back.
+    if (friendGame_->recognizes(text) && friendGame_->state() != FriendGame::Elsewhere) {
+        cancel();
+        friendGame_->enter(text);
+        return;
+    }
     if (refuses())
         return;
     const Input::Kind kind = readInput(text).kind;
@@ -287,7 +308,8 @@ void GameLoader::confirmReplacement()
     }
     session_->cancelReplacement();
     loadFile(file.url);
-    replaces_ = source_->state() == GameSource::State::Loading;
+    // With several unsaved games, the decision was only about one of them.
+    replaces_ = source_->state() == GameSource::State::Loading && !session_->coversMoves();
 }
 
 void GameLoader::dismissMessages()

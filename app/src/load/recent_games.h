@@ -6,6 +6,7 @@
 #include <QQmlEngine>
 #include <QUrl>
 
+class FriendGame;
 class GameLoader;
 class GameSession;
 struct GameSummary;
@@ -21,7 +22,7 @@ class RecentGames : public QObject
     Q_PROPERTY(QStringList names READ names NOTIFY changed FINAL)
 
 public:
-    RecentGames(GameSession *session, GameLoader *loader, QObject *parent = nullptr);
+    RecentGames(GameSession *session, GameLoader *loader, FriendGame *friendGame, QObject *parent = nullptr);
     static RecentGames *create(QQmlEngine *engine, QJSEngine *);
 
     QStringList names() const;

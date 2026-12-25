@@ -12,9 +12,13 @@
 #include <QObject>
 #include <QQmlEngine>
 
+#include <functional>
 #include <optional>
+#include <vector>
 
 // The game on the board: which position is shown, and moves tried out by the user.
+//
+// A game against a friend is shown here as well. Then moves go to whoever plays the game instead of being tried out.
 class GameSession : public QObject
 {
     Q_OBJECT
@@ -31,28 +35,58 @@ class GameSession : public QObject
     Q_PROPERTY(Player white READ white NOTIFY positionChanged FINAL)
     Q_PROPERTY(Player black READ black NOTIFY positionChanged FINAL)
     Q_PROPERTY(int promotionSquare READ promotionSquare NOTIFY promotionSquareChanged FINAL)
-    // Moves by the user that are not saved yet
+    // Moves by the user, or a game against a friend, that are not saved yet
     Q_PROPERTY(bool modified READ isModified NOTIFY modifiedChanged FINAL)
-    // A new game waits because the user has to decide about those moves.
+    // The game on the board was played against a friend with this app and is in no file.
+    Q_PROPERTY(bool onlyHere READ isOnlyHere NOTIFY modifiedChanged FINAL)
+    // The user has to decide about the game on the board, because it would be lost: settle() or stay().
+    Q_PROPERTY(bool asks READ isAsking NOTIFY asksChanged FINAL)
+    // That is because the app shall close.
+    Q_PROPERTY(bool quitting READ isQuitting NOTIFY asksChanged FINAL)
+    // A new game waits for these decisions.
     Q_PROPERTY(bool replacementPending READ isReplacementPending NOTIFY replacementPendingChanged FINAL)
     // Where the game comes from or was saved to, empty if there is no such file
     Q_PROPERTY(QString fileName READ fileName NOTIFY fileChanged FINAL)
     // The file holds nothing but this game, so saving can replace it.
     Q_PROPERTY(bool ownsFile READ ownsFile NOTIFY fileChanged FINAL)
+    // A game against a friend is on the board, or was until its end.
+    Q_PROPERTY(bool live READ isLive NOTIFY liveChanged FINAL)
+    // Others with unsaved moves wait below the game on the board.
+    Q_PROPERTY(bool coversMoves READ coversMoves NOTIFY coveredChanged FINAL)
     Q_PROPERTY(BoardModel *board READ board CONSTANT FINAL)
     Q_PROPERTY(BoardDrawing *drawing READ drawing CONSTANT FINAL)
     Q_PROPERTY(MoveListModel *moves READ moves CONSTANT FINAL)
 
 public:
+    // What the user wants to do, and what may wait for decisions about unsaved games
+    enum Intention { NoIntention, Load, Analyze, LeaveRoom, Quit };
+    Q_ENUM(Intention)
+
     explicit GameSession(QObject *parent = nullptr);
 
     const core::Game &game() const { return game_; }
     // Replaces the game and shows its start. Every way to load a game ends here. The file belongs to the game: both
     // wait together, and both change together.
-    // If unsaved moves would be lost, this waits for confirmReplacement() or cancelReplacement().
+    // If unsaved games would be lost, this waits for the decisions about them.
     void setGame(core::Game game, GameFile file = {});
 
+    bool isLive() const { return live_; }
+    bool coversMoves() const { return !covered_.empty(); }
+    // Puts an empty game against a friend on the board. An unsaved one that is there waits below it. Only an earlier
+    // game against a friend that is still live is replaced without a question, as before a rematch.
+    void beginLive(std::function<void(const core::Move &)> play);
+    // Its state after every change. Whoever has paged back stays there. side may move at the end of the game, empty
+    // for nobody.
+    void showLive(core::Game game, std::optional<core::Color> side);
+    // It becomes a game like any other. If nothing is lost with it, the unsaved one below comes back instead.
+    void endLive();
+    // For games against a friend, also in another window: no moves can be tried out. Set by GameAnalysis::setLocked().
+    void setLocked(bool locked);
+
     bool isModified() const { return modified_; }
+    bool isOnlyHere() const { return modified_ && isFriendGame_ && file_.url.isEmpty(); }
+    bool isAsking() const { return asks_; }
+    bool isQuitting() const { return intention_ == Quit; }
     bool isReplacementPending() const { return pending_.has_value(); }
     GameFile pendingFile() const { return pending_ ? pending_->file : GameFile(); }
 
@@ -76,9 +110,23 @@ public:
     BoardDrawing *drawing() { return &drawing_; }
     MoveListModel *moves() { return &moves_; }
 
+    // gameChanged() only means that another one of the unsaved games is on the board right now.
+    bool isSwitching() const { return switches_; }
+
     Q_INVOKABLE void newGame();
-    Q_INVOKABLE void confirmReplacement();
-    Q_INVOKABLE void cancelReplacement();
+    // Analyze: the live game becomes one like any other, and those below it end. LeaveRoom: it disappears.
+    // The games that would be lost come on the board one after the other, each with asked(). At the end there is
+    // settled(), which may be at once. A later intention takes the place of an earlier one.
+    Q_INVOKABLE void intend(GameSession::Intention intention);
+    // The same for closing the app. Returns true once everything is decided. A live game can go on elsewhere, then
+    // it is not lost.
+    Q_INVOKABLE bool mayQuit(bool goesOnElsewhere = false);
+    // The user has saved the game on the board or given it up.
+    Q_INVOKABLE void settle();
+    // Nothing happens, and every game is where it was, also those that were already given up.
+    Q_INVOKABLE void stay();
+    void confirmReplacement();
+    void cancelReplacement();
     Q_INVOKABLE void markSaved() { setModified(false); }
     Q_INVOKABLE void goTo(int node);
     Q_INVOKABLE void goToStart();
@@ -103,7 +151,12 @@ signals:
     void replacementCancelled();
     void modifiedChanged();
     void replacementPendingChanged();
+    void asksChanged();
+    void asked();
+    void settled(GameSession::Intention intention);
+    void coveredChanged();
     void fileChanged();
+    void liveChanged();
     void positionChanged();
     void promotionSquareChanged();
 
@@ -113,8 +166,30 @@ private:
         GameFile file;
     };
 
-    void replaceGame(Replacement replacement);
-    void setFile(const GameFile &file);
+    // Everything about a game that is on the board or comes back there
+    struct Shown {
+        core::Game game = core::Game();
+        GameFile file = {};
+        core::Game::NodeId current = core::Game::kStart;
+        core::Game::NodeId lastPlayed = core::Game::kStart;
+        bool isModified = false;
+        bool isGivenUp = false;
+        bool isFriendGame = false;
+        bool isLive = false;
+    };
+
+    Shown take();
+    void put(Shown shown);
+    // Puts the next game that would be lost on the board. Returns false if there is none.
+    bool ask();
+    void goOn();
+    // The game below comes on the board, and what is there is set aside until the intention ends.
+    void setAside();
+    void switchTo(Shown shown);
+    void replace(Replacement replacement);
+    // The user has moved a piece on the board.
+    void play(const core::Move &move);
+    bool isMovable() const;
     void setModified(bool modified);
     // Shows the position after so many moves of the line.
     void explore(const std::vector<core::Move> &line, std::size_t shown);
@@ -123,11 +198,22 @@ private:
 
     core::Game game_;
     std::optional<Replacement> pending_;
+    Intention intention_ = NoIntention;
+    bool asks_ = false;
+    bool switches_ = false;
+    std::vector<Shown> covered_; // The last one is directly below the board.
+    std::vector<Shown> aside_; // The first one was on the board.
     bool modified_ = false;
+    bool givenUp_ = false; // for the current intention
     GameFile file_;
+    bool isFriendGame_ = false;
     core::Game::NodeId current_ = core::Game::kStart;
     core::Game::NodeId lastPlayed_ = core::Game::kStart;
     std::optional<core::Move> promotion_;
+    bool locked_ = false;
+    bool live_ = false;
+    std::function<void(const core::Move &)> playLive_;
+    std::optional<core::Color> liveSide_;
     BoardModel board_;
     BoardDrawing drawing_;
     MoveListModel moves_;

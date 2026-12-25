@@ -9,6 +9,8 @@ RowLayout {
 
     required property player player
     required property bool white
+    // Of a game against a friend, undefined for all others
+    property var clock
     property bool compact: false
     // Only name and clock, if the board needs the height
     property bool dense: false
@@ -97,20 +99,41 @@ RowLayout {
     }
 
     AppText {
+        id: time
+
+        readonly property bool running: root.clock?.running ?? false
+        readonly property bool low: root.clock?.low ?? false
+
         visible: text
-        text: root.player.clock
+        text: root.clock ? root.clock.text : root.player.clock
+        color: running ? Theme.accentInk : Theme.ink
         font.weight: Font.ExtraBold
+        // The digits must not move while the clock runs.
+        font.features: ({ "tnum": 1 })
         padding: 4
-        leftPadding: 10
+        leftPadding: low ? symbol.width + 14 : 10
         rightPadding: 10
         wrapMode: Text.NoWrap
-        Accessible.name: qsTr("Uhr %1").arg(text)
+        Accessible.role: Accessible.StaticText
+        Accessible.name: low ? qsTr("Uhr %1, wenig Zeit").arg(text) : running ? qsTr("Uhr %1, läuft").arg(text) : qsTr("Uhr %1").arg(text)
 
         Rectangle {
             anchors.fill: parent
             z: -1
             radius: 6
-            color: Theme.raised
+            color: time.running ? Theme.accent : Theme.raised
+            border.color: time.low ? Theme.warning : "transparent"
+            border.width: 2
+        }
+        // Not only the color warns.
+        Icon {
+            id: symbol
+
+            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+            visible: time.low
+            icon: "qrc:/icons/friend/low-time.svg"
+            size: Math.round(time.font.pixelSize * 1.1)
+            color: time.color
         }
     }
 }

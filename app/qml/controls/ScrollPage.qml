@@ -14,6 +14,10 @@ Item {
 
     signal back
 
+    function showTop() {
+        column.contentY = 0;
+    }
+
     ScrollColumn {
         id: column
 

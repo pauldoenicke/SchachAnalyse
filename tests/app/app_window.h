@@ -23,13 +23,14 @@
 class AppWindow
 {
 public:
-    explicit AppWindow(const GameSourceSettings &sources = withoutInternet(), const EngineProvider &engines = withoutEngine())
+    explicit AppWindow(const GameSourceSettings &sources = withoutInternet(), const EngineProvider &engines = withoutEngine(),
+                       const RoomWays &rooms = directRooms())
     {
         QObject::connect(&engine_, &QQmlEngine::warnings, &engine_, [this](const QList<QQmlError> &warnings) {
             for (const QQmlError &warning : warnings)
                 errors_ << warning.toString();
         });
-        loadWindow(engine_, sources, engines);
+        loadWindow(engine_, sources, engines, rooms);
         if (!engine_.rootObjects().isEmpty())
             window_ = qobject_cast<QQuickWindow *>(engine_.rootObjects().constFirst());
     }

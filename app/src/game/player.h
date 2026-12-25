@@ -7,6 +7,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <chrono>
+
 // What the row next to the board shows about one player.
 class Player
 {
@@ -29,5 +31,8 @@ public:
 
     bool operator==(const Player &) const = default;
 };
+
+// Time left on a clock, for example 1:05:09, 8:59 or 0:07
+QString clockText(std::chrono::milliseconds time);
 
 Player playerAt(const core::Game &game, core::Game::NodeId id, core::Color color);
