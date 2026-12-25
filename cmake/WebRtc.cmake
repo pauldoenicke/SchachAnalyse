@@ -89,4 +89,8 @@ block()
   set(NO_TESTS ON)
   set(NO_SERVER ON) # of libjuice
   add_subdirectory("${webrtc_dir}/libdatachannel" "${webrtc_dir}/build/libdatachannel" EXCLUDE_FROM_ALL SYSTEM)
+  if(WIN32)
+    # libdatachannel switches off the macros min and max of Windows for everything below it, but usrsctp needs them.
+    target_compile_options(usrsctp PRIVATE -UNOMINMAX)
+  endif()
 endblock()

@@ -93,7 +93,8 @@ jobs:
           esac
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAPP_VERSION="$APP_VERSION" "${options[@]}"
       - name: Build
-        run: cmake --build build --config Release
+        # With all errors at once instead of only the first ones
+        run: cmake --build build --config Release -- ${{ matrix.name == 'windows' && '-k 0' || '-k' }}
         env:
           # With Makefiles, --parallel without a number starts all compilers at once. The machine then runs out of
           # memory and is shut down.
