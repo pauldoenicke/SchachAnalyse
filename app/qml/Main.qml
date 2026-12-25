@@ -207,6 +207,10 @@ ApplicationWindow {
             loadPage.focusInput();
         }
         onFriendRequested: root.view = "friend"
+        onPresentRequested: {
+            friendPage.presenting = true;
+            root.view = "friend";
+        }
         onFriendSettingsRequested: root.view = "friendSettings"
         onLeavingRequested: GameSession.intend(GameSession.LeaveRoom)
         onGivingUpRequested: what => friendQuestion.ask(what)
@@ -319,6 +323,15 @@ ApplicationWindow {
             root.sayingGoodbye = false;
             // This may come from within onClosing.
             Qt.callLater(root.quit);
+        }
+    }
+    Connections {
+        target: Presentation
+
+        function onBegun() {
+            actions.draw.checked = false;
+            root.view = "analysis";
+            root.alert(0);
         }
     }
     Connections {
@@ -444,11 +457,13 @@ ApplicationWindow {
         id: content
 
         readonly property real gap: root.stacked || root.lyingPhone ? 8 : 16
+        // A running presentation shows its bar above the panel, in addition to it.
+        readonly property real presentationSpace: root.stacked && root.view === "analysis" ? analysisPage.barHeight : 0
         // The rest of the height belongs to the board.
-        readonly property real panelMinimum: root.showsGame ? Math.max(Theme.px(110) + 80, height * (FriendGame.state === FriendGame.Over && root.view === "friend" ? 0.4 : 0.33))
-                                                            : height * 0.5
+        readonly property real panelMinimum: presentationSpace + (root.showsGame ? Math.max(Theme.px(110) + 80, height * (FriendGame.state === FriendGame.Over && root.view === "friend" ? 0.4 : 0.33))
+                                                                                 : height * 0.5)
         // With little space, controls and one move are enough, so that the board stays usable.
-        readonly property real panelSmallest: root.view === "analysis" ? Theme.px(40) + 72
+        readonly property real panelSmallest: root.view === "analysis" ? Theme.px(40) + 72 + presentationSpace
             : !root.showsGame ? panelMinimum
             : FriendGame.state === FriendGame.Playing ? friendPage.smallestHeight + 2 * panel.inset + 2 * gap : Math.max(140, height * 0.28)
         readonly property real boardUsable: Math.min(280, width - 2 * gap)

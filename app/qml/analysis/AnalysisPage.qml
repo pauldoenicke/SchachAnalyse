@@ -37,6 +37,9 @@ GridLayout {
         { name: "overview", text: qsTr("Übersicht"), shown: true }
     ].filter(entry => entry.shown)
 
+    // Space that the presentation takes above everything else
+    readonly property real barHeight: bar.visible ? bar.implicitHeight + 10 : 0
+
     // A finger or the mouse is choosing a move in the graph.
     property bool choosing: false
 
@@ -52,8 +55,16 @@ GridLayout {
     columns: 1
     rowSpacing: roomy ? 10 : 6
 
-    MessageBox {
+    // Always in view while it runs, also when the rest has no space
+    PresentationBar {
+        id: bar
+
         Layout.row: 0
+        Layout.fillWidth: true
+        commands: root.commands
+    }
+    MessageBox {
+        Layout.row: 1
         Layout.fillWidth: true
         Layout.maximumHeight: Math.max(Theme.touchSize, root.height * 0.35)
         visible: text
@@ -62,19 +73,19 @@ GridLayout {
     }
     // Otherwise nobody would know why everything about the evaluation is missing.
     HintText {
-        Layout.row: 1
+        Layout.row: 2
         visible: FriendGame.state === FriendGame.Elsewhere && root.height >= Theme.px(230)
         text: qsTr("Solange du in einem anderen Fenster gegen einen Freund spielst, ist die Analyse auch hier gesperrt.")
     }
     AppButton {
-        Layout.row: 1
+        Layout.row: 2
         Layout.fillWidth: true
         visible: root.offersResults && root.height >= Theme.px(230)
         text: qsTr("Zurück zur Partieliste")
         onClicked: root.commands.results.trigger()
     }
     RowLayout {
-        Layout.row: 2
+        Layout.row: 3
         Layout.fillWidth: true
         visible: root.coversBoard
         spacing: 4
@@ -104,12 +115,12 @@ GridLayout {
     CoachPanel {
         id: coachPanel
 
-        Layout.row: 3
+        Layout.row: 4
         Layout.fillWidth: true
         visible: root.spacious && !root.locked
     }
     RowLayout {
-        Layout.row: 4
+        Layout.row: 5
         Layout.fillWidth: true
         // With little space, overview and variations need it more.
         visible: !root.movesOnly && (root.roomy || root.coversBoard || status.needed || ["coach", "moves"].includes(root.tab))
@@ -155,7 +166,7 @@ GridLayout {
     Loader {
         id: graph
 
-        Layout.row: 5
+        Layout.row: 6
         Layout.fillWidth: true
         // Only the graph that is shown calculates anything.
         active: root.visible && root.roomy && !root.locked && GameAnalysis.positionCount > 1 && GameAnalysis.evaluatedCount > 1
@@ -163,7 +174,7 @@ GridLayout {
         sourceComponent: EvaluationGraph { onPressedChanged: root.choosing = pressed }
     }
     MoveControls {
-        Layout.row: root.controlsAtBottom ? 11 : 6
+        Layout.row: root.controlsAtBottom ? 12 : 7
         Layout.fillWidth: true
         visible: !root.coversBoard
         commands: root.commands
@@ -173,13 +184,13 @@ GridLayout {
     DrawingTools {
         id: tools
 
-        Layout.row: root.controlsAtBottom ? 10 : 7
+        Layout.row: root.controlsAtBottom ? 11 : 8
         Layout.fillWidth: true
         visible: root.drawingMode && !root.coversBoard
         showHint: root.roomy
     }
     PanelTabs {
-        Layout.row: 8
+        Layout.row: 9
         Layout.fillWidth: true
         visible: !root.movesOnly
         tabs: root.tabs
@@ -189,7 +200,7 @@ GridLayout {
     ColumnLayout {
         id: results
 
-        Layout.row: 9
+        Layout.row: 10
         Layout.fillWidth: true
         Layout.fillHeight: true
         spacing: 6
@@ -244,7 +255,7 @@ GridLayout {
         }
     }
     AppText {
-        Layout.row: 12
+        Layout.row: 13
         Layout.fillWidth: true
         visible: root.tab === "moves" && !root.controlsAtBottom && !root.drawingMode && !Theme.touchLayout && root.height >= Theme.px(740)
         text: qsTr("Rechtsklick markiert ein Feld, Rechtsklick und Ziehen zeichnet einen Pfeil. Umschalt, Alt oder Strg ändern die Farbe, ein Linksklick löscht alles.")

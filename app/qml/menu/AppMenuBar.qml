@@ -141,6 +141,13 @@ MenuBar {
         AppMenuItem { command: root.commands.rematch }
         AppMenuItem { command: root.commands.leaveRoom }
         AppMenuItem { command: root.commands.friendSettings }
+
+        MenuSeparator {}
+        AppMenuItem { command: root.commands.present }
+        AppMenuItem { command: root.commands.presentTogether }
+        AppMenuItem { command: root.commands.steer }
+        AppMenuItem { command: root.commands.lookAround }
+        AppMenuItem { command: root.commands.endPresentation }
     }
     AppMenu {
         title: qsTr("&Ansicht")

@@ -15,6 +15,8 @@ Item {
 
     // The player wants to see invitation or answer, although there is a game.
     property bool reconnecting: false
+    // The player wants to present the game on the board instead of playing.
+    property bool presenting: false
     readonly property bool hasGame: [FriendGame.Playing, FriendGame.Over].includes(FriendGame.state)
     // The board is part of the view. Everything else needs the space for texts and the keyboard.
     readonly property bool showsBoard: hasGame && !reconnecting
@@ -34,15 +36,27 @@ Item {
         function onChanged() {
             if (!root.hasGame || !FriendGame.canReconnect)
                 root.reconnecting = false;
+            if (FriendGame.state !== FriendGame.Lobby)
+                root.presenting = false;
         }
     }
 
     LobbyPage {
         anchors.fill: parent
-        visible: FriendGame.state === FriendGame.Lobby
+        visible: FriendGame.state === FriendGame.Lobby && !root.presenting
         canGoBack: root.canGoBack
         commands: root.commands
         onBack: root.back()
+    }
+    PresentPage {
+        anchors.fill: parent
+        visible: FriendGame.state === FriendGame.Lobby && root.presenting
+        canGoBack: true
+        backText: qsTr("Zurück zur Analyse")
+        onBack: {
+            root.presenting = false;
+            root.back();
+        }
     }
     ConnectPage {
         id: connect
@@ -68,11 +82,14 @@ Item {
         canGoBack: root.canGoBack
         title: FriendGame.retrying ? qsTr("Einen Moment noch") : qsTr("Ihr seid verbunden")
         text: FriendGame.retrying ? qsTr("Der Raum hält deinen alten Platz noch für besetzt. Die App versucht es von selbst weiter, höchstens 20 Sekunden lang.")
+            : FriendGame.presentationRoom && Presentation.active ? qsTr("Die Präsentation läuft in der Analyse.")
+            : FriendGame.presentationRoom && FriendGame.host ? qsTr("Dein Freund sieht sich gerade an, was du präsentierst. Sobald er beitritt, beginnt die Präsentation.")
+            : FriendGame.presentationRoom ? qsTr("Gleich kommt die Partie auf dein Brett.")
             : FriendGame.host ? qsTr("Dein Freund sieht sich gerade den Raum an. Sobald er beitritt, beginnt die Partie.")
             : FriendGame.friendPresent ? qsTr("Du bist im Raum von %1. Die nächste Partie beginnt, sobald ihr beide wollt.").arg(FriendGame.friendName)
             : qsTr("Du bist im Raum. Die Partie beginnt, sobald dein Freund bereit ist.")
-        action: !FriendGame.host && FriendGame.friendPresent ? FriendGame.wantsRematch ? qsTr("Warte auf deinen Freund …") : qsTr("Partie beginnen") : ""
-        otherAction: FriendGame.host ? qsTr("Raum schließen") : qsTr("Raum verlassen")
+        action: FriendGame.presentationRoom ? "" : !FriendGame.host && FriendGame.friendPresent ? FriendGame.wantsRematch ? qsTr("Warte auf deinen Freund …") : qsTr("Partie beginnen") : ""
+        otherAction: FriendGame.presentationRoom ? qsTr("Präsentation verlassen") : FriendGame.host ? qsTr("Raum schließen") : qsTr("Raum verlassen")
         onChosen: FriendGame.agreeToRematch()
         onOtherChosen: root.leaveRequested()
         onBack: root.back()

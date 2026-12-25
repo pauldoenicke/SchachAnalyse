@@ -54,7 +54,7 @@ Except for the browser, it also downloads the source code of libdatachannel, lib
 
 A failed download is tried again up to four times within about a minute, because servers sometimes refuse requests for a moment. After that, configuring stops and names the address and the reason. A wrong checksum stops it at once. Files that are already there with the right checksum are not loaded again.
 
-Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search`, `analysis`, `coach`, `desktop`, `stockfish` or `friend` as a second argument, only that part is included. Analysis and coach use the real Stockfish and need about a minute each:
+Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search`, `analysis`, `coach`, `desktop`, `stockfish`, `friend` or `presentation` as a second argument, only that part is included. Analysis and coach use the real Stockfish and need about a minute each:
 
 ```bash
 cmake --build build --target screenshots

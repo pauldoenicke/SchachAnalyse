@@ -6,6 +6,7 @@
 #include "game/game_session.h"
 #include "game/player.h"
 #include "room/access/nickname.h"
+#include "room/presentation/presented_game.h"
 #include "room/protocol/timing.h"
 
 #include <QClipboard>
@@ -57,6 +58,14 @@ FriendGame::FriendGame(GameSession *session, GameAnalysis *analysis, FriendGameA
     clock_.setInterval(100);
     connect(&clock_, &QTimer::timeout, this, &FriendGame::updateTimes);
     connect(session_, &GameSession::fileChanged, this, &FriendGame::noteFile);
+    // presentProblem depends on them.
+    connect(session_, &GameSession::gameChanged, this, &FriendGame::changed);
+    connect(analysis_, &GameAnalysis::lockedChanged, this, &FriendGame::changed);
+    // The guest would not see the presented game.
+    connect(session_, &GameSession::replacementCancelled, this, [this] {
+        if (isPresentationRoom() && !isHost_ && presentedGameShown_)
+            leave();
+    });
 }
 
 FriendGame *FriendGame::create(QQmlEngine *engine, QJSEngine *)
@@ -155,6 +164,48 @@ QString FriendGame::nameProblem() const
 QString FriendGame::friendName() const
 {
     return friendName_.isEmpty() ? tr("Dein Freund") : friendName_;
+}
+
+bool FriendGame::isPresentationRoom() const
+{
+    if (participant_ && participant_->greeting())
+        return participant_->isPresentationRoom();
+    return isHost_ && way_ && !terms_.presentedGame.isEmpty();
+}
+
+std::optional<room::PresentationInfo> FriendGame::presentationInfo() const
+{
+    if (participant_ && participant_->greeting())
+        return participant_->greeting()->presentation;
+    if (!isPresentationRoom())
+        return std::nullopt;
+    const std::optional<core::Game> game = room::readPresentedGame(terms_.presentedGame);
+    return game ? std::optional(room::presentationInfo(*game)) : std::nullopt;
+}
+
+QString FriendGame::presentedPlayers() const
+{
+    const std::optional<room::PresentationInfo> info = presentationInfo();
+    return info ? presentedPlayersText(*info) : QString();
+}
+
+QString FriendGame::presentedDetails() const
+{
+    const std::optional<room::PresentationInfo> info = presentationInfo();
+    return info ? presentedDetailsText(*info) : QString();
+}
+
+QString FriendGame::presentProblem() const
+{
+    if (isPlaying() || analysis_->isLocked() || state() == Elsewhere)
+        return tr("Während einer Partie gegen einen Freund kannst du nicht präsentieren. Nach ihrem Ende geht es wieder.");
+    if (state() != Lobby)
+        return tr("Verlasse zuerst den Raum, dann kannst du eine Partie präsentieren.");
+    if (!session_->game().isFinished())
+        return tr("Präsentieren lässt sich nur eine beendete Partie. Offene Partien und einzelne Stellungen gehen nicht.");
+    if (!room::writePresentedGame(session_->game()))
+        return tr("Die Partie ist zu lang, um sie zu präsentieren.");
+    return {};
 }
 
 QString FriendGame::timeControl() const
@@ -294,6 +345,19 @@ void FriendGame::createRoom(int seconds, int increment, Color color, bool fairPl
     way_->start();
 }
 
+void FriendGame::present()
+{
+    problem_ = presentProblem();
+    if (problem_.isEmpty() && nameProblem().isEmpty()) {
+        const room::RoomTerms terms{.fairPlayChecks = false, .presentedGame = *room::writePresentedGame(session_->game())};
+        if (begin(ways_.create(terms, *ways_.time), true)) {
+            terms_ = terms;
+            way_->start();
+        }
+    }
+    emit changed();
+}
+
 bool FriendGame::asksFirst(std::function<void()> next)
 {
     if (archive_->isDecided())
@@ -337,6 +401,8 @@ bool FriendGame::begin(std::unique_ptr<RoomWay> way, bool isHost)
     isHost_ = isHost;
     answered_ = false;
     joins_ = false;
+    presentedGameShown_ = false;
+    presentationAsked_ = false;
     connect(way_.get(), &RoomWay::changed, this, &FriendGame::update);
     connect(way_.get(), &RoomWay::found, this, &FriendGame::useSecret);
     connect(way_.get(), &RoomWay::failed, this, [this](const QString &problem) {
@@ -444,6 +510,12 @@ void FriendGame::join()
 {
     if (state() != Invited || !nameProblem().isEmpty())
         return;
+    // Only possible with a game in another window, which would have to end first
+    if (analysis_->isLocked()) {
+        problem_ = presentProblem();
+        emit changed();
+        return;
+    }
     joins_ = true;
     participant_->join(name_.trimmed());
     update();
@@ -603,6 +675,7 @@ void FriendGame::update()
 
     sendResignation();
     followDrawOffer();
+    followPresentation();
     showGame();
     if (participant_ && !participant_->isPlaying())
         handleEnd();
@@ -747,6 +820,26 @@ void FriendGame::followDrawOffer()
     else if (offered_)
         declinedAt_ = moves;
     offered_ = offers;
+}
+
+void FriendGame::followPresentation()
+{
+    if (!participant_ || !isPresentationRoom())
+        return;
+    const room::PresentationState presentation = participant_->presentation().state();
+    if (presentation.endedBy) {
+        // Not while the participant tells about it
+        QMetaObject::invokeMethod(this, [this] {
+            if (participant_ && isPresentationRoom() && participant_->presentation().state().endedBy)
+                leave();
+        }, Qt::QueuedConnection);
+        return;
+    }
+    // Like a loaded game that is in no file. Unsaved moves on the board are asked about first.
+    if (!isHost_ && participant_->presentationGame() && !std::exchange(presentedGameShown_, true))
+        session_->setGame(*participant_->presentationGame(), {}, false);
+    if (isHost_ && isFriendPresent() && !presentation.active && !std::exchange(presentationAsked_, true))
+        participant_->startPresentation();
 }
 
 void FriendGame::updateSteps()

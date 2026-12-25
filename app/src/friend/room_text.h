@@ -26,5 +26,10 @@ QString gameResultText(core::Result result, core::Color ownColor, const QString 
 // Why the game is over
 QString gameEndText(const room::GameEnd &end, core::Result result, core::Color ownColor, const QString &friendName);
 
+// Who played the presented game, for example Morphy – Duke Karl
+QString presentedPlayersText(const room::PresentationInfo &info);
+// Its result and when it was played, for example 1-0 · 1858
+QString presentedDetailsText(const room::PresentationInfo &info);
+
 // What the fair play checks have shown, one sentence each. Accuses nobody.
 QStringList fairPlayTexts(const room::FairPlayReport &report, core::Color ownColor, const QString &friendName);

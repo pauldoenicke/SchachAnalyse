@@ -62,6 +62,8 @@ QList<QPointF> DrawnShape::outlineOf(double thickness) const
 
 void BoardDrawing::toggle(int from, int to, int color)
 {
+    if (frozen_)
+        return;
     QList<DrawnShape> &shapes = from == to ? squares_ : arrows_;
     const auto same = std::ranges::find_if(shapes, [=](const DrawnShape &shape) {
         return shape.from == from && shape.to == to;
@@ -77,9 +79,28 @@ void BoardDrawing::toggle(int from, int to, int color)
 
 void BoardDrawing::clear()
 {
-    if (isEmpty())
+    if (!frozen_)
+        replace({}, {});
+}
+
+void BoardDrawing::setFrozen(bool frozen)
+{
+    if (frozen == frozen_)
         return;
-    squares_.clear();
-    arrows_.clear();
+    frozen_ = frozen;
+    emit frozenChanged();
+}
+
+void BoardDrawing::replace(const QList<DrawnShape> &squares, const QList<DrawnShape> &arrows)
+{
+    const auto same = [](const QList<DrawnShape> &a, const QList<DrawnShape> &b) {
+        return std::ranges::equal(a, b, [](const DrawnShape &x, const DrawnShape &y) {
+            return x.from == y.from && x.to == y.to && x.color == y.color;
+        });
+    };
+    if (same(squares, squares_) && same(arrows, arrows_))
+        return;
+    squares_ = squares;
+    arrows_ = arrows;
     emit changed();
 }

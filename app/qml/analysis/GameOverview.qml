@@ -166,4 +166,15 @@ ScrollColumn {
         visible: GameAnalysis.openingName
         text: qsTr("Eröffnung: %1 (%2)").arg(GameAnalysis.openingName).arg(GameAnalysis.openingCode)
     }
+    // Only finished games, never open ones or single positions
+    AppButton {
+        Layout.fillWidth: true
+        Layout.topMargin: 6
+        visible: GameAnalysis.rated && !GameAnalysis.locked && !Presentation.active && !FriendGame.roomOpen
+        action: root.commands.present
+    }
+    Hint {
+        visible: GameAnalysis.rated && !GameAnalysis.locked && !Presentation.active && !FriendGame.roomOpen
+        text: qsTr("Dein Freund sieht in seiner App dein Brett und dieselbe Analyse.")
+    }
 }

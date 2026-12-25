@@ -67,6 +67,13 @@ class FriendGame : public QObject
     Q_PROPERTY(QString textProblem READ textProblem NOTIFY changed FINAL)
 
     // What kind of room it is
+    // Nobody plays here: one presents a finished game to the other, see Presentation.
+    Q_PROPERTY(bool presentationRoom READ isPresentationRoom NOTIFY changed FINAL)
+    // The presented game, for example Morphy – Duke Karl, and 1-0 · 1858
+    Q_PROPERTY(QString presentedPlayers READ presentedPlayers NOTIFY changed FINAL)
+    Q_PROPERTY(QString presentedDetails READ presentedDetails NOTIFY changed FINAL)
+    // Why the game on the board cannot be presented right now. Empty if present() can begin
+    Q_PROPERTY(QString presentProblem READ presentProblem NOTIFY changed FINAL)
     Q_PROPERTY(QString timeControl READ timeControl NOTIFY changed FINAL)
     Q_PROPERTY(bool fairPlayChecks READ hasFairPlayChecks NOTIFY changed FINAL)
 
@@ -163,6 +170,10 @@ public:
     bool expectsText() const { return way_ && way_->expectsText(); }
     QString notice() const { return way_ ? way_->notice() : QString(); }
     QString textProblem() const { return textProblem_; }
+    bool isPresentationRoom() const;
+    QString presentedPlayers() const;
+    QString presentedDetails() const;
+    QString presentProblem() const;
     QString timeControl() const;
     bool hasFairPlayChecks() const;
     bool isOwnBlack() const;
@@ -197,6 +208,8 @@ public:
 
     // Looks right now whether another window has begun or ended a game.
     void refreshLock();
+    // Its seat in the room, if there is one. Changes are announced with changed().
+    room::Participant *participant() const { return participant_.get(); }
     // Whether the text is an invitation or an answer. enter() takes it.
     bool recognizes(const QString &text) const { return ways_.recognizes(text); }
 
@@ -206,6 +219,8 @@ public:
 
     // Without a clock if seconds is 0.
     Q_INVOKABLE void createRoom(int seconds, int increment, FriendGame::Color color, bool fairPlayChecks);
+    // Creates a room in which the finished game on the board is presented to the friend. Never during a game.
+    Q_INVOKABLE void present();
     // What the friend has sent: an invitation or an answer
     Q_INVOKABLE void enter(const QString &text);
     Q_INVOKABLE void enterClipboard();
@@ -268,6 +283,9 @@ private:
     void forgetGame();
     void showGame();
     void followDrawOffer();
+    // In a room for a presentation: the guest gets the game, the host begins, and both leave at the end.
+    void followPresentation();
+    std::optional<room::PresentationInfo> presentationInfo() const;
     void updateSteps();
     void updateTimes();
     void dropParticipant();
@@ -297,6 +315,8 @@ private:
     room::RoomTerms terms_; // of the own room
     bool answered_ = false; // The host has the answer of the friend.
     bool joins_ = false; // The guest has agreed to the room.
+    bool presentedGameShown_ = false; // The guest has put the presented game on the board.
+    bool presentationAsked_ = false; // The host has asked to begin the presentation.
     std::optional<room::milliseconds> fullSince_; // The room does not know yet that the old connection is gone.
     std::unique_ptr<room::Alarm> nextTry_;
     std::optional<room::milliseconds> interruptedSince_;

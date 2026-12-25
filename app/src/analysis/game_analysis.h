@@ -20,6 +20,9 @@
 // are always the same, and no other result is used for them.
 //
 // Only finished games get move classes and accuracy. All others only get evaluations and variations.
+//
+// In a presentation, results can come from the other app instead, see setShared(). Then this one searches only what
+// is still its own part.
 class GameAnalysis : public QObject
 {
     Q_OBJECT
@@ -50,6 +53,8 @@ class GameAnalysis : public QObject
     // From 0 to 100, -1 until the analysis is complete
     Q_PROPERTY(double whiteAccuracy READ whiteAccuracy NOTIFY progressChanged FINAL)
     Q_PROPERTY(double blackAccuracy READ blackAccuracy NOTIFY progressChanged FINAL)
+    // The results of the game come from another app, see setShared().
+    Q_PROPERTY(bool shared READ isSharedGame NOTIFY sharedChanged FINAL)
 
 public:
     enum State { Idle, Running, Paused, Finished, Failed };
@@ -70,7 +75,7 @@ public:
     double download() const { return download_; }
     Level level() const { return level_; }
     void setLevel(Level level);
-    bool isOutdated() const { return level_ != usedLevel_ || settings_->engine() != usedEngine_; }
+    bool isOutdated() const { return !sharedGame_ && (level_ != usedLevel_ || settings_->engine() != usedEngine_); }
     bool followsBoard() const { return followsBoard_; }
     void setFollowsBoard(bool follows);
     bool isRated() const { return session_->game().isFinished(); }
@@ -95,6 +100,19 @@ public:
     // results. Deliberately not available in QML.
     void setLocked(bool locked);
 
+    // In a presentation. game: the results of the game come only from takeShared(), and the own ones are dropped.
+    // board: the same for the other evaluations of the position on the board. Received results stay afterwards,
+    // unless the game is incomplete, then this app begins its own analysis.
+    void setShared(bool game, bool board);
+    bool isSharedGame() const { return sharedGame_; }
+    bool isSharedBoard() const { return sharedBoard_; }
+    // A result of the other app. Ignored if this app finds it itself.
+    void takeShared(core::Game::NodeId node, const Analysis &analysis, bool forGame);
+    // The result that decides about classes and accuracy
+    std::optional<Analysis> gameResult(core::Game::NodeId node) const;
+    // The other evaluation of this position, with more variations or for moves tried out
+    std::optional<Analysis> details(core::Game::NodeId node) const;
+
 signals:
     void stateChanged();
     // For every result of the engine. Several results from the cache are announced together.
@@ -107,6 +125,9 @@ signals:
     void lockedChanged();
     void gameChanged();
     void positionChanged();
+    void sharedChanged();
+    // This app has found a result, not another one.
+    void resultFound(core::Game::NodeId node, bool forGame);
 
 private:
     using NodeId = core::Game::NodeId;
@@ -135,7 +156,8 @@ private:
     std::optional<Search> nextBoardSearch() const;
     std::optional<Analysis> knownWithoutEngine(const Search &search);
     const Analysis *known(NodeId id) const;
-    void storeResult(const Search &search, const Analysis &analysis);
+    void storeResult(const Search &search, const Analysis &analysis, bool own = true);
+    bool knowsWholeGame() const;
     void updatePosition();
     void setPosition(const Analysis &analysis, bool complete);
     void setDownload(double share);
@@ -162,6 +184,8 @@ private:
     bool bundling_ = false; // progressChanged() has to wait
     bool progressPending_ = false;
     bool moreRemembered_ = false; // The time was up before all known results were taken over.
+    bool sharedGame_ = false;
+    bool sharedBoard_ = false;
 
     // Only from searches for the game
     QHash<NodeId, Analysis> results_;

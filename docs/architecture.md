@@ -202,6 +202,17 @@ One thing still assumes that the host runs in the app of the creator: after a re
 
 `tests/app/friend/memory_rooms.h` is such a second way: a short code, no answer and no settings. `tst_friend_game` plays through the same user interface with it.
 
+#### Presenting a game
+
+`Presentation` in `app/src/presentation/` connects `room/presentation/` with the board and the analysis.
+
+- **Starting:** „Gemeinsam analysieren“ on the page after the game, or „Präsentieren …“ for a loaded finished game. The latter creates a presentation room the same way as a game: same `RoomWay`, same invitation texts. It is refused while this app plays against a friend, while it is in another room, and for open games and single positions.
+- **Leader:** navigates, tries moves and draws as usual. `Presentation` sends the place and the marks after every change, in one message per turn of the event loop.
+- **Follower:** `GameSession::setSteered()` blocks navigation and moves, and freezes the drawing. `GameSession::showShared()` puts the leader's view on the board. „Frei umsehen“ lifts that, „Wieder folgen“ jumps back.
+- **Analysis:** `GameAnalysis::setShared()` stops the own engine for the game, for the board or both, and `takeShared()` takes results of the other app. The source sends every result of the game as soon as it has it. The leader sends the results for the board. Results that arrive before the game is on the board wait.
+- **Guest of a presentation room:** gets the game as an unsaved game, so the usual questions before losing it apply. When the presentation ends, both apps leave the room.
+- **Background:** The leader pauses the presentation when the app is suspended or hidden.
+
 #### The lock
 
 `FriendGameLock` calls `GameAnalysis::setLocked()`, which everything that helps depends on: engines, evaluation, coach, arrows, preview, versions of Stockfish, loading, and moves that are tried out. The lock is on in every window as long as `Participant::isPlaying()` is true in one of them.
@@ -515,6 +526,7 @@ flowchart LR
 | `room/rules/` | `LiveGame` with clock, offers and all ends of a game | `core/`, `time/` |
 | `room/protocol/` | Messages, their JSON format, common time limits | `rules/`, `access/` |
 | `room/fairplay/` | Fair play checks | `protocol/`, `rules/`, `access/` |
+| `room/presentation/` | Presentation of a finished game: views, evaluations, the presented game, who leads | `core/` |
 | `room/host/`, `room/participant/` | The two sides, which put everything together | all of the above |
 
 How two apps find each other and what an invitation looks like is not part of `room/`, see [Connections](#connections). An invitation only has to contain the secret from `createSecret()`.
@@ -548,6 +560,21 @@ The limit of 5 minutes is long enough for a restart of a router or an app, or fo
 **One window for a seat:** The token is all that leads back to a seat, and `room/` cannot see other windows. If two windows hold the same token, and one of them leaves while it is not connected, it unlocks, although the other one can still play. So the app has to make sure that only one window at a time has a `Participant` with a token, for example with a lock file next to the stored `access()`, and that it takes the token only from there.
 
 **Lock:** `Participant::isPlaying()` is the only thing that decides whether engine, evaluation, coach and other games are locked. It ends when the host reports the end, or when the participant gives up its seat. That is safe because the token is deleted at the same time: whoever may analyze cannot make a move in that game any more (with one window for a seat, see above), and the host counts the player as away. So a player whose opponent or host has disappeared can wait or leave at once with `leave()`. After a restart of the app, the lock is on from the first moment, because the app stores `access()` during a game. Only the host can end it earlier. Starting the app again and again only makes it longer. If a second window takes over the seat with the stored `access()`, the first one stays locked, because the game goes on. The room itself ends with the app of its host.
+
+#### Presentation
+
+`room/presentation/` lets one player show a finished game to the other. It has no network and no user interface either.
+
+- **When:** After the end of a game in the room, or in a presentation room. Such a room has `RoomTerms::presentedGame` and no game, clock or lock. During a game the host refuses every message of a presentation, so it can never lift the lock.
+- **Presented game:** The host sends it with the greeting as PGN of the main line with all headers and the result, without comments and variations, at most 256 KiB. The participant reads it with `core/` and refuses it if it is damaged, has illegal moves, no result or is too long. The guest sees players, result and date before joining.
+- **Roles:** `startPresentation` makes the sender the leader and the source of the game analysis. `takeControl` and `handOver` carry the epoch of the leadership that the sender knows. The host takes the first request with the current epoch and counts it up. A second request with the old epoch is ignored, so two requests at the same moment end with one leader on both sides.
+- **View:** The leader sends `view`: the ply of the main line, a line of at most 256 moves from there, and at most 64 marks. The host passes it on only from the current leader, the follower checks that every move is legal. Turning the board is not shared.
+- **Analysis:** `evaluations` carries at most 16 positions with at most 5 lines of 32 moves each. Evaluations of the game come only from the source, those of the board only from the leader. Host and follower check the limits and every move. The follower shows them instead of its own engine.
+- **Background:** The leader's app sends `paused` while it is in the background. The other sees a note, the analysis waits.
+- **Interruptions:** A follower whose connection is lost may look around freely and follows again when it is back. The leader then sends its view and the source its evaluations again. If a player leaves the room or its seat is given up, the presentation ends for the other, which keeps its analysis.
+- **End:** `endPresentation` from either side, a rematch or leaving the room ends it. Both keep what they have.
+
+The protocol has version 2 since then. Messages may be up to 96 KiB long, so the link splits them into pieces.
 
 #### Fair play checks
 
