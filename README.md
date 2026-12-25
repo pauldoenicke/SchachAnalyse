@@ -26,6 +26,7 @@ A native chess analysis app built with Qt 6, C++20 and QML. One code base for Li
 - Coach that explains moves in words, with an arrow for the better move, preview boards for variations and a jump to the next key move
 - Search for the games of a Chess.com player, with filters, or open a game link, PGN or FEN
 - Games against a friend: two apps connect directly, without a server for the game and without an account. With clocks, draws, rematch and coming back after an interruption. The analysis is locked in both apps until the game is over
+- Presentation: look at a finished game together, right after playing it or by invitation. One person leads, moves, arrows and marked squares appear on the other board, and both see the same analysis
 - New Stockfish versions on the desktop: search on GitHub, download after a question, check with SHA-256, choice between the installed versions
 - PGN files by double click, drag and drop or from the list of recent games. Saving never overwrites anything that would get lost
 - Eight themes in light and dark, custom colors and imported piece sets

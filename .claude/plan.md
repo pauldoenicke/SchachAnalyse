@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Implementation approved on 2026-12-22. Work packages 1 to 9 and 11 are implemented, next is work package 10. Everything else about the status is in the [handover](handover.md).
+**Status:** Implementation approved on 2026-12-22. Work packages 1 to 11 are implemented, next are the new name OwlMate and the first release, then work package 13. Everything else about the status is in the [handover](handover.md).
 
 ## Goal
 
@@ -197,7 +197,7 @@ One subagent and one feature branch per work package.
 | 7 | Coach, arrow for the best move, preview board for variations | 6 | One test position per motif | implemented, open on devices |
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | implemented, open on Windows and macOS |
 | 9 | `room/`: room and game, direct connection | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end, fair play checks | implemented, open on devices and between two networks |
-| 10 | Presentation mode | 6, 9 | Desktop, phone and browser in the same room | open |
+| 10 | Presentation mode, also for loaded finished games | 6, 9 | Desktop, phone and browser in the same room | implemented, open on devices and between two networks |
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | implemented, open on Windows and macOS |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
 | 13 | Phone integration: share and open, back gesture, background, restore, instructions for installing the `.ipa` | 4, 5, 6, 9 | UI rules H1 to H7 on an Android phone and an iPhone | open |

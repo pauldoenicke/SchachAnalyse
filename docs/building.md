@@ -30,7 +30,7 @@ ctest --test-dir build --output-on-failure
 
 Some tests do not run on every system. They are built everywhere, but listed as disabled where they cannot work, see `tests/CMakeLists.txt`:
 
-- All `app.friend_*` except `app.friend_text` run only on Linux. Each of the two players needs a data folder, set with `XDG_DATA_HOME`, which Qt ignores on Windows and macOS.
+- `app.presentation` and all `app.friend_*` except `app.friend_text` run only on Linux. Each of the two players needs a data folder, set with `XDG_DATA_HOME`, which Qt ignores on Windows and macOS.
 - `engine.engine_updater` and `app.stockfish.stockfish_versions` do not run on Windows, because their versions of Stockfish are shell scripts.
 
 The tests of the user interface never touch the settings and data of the user. On Windows and macOS, their data is in the folder that Qt keeps for tests (`qttest`).

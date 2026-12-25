@@ -1,22 +1,23 @@
 # Handover
 
-For a new session that does not know the previous chat. Personal notes are in `handover.local.md`, which exists only on the computer of the maintainer and is ignored by git. Rules are in [CLAUDE.md](CLAUDE.md), architecture and work packages in the [plan](plan.md), the checklist in the [UI rules](ui-rules.md). This file holds what does not belong there. Status: end of 2026-12-24.
+For a new session that does not know the previous chat. Personal notes are in `handover.local.md`, which exists only on the computer of the maintainer and is ignored by git. Rules are in [CLAUDE.md](CLAUDE.md), architecture and work packages in the [plan](plan.md), the checklist in the [UI rules](ui-rules.md). This file holds what does not belong there. Status: 2026-12-25.
 
 ## Where we stand
 
-- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 9 and 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Work package 9 brought games against a friend: `room/` (rules, clock, fair play checks), `connections/` (WebRTC, invitation and answer as texts) and the views with the lock of the analysis. The app of the creator is the host, without a hoster or an account of our own. Short codes and the place of the host are work package 21, to be planned with the user at the end. Next: work package 10.
+- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Work package 9 brought games against a friend: `room/` (rules, clock, fair play checks), `connections/` (WebRTC, invitation and answer as texts) and the views with the lock of the analysis. The app of the creator is the host, without a hoster or an account of our own. Short codes and the place of the host are work package 21, to be planned with the user at the end. Work package 10 brought the presentation: `room/presentation/` and `app/src/presentation/`. Next: the new name, the first release, then work package 13.
 - The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
 - The history of `main` and of all pull request refs was searched for credentials and personal data on 2026-12-25, together with the logs of CI and the texts of the pull requests. No credentials and no private addresses were found.
 
 ## Open topics, in this order
 
 1. **Set up (per clone):** `git config core.hooksPath .githooks` and set the noreply address as `git config user.email`.
-2. **App:** work packages from the plan, the next one is 10 (presentation mode), one agent per work package to implement and a second one without prior knowledge to review. Ask the user before every merge.
-3. **Package build:** starts only on the user's order and only from `main`.
-4. **When switching to public** (needs an explicit yes of the user): merge `chore/prepare-public`, change the visibility, turn on secret scanning, push protection and private vulnerability reporting, import `.github/rulesets/main.json`. Before the switch, GitHub refuses the ruleset with 403 without Pro.
-5. **First release**: once the repo is public, so that the runners are free. Without the Android key, the release has no APK.
+2. **New name OwlMate:** app, identifier `io.github.pauldoenicke.owlmate`, files, docs and pictures in one pull request, before the first release. Settings, recent games and installed Stockfish versions of the old name are taken over at the first start. Renaming the repo is a repo setting and needs a yes of the user.
+3. **Packages:** "Build packages" for every system from `main`, on the user's order. Fix the errors of the systems together.
+4. **First release 0.1.0:** once all packages build. Without the Android key, it has no APK.
+5. **App:** the next work packages from the plan, one agent per work package to implement and a second one without prior knowledge to review. Ask the user before every merge.
+6. **Layout loop:** going from 200 % text size to 100 % makes Qt report "recursive rearrange" for `CoachButtons` in `AnalysisPage.qml`. Find out whether users see it, then fix it. Since `tst_themes` starts with clean settings, no test shows it.
 
-Done: CI for pull requests, repo settings (squash merge only, commit text from the PR title, delete branches after the merge).
+Done: CI for pull requests, public repo with secret scanning, push protection, private reporting and the ruleset for `main`, repo settings (squash merge only, commit text from the PR title, delete branches after the merge).
 
 ## Mockup
 
@@ -67,6 +68,8 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Rooms:** libdatachannel with Mbed TLS lets a guest in without a certificate, also in its newest version. `isRightPeer()` refuses that, and `tst_missing_certificate` proves it. Keep both when updating the library.
 - **Games against a friend:** Tested on one computer, between two windows and over real WebRTC on 127.0.0.1. Open: two computers in different networks, phones, browser, Windows and macOS.
 - **The lock** held in an independent review, also with several windows, crashes and restarts. Known limit: whoever deletes the file with the stored seat by hand after a crash gets rid of the lock.
+- **Presentation:** The host of the room decides who leads, every request carries the epoch that the sender knows. The app that began is the source of the analysis of the game, the leader of that of the board. Moves that the leader tries out stay in the game of the follower, because `core::Game` cannot remove any, at most 4500. Two independent reviews: the lock held, and no way around it was found. Open: phones, browser, two real networks.
+- **Order of signals:** `GameSession` puts the game on the board first and announces the change afterwards. Keep that, others read the session from these signals.
 - **Way into a room:** `RoomWay` brings its own steps, texts and settings, so another connection needs no change of the views. A server as host needs more: `FriendGame::resume()` and some texts still assume that the room ends with the app of its creator. `tests/app/friend/memory_rooms.h` proves it with a short code and no answer.
 - **Never end processes by name** (`pkill stockfish`), the app may be running at the same time.
 
