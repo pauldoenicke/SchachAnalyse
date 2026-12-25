@@ -4,6 +4,8 @@
 #include "core/notation/pgn_reader.h"
 #include "core/notation/pgn_writer.h"
 
+#include <QList>
+
 #include <algorithm>
 
 namespace room {
@@ -23,17 +25,36 @@ core::Game mainLineOf(const core::Game &game)
     return copy;
 }
 
+bool isInvisible(char32_t character)
+{
+    const QChar::Category category = QChar::category(character);
+    return category == QChar::Other_Control || category == QChar::Other_Format || category == QChar::Other_Surrogate
+        || category == QChar::Other_NotAssigned || category == QChar::Other_PrivateUse;
+}
+
+// Without invisible characters, and never with half a character at the limit
 QString text(const core::Game &game, const char *header)
 {
     const std::string_view value = game.header(header);
-    return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
+    QString text;
+    for (const char32_t character : QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size())).toUcs4()) {
+        if (isInvisible(character))
+            continue;
+        const QString part = QString::fromUcs4(&character, 1);
+        if (text.size() + part.size() > kLongestGameInfo)
+            break;
+        text += part;
+    }
+    return text;
 }
 
 bool isPlainText(const QString &text)
 {
-    return text.size() <= kLongestGameInfo && std::ranges::none_of(text, [](QChar character) {
-               return character.category() == QChar::Other_Control || character.category() == QChar::Other_Format;
-           });
+    if (text.size() > kLongestGameInfo)
+        return false;
+    const QList<uint> characters = text.toUcs4();
+    // A lone surrogate becomes U+FFFD, which is no character of a name either.
+    return std::ranges::none_of(characters, [](uint character) { return character == 0xFFFD || isInvisible(character); });
 }
 
 } // namespace
@@ -66,8 +87,7 @@ std::optional<core::Game> readPresentedGame(const QString &pgn)
 
 PresentationInfo presentationInfo(const core::Game &game)
 {
-    return {text(game, "White").left(kLongestGameInfo), text(game, "Black").left(kLongestGameInfo),
-            QString::fromLatin1(core::toText(game.result())), text(game, "Date").left(kLongestGameInfo)};
+    return {text(game, "White"), text(game, "Black"), QString::fromLatin1(core::toText(game.result())), text(game, "Date")};
 }
 
 bool isValid(const PresentationInfo &info)

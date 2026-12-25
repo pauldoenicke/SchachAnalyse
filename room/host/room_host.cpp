@@ -28,7 +28,8 @@ RoomHost::RoomHost(const RoomTerms &terms, const QByteArray &secret, TimeSource 
 {
     if (!terms.presentedGame.isEmpty()) {
         m_presented = readPresentedGame(terms.presentedGame);
-        Q_ASSERT(m_presented);
+        // Never a room for games instead
+        m_isBroken = !m_presented;
         m_terms.fairPlayChecks = false;
         m_terms.timeControl.reset();
     }
@@ -66,6 +67,10 @@ void RoomHost::add(std::unique_ptr<Connection> connection)
         checkTimes();
         sendNews();
     });
+    if (m_isBroken) {
+        refuse(link, Refusal::RoomClosed);
+        return;
+    }
     send(link, Greeting{kProtocolVersion, m_terms.timeControl, m_terms.fairPlayChecks,
                         m_presented ? std::optional(presentationInfo(*m_presented)) : std::nullopt});
     sendNews();
@@ -190,6 +195,9 @@ void RoomHost::sitDown(Link *link, int number)
     send(link, Joined{seat.token, number});
     if (m_presented)
         send(link, PresentedGame{*writePresentedGame(*m_presented)});
+    // Somebody new in a room for games has not played the last game, which is none of their business.
+    if (!m_presented && !seat.hasPlayed && m_presentation.stop())
+        presentationChanged();
     // Only rooms that have known a presentation talk about it.
     seat.presentationIsOld = m_presented || m_presentation.state() != PresentationState{};
     // Whoever leads or shares the analysis has to tell everything again.

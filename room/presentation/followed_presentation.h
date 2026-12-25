@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "room/protocol/message.h"
+#include "room/presentation/presentation_state.h"
+#include "room/presentation/shared_view.h"
 
 #include <optional>
 
@@ -35,14 +36,16 @@ public:
     bool isOtherPaused() const { return m_otherPaused; }
 
     void setSeat(int seat) { m_seat = seat; }
-    // Returns what to send. Empty if the request makes no sense now.
-    std::optional<TakeControl> takeControl();
-    std::optional<HandOver> handOver();
+    // Return the epoch to send with the request. Empty if the request makes no sense now.
+    std::optional<int> takeControl();
+    std::optional<int> handOver();
     void lookAround();
     void followAgain();
 
     // News from the host, already checked against the game
     void follow(const PresentationState &state);
+    // A new connection: what was sent before may never have arrived, so only the host's next state counts.
+    void dropRequest() { m_requested.reset(); }
     void show(const SharedView &view);
     void setOtherPaused(bool paused) { m_otherPaused = paused && m_state.active; }
     // The connection is gone for good.

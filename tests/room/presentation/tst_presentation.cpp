@@ -116,6 +116,10 @@ private slots:
     void leavingEndsIt();
     void presentationRoom();
     void presentationRoomStartsNoGame();
+    void lostRequestIsForgotten_data();
+    void lostRequestIsForgotten();
+    void newcomerGetsNothingOfTheLastGame();
+    void damagedPresentedGameOpensNoRoom();
     void dishonestHost_data();
     void dishonestHost();
 
@@ -519,6 +523,81 @@ void TestPresentation::presentationRoomStartsNoGame()
     QVERIFY(!white().move(*core::readUci(core::Position(), "e2e4")));
 }
 
+void TestPresentation::lostRequestIsForgotten_data()
+{
+    QTest::addColumn<bool>("takes");
+    QTest::newRow("take over") << true;
+    QTest::newRow("hand over") << false;
+}
+
+// A request that dies with its connection never reached the host. Afterwards both see what the host has decided.
+void TestPresentation::lostRequestIsForgotten()
+{
+    QFETCH(bool, takes);
+    present();
+    Participant &asking = takes ? black() : white();
+    MemoryLine &line = takes ? *room().black.line : *room().white.line;
+    line.freeze();
+    if (takes)
+        asking.takeControl();
+    else
+        asking.handOver();
+    QCOMPARE(asking.presentation().role(), takes ? Role::Leading : Role::Following);
+    room().time.advance(1s);
+    line.cut();
+    room().time.advance(30s);
+    room().settle();
+    QCOMPARE(asking.state(), Participant::State::Joined);
+    QCOMPARE(white().presentation().role(), Role::Leading);
+    QCOMPARE(black().presentation().role(), Role::Following);
+    // It can be asked again.
+    if (takes)
+        asking.takeControl();
+    else
+        asking.handOver();
+    room().settle();
+    QCOMPARE(white().presentation().role(), Role::Following);
+    QCOMPARE(black().presentation().role(), Role::Leading);
+}
+
+// Somebody new takes the seat of a player who is away. The last game is none of her business.
+void TestPresentation::newcomerGetsNothingOfTheLastGame()
+{
+    present();
+    white().present(viewAt(2));
+    room().settle();
+    room().black.reachesHost = false;
+    room().black.line->cut();
+    room().time.advance(1s);
+    RawPlayer clara(room().time, *room().host);
+    clara.send(Join{room().secret, "Clara"});
+    room().settle();
+    QVERIFY(clara.last<Joined>());
+    QCOMPARE(white().presentation().role(), Role::None);
+    const std::optional<PresentationState> state = clara.last<PresentationState>();
+    QVERIFY(!state || !state->active);
+    white().present(viewAt(3));
+    white().share({evaluationAt(0, 20, {"e2e4"})});
+    white().startPresentation();
+    room().settle();
+    QVERIFY(clara.all<ShowView>().empty());
+    QVERIFY(clara.all<ShareEvaluations>().empty());
+    QCOMPARE(white().presentation().role(), Role::None);
+}
+
+// Never a room for games instead
+void TestPresentation::damagedPresentedGameOpensNoRoom()
+{
+    room().host = std::make_unique<RoomHost>(RoomTerms{.presentedGame = QStringLiteral("1. e4 e4 1-0")}, room().secret,
+                                             room().hostDevice);
+    RawPlayer clara(room().time, *room().host);
+    clara.send(Join{room().secret, "Clara"});
+    QVERIFY(!clara.last<Greeting>());
+    QVERIFY(!clara.last<Joined>());
+    QVERIFY(clara.last<Refused>());
+    QCOMPARE(clara.last<Refused>()->reason, Refusal::RoomClosed);
+}
+
 void TestPresentation::dishonestHost_data()
 {
     QTest::addColumn<QList<QByteArray>>("messages");
@@ -534,6 +613,8 @@ void TestPresentation::dishonestHost_data()
     const QByteArray emptyRoom = R"({"type":"state",)" + players + "}";
     const QByteArray opera = writeHostMessage(PresentedGame{*writePresentedGame(operaGame())});
     const QByteArray greeting = writeHostMessage(Greeting{});
+    const QByteArray next = R"({"type":"state",)" + players
+        + R"(,"game":{"number":2,"white":0,"from":0,"moves":[],"names":["Anna","Ben"]}})";
 
     QTest::newRow("during the game") << QList{greeting, running, active} << RoomProblem::InvalidMessage;
     QTest::newRow("before any game") << QList{greeting, emptyRoom, active} << RoomProblem::InvalidMessage;
@@ -543,6 +624,17 @@ void TestPresentation::dishonestHost_data()
     QTest::newRow("illegal evaluation")
         << QList{greeting, ended, active, writeHostMessage(ShareEvaluations{{evaluationAt(0, 0, {"e2e5"})}})}
         << RoomProblem::InvalidMessage;
+    // The next game has begun, so the presentation is over.
+    QTest::newRow("view during the next game")
+        << QList{greeting, ended, active, next, writeHostMessage(ShowView{viewAt(0)})} << RoomProblem::InvalidMessage;
+    QTest::newRow("evaluations during the next game")
+        << QList{greeting, ended, active, next, writeHostMessage(ShareEvaluations{{evaluationAt(0, 0, {"e2e4"})}})}
+        << RoomProblem::InvalidMessage;
+    QTest::newRow("presentation during the next game")
+        << QList{greeting, ended, active, next, writeHostMessage(PresentationState{true, 1, 1, 3})}
+        << RoomProblem::InvalidMessage;
+    // It would lock the app.
+    QTest::newRow("game in a presentation room") << QList{info, opera, next} << RoomProblem::InvalidMessage;
     QTest::newRow("presentation without its game") << QList{info, emptyRoom, active} << RoomProblem::InvalidMessage;
     QTest::newRow("damaged game")
         << QList{info, writeHostMessage(PresentedGame{"1. e4 e4 1-0"})} << RoomProblem::ImpossibleGame;

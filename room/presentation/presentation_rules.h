@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "room/protocol/message.h"
+#include "room/presentation/presentation_state.h"
 
 namespace room {
 

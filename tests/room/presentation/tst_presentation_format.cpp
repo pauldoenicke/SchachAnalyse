@@ -34,6 +34,7 @@ private slots:
     void viewsThatFit();
     void evaluationsThatFit();
     void presentedGame();
+    void informationIsPlainText();
     void refusesPresentedGames_data();
     void refusesPresentedGames();
     void rulesDecideWhoLeads();
@@ -219,6 +220,24 @@ void TestPresentationFormat::presentedGame()
 
     // Not finished
     QVERIFY(!writePresentedGame(gameOf("1. e4 e5 *\n")));
+}
+
+// Invisible characters in a name, or one cut in half at the limit, must not make the presentation impossible.
+void TestPresentationFormat::informationIsPlainText()
+{
+    core::Game game = gameOf(kFoolsMate);
+    game.setHeader("White", "Anna\u200B Beispiel\u00AD");
+    game.setHeader("Black", std::string(99, 'b') + "\U0001F600");
+    const PresentationInfo info = presentationInfo(game);
+    QVERIFY(isValid(info));
+    QCOMPARE(info.white, QStringLiteral("Anna Beispiel"));
+    QCOMPARE(info.black, QString(99, u'b'));
+    const std::optional<HostMessage> greeting = readHostMessage(writeHostMessage(Greeting{kProtocolVersion, std::nullopt, false, info}));
+    QVERIFY(greeting && std::get<Greeting>(*greeting).presentation == info);
+    // What the guest reads is the same.
+    const std::optional<core::Game> read = readPresentedGame(*writePresentedGame(game));
+    QVERIFY(read);
+    QVERIFY(presentationInfo(*read) == info);
 }
 
 void TestPresentationFormat::refusesPresentedGames_data()

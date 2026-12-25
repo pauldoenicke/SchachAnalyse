@@ -28,6 +28,7 @@ qt_add_library(SchachAnalyseRoom STATIC
   presentation/followed_presentation.h
   presentation/presentation_rules.cpp
   presentation/presentation_rules.h
+  presentation/presentation_state.h
   presentation/presented_game.cpp
   presentation/presented_game.h
   presentation/shared_evaluation.cpp

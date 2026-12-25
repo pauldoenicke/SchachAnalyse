@@ -13,24 +13,24 @@ FollowedPresentation::Role FollowedPresentation::role() const
     return m_looksAround ? Role::LookingAround : Role::Following;
 }
 
-std::optional<TakeControl> FollowedPresentation::takeControl()
+std::optional<int> FollowedPresentation::takeControl()
 {
     if (role() == Role::None || role() == Role::Leading)
         return std::nullopt;
     m_requested = m_state.epoch;
     m_wantsToLead = true;
     m_looksAround = false;
-    return TakeControl{m_state.epoch};
+    return m_state.epoch;
 }
 
-std::optional<HandOver> FollowedPresentation::handOver()
+std::optional<int> FollowedPresentation::handOver()
 {
     if (role() != Role::Leading)
         return std::nullopt;
     m_requested = m_state.epoch;
     m_wantsToLead = false;
     m_looksAround = false;
-    return HandOver{m_state.epoch};
+    return m_state.epoch;
 }
 
 void FollowedPresentation::lookAround()

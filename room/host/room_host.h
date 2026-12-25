@@ -137,6 +137,7 @@ private:
     std::optional<FairPlayReport> m_report; // of the last game
 
     std::optional<core::Game> m_presented; // in a room for a presentation
+    bool m_isBroken = false; // The presented game could not be read, so nobody can join.
     PresentationRules m_presentation;
 };
 

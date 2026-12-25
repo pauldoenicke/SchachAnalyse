@@ -192,6 +192,7 @@ std::optional<RoomProblem> Participant::handle(const Joined &joined)
     m_access.token = joined.token;
     m_seat = joined.seat;
     m_presentation.setSeat(m_seat);
+    m_presentation.dropRequest();
     m_phase = Phase::Seated;
     m_retryDelay = kFirstRetry;
     m_sendsMoveAgain = true;
@@ -200,7 +201,8 @@ std::optional<RoomProblem> Participant::handle(const Joined &joined)
 
 std::optional<RoomProblem> Participant::handle(const RoomState &state)
 {
-    if (m_phase != Phase::Seated || !state.players[m_seat] || (m_game && !state.game))
+    // Nobody plays in a room for a presentation. A game would lock the app.
+    if (m_phase != Phase::Seated || !state.players[m_seat] || (m_game && !state.game) || (isPresentationRoom() && state.game))
         return RoomProblem::InvalidMessage;
     m_players = state.players;
     m_playersAt = m_time.now();
@@ -223,6 +225,8 @@ bool Participant::follow(const GameState &state)
         m_game.emplace(state.number, color, state.names, m_greeting->timeControl, m_isResuming);
         m_report.reset();
         m_witness.beginGame();
+        // The host ends a presentation when the next game begins, but only it says so.
+        m_presentation.forget();
     }
     return color == m_game->ownColor() && m_game->follow(state, m_time.now());
 }
@@ -273,8 +277,8 @@ void Participant::takeControl()
 {
     if (state() != State::Joined)
         return;
-    if (const std::optional<TakeControl> request = m_presentation.takeControl()) {
-        send(*request);
+    if (const std::optional<int> epoch = m_presentation.takeControl()) {
+        send(TakeControl{*epoch});
         emit changed();
     }
 }
@@ -283,8 +287,8 @@ void Participant::handOver()
 {
     if (state() != State::Joined)
         return;
-    if (const std::optional<HandOver> request = m_presentation.handOver()) {
-        send(*request);
+    if (const std::optional<int> epoch = m_presentation.handOver()) {
+        send(HandOver{*epoch});
         emit changed();
     }
 }
@@ -353,9 +357,13 @@ std::optional<RoomProblem> Participant::handle(const PresentedGame &game)
 
 std::optional<RoomProblem> Participant::handle(const ShowView &show)
 {
+    // Never during a game, and so never for one
+    if (isPlaying())
+        return RoomProblem::InvalidMessage;
     if (!m_presentation.isActive())
         return std::nullopt; // It was on its way when the presentation ended.
-    if (m_presentation.isLeaderConfirmed() || !fits(*presentationGame(), show.view))
+    const core::Game *game = presentationGame();
+    if (!game || m_presentation.isLeaderConfirmed() || !fits(*game, show.view))
         return RoomProblem::InvalidMessage;
     m_presentation.show(show.view);
     return std::nullopt;
@@ -363,12 +371,15 @@ std::optional<RoomProblem> Participant::handle(const ShowView &show)
 
 std::optional<RoomProblem> Participant::handle(const ShareEvaluations &share)
 {
+    if (isPlaying())
+        return RoomProblem::InvalidMessage;
     if (!m_presentation.isActive())
         return std::nullopt;
     const PresentationState &state = m_presentation.state();
-    const bool fit = !share.evaluations.empty() && std::ranges::all_of(share.evaluations, [&](const SharedEvaluation &evaluation) {
+    const core::Game *game = presentationGame();
+    const bool fit = game && !share.evaluations.empty() && std::ranges::all_of(share.evaluations, [&](const SharedEvaluation &evaluation) {
         const int from = evaluation.forGame ? state.source : state.leader;
-        return from != m_seat && fits(*presentationGame(), evaluation);
+        return from != m_seat && fits(*game, evaluation);
     });
     if (!fit)
         return RoomProblem::InvalidMessage;
