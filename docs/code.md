@@ -22,7 +22,7 @@
 | `src/friend/live_clock.*` | Running clock as the board shows it |
 | `src/friend/room_text.*` | Everything that `room/` reports in words: problems, ends of a game, fair play checks, players and result of a presented game |
 | `src/presentation/presentation.*` | `Presentation`: the presentation of a finished game for QML. Roles, status line, steering of the board, sharing of view and analysis, pause in the background |
-| `src/presentation/shared_board.*` | Converts between a node of the game and the place of `room/` (ply of the main line plus line), and the marks of the board |
+| `src/presentation/shared_board.*` | Converts between a node of the game and the place of `room/` (ply of the main line plus line), and the marks of the board. Counts the moves that a view would add |
 | `src/presentation/shared_analysis.*` | Converts results of the engine into `SharedEvaluation` and back, with limits and only legal moves |
 | `src/game/player.*` | `Player`: name, rating, clock and captured pieces at one position |
 | `src/analysis/game_analysis.*` | `GameAnalysis`: order of the searches, progress, lock, results for QML |
@@ -348,6 +348,7 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `presentation/presented_game.*` | The game of a presentation room: written as PGN, read and checked with `core/`, players, result and date for the invitation |
 | `presentation/presentation_rules.*` | Host side: who leads, the epoch of the leadership, who started, who has to hear everything again |
 | `presentation/followed_presentation.*` | Participant side: own role, requests that are not confirmed yet, view of the leader, pause and end |
+| `presentation/presentation_state.h` | `PresentationState`: what the host tells about the presentation, active, leader, source, epoch, audience, who ended it |
 
 Typical use:
 
@@ -462,7 +463,7 @@ After a loss, `invitationReady` comes again with a new text. It is only needed i
 | `app/friend/tst_friend_saving.cpp` | The question before the first room, one file for every end of a game, crashes in between, failures, and every question before an unsaved game would be lost |
 | `app/friend/tst_friend_connection.cpp` | The texts and the direct connection as the app uses them: a whole game over real WebRTC on 127.0.0.1, wrong and expired texts, no network, no way, coming back |
 | `app/friend/tst_friend_view.cpp` | Every page in every window size with normal, large and wide text, keyboard, settings of the connection |
-| `app/friend/tst_presentation.cpp` | Presentation between two real windows: after a game and of a loaded game, roles, hand over, take over, looking around, drawings, shared analysis, background, interruptions, refusals during a game, the bar in all window sizes |
+| `app/friend/tst_presentation.cpp` | Presentation between two real windows: after a game and of a loaded game, roles, hand over, take over, looking around, drawings, shared analysis, background, interruptions, refusals during a game, the bar in all views and window sizes, rematch, unsaved and other games, a flood of views, absence of the friend |
 | `app/friend/tst_friend_text.cpp` | A sentence for every problem and every end that `room/` and `connections/` can report |
 | `app/tst_layout.cpp` | Arrangement in all important window sizes, large text, rotation, safe areas |
 | `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp`, `app/coach_screenshots.cpp`, `app/friend/friend_screenshots.cpp`, `app/friend/presentation_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
