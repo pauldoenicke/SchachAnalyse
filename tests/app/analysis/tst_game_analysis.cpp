@@ -825,7 +825,8 @@ void TestGameAnalysis::rememberedResultsArriveTogether()
     AnalysisSetup setup(TEST_ENGINE);
     setup.session.setGame(game);
     setup.analysis.start();
-    QVERIFY(setup.waitFor(GameAnalysis::Finished));
+    QVERIFY2(setup.waitFor(GameAnalysis::Finished, 60'000), // many positions for a slow computer
+             qPrintable(QStringLiteral("%1 of %2").arg(setup.analysis.evaluatedCount()).arg(setup.analysis.positionCount())));
     QVERIFY(setup.analysis.positionCount() > 150);
 
     setup.session.setGame(game);

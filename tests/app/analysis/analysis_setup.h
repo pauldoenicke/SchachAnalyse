@@ -6,6 +6,7 @@
 #include "engine/uci/process_channel.h"
 #include "engine/uci/uci_engine.h"
 
+#include <QDeadlineTimer>
 #include <QTest>
 
 inline core::Game gameFromPgn(const QByteArray &pgn)
@@ -46,7 +47,14 @@ public:
     }
     bool waitFor(GameAnalysis::State state, int timeoutMs = 20'000)
     {
-        return QTest::qWaitFor([&] { return analysis.state() == state; }, timeoutMs);
+        // Not qWaitFor(), which sleeps for ten milliseconds between two looks. With a long game that is most of the time.
+        const QDeadlineTimer deadline(timeoutMs);
+        while (analysis.state() != state && !deadline.hasExpired()) {
+            QCoreApplication::processEvents();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            QTest::qSleep(1);
+        }
+        return analysis.state() == state;
     }
     MoveEvaluation move(int row) { return analysis.moves()->index(row).data(MoveEvaluationModel::EvaluationRole).value<MoveEvaluation>(); }
 
