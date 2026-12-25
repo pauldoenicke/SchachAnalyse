@@ -163,6 +163,8 @@ Titles of pull requests follow [Conventional Commits](https://www.conventionalco
 
 A release signs the APK with the key from these repository secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Keystore and key share one password. Without them, the release is published without an APK and shows a warning, because an APK with a debug signature could not be updated later by a signed one.
 
+With the option `skip_windows`, a release has no installer for Windows. All other systems have to build and pass their tests, otherwise nothing is published.
+
 After publishing, the release removes the packages of its run from the artifact storage. GitHub Free includes only 500 MB for artifacts. Test packages from "Build packages" are deleted after three days.
 
 Optional check before every push for credentials and for commit addresses other than GitHub's noreply addresses:

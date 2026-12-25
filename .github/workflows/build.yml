@@ -27,6 +27,10 @@ on:
         description: Leave out the APK, for a release without the signing key
         type: boolean
         default: false
+      skip_windows:
+        description: Leave out the installer for Windows
+        type: boolean
+        default: false
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: false
@@ -49,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: ${{ fromJSON(inputs.platform == 'all' && '["linux", "windows", "macos"]' || format('["{0}"]', inputs.platform)) }}
+        name: ${{ fromJSON(inputs.platform == 'all' && (inputs.skip_windows && '["linux", "macos"]' || '["linux", "windows", "macos"]') || format('["{0}"]', inputs.platform)) }}
     # The AppImage only runs on systems whose glibc is at least as new as the one here.
     # GitHub often has no free Mac with an Apple chip. An Intel one builds for both chips as well.
     runs-on: ${{ matrix.name == 'linux' && 'ubuntu-24.04' || matrix.name == 'macos' && 'macos-26-intel' || 'windows-latest' }}

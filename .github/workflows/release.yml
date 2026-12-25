@@ -4,6 +4,11 @@ name: Release
 # use build.yml.
 on:
   workflow_dispatch:
+    inputs:
+      skip_windows:
+        description: Without Windows, as long as its tests fail
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -62,6 +67,7 @@ jobs:
       version: ${{ needs.prepare.outputs.version }}
       sign: true
       skip_android: ${{ needs.prepare.outputs.android != 'true' }}
+      skip_windows: ${{ inputs.skip_windows }}
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

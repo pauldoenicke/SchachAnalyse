@@ -2,7 +2,7 @@
 
 A native chess analysis app built with Qt 6, C++20 and QML. One code base for Linux, Windows, macOS, Android, iOS and the browser.
 
-**Status:** in development, no release yet. The user interface is in German, more languages will follow.
+**Status:** in development. Packages are on the [releases page](https://github.com/pauldoenicke/owlmate/releases), they are not signed. Windows and Android will follow. The user interface is in German, more languages will follow.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/analysis-dark.png">
@@ -32,7 +32,7 @@ A native chess analysis app built with Qt 6, C++20 and QML. One code base for Li
 - Eight themes in light and dark, custom colors and imported piece sets
 - Layouts for desktop, tablet and phone
 
-So far, the app has only been built and tested on Linux. The build for the other platforms is prepared, but not tested with the current features yet.
+The automatic tests run on Linux and macOS. The apps for iPhone and the browser are built, but hardly tried out yet.
 
 ## Quick start
 
