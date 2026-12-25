@@ -8,7 +8,8 @@ ApplicationWindow {
 
     // On phones and in the browser the system determines the size.
     readonly property bool desktop: !["android", "ios", "wasm"].includes(Qt.platform.os)
-    readonly property bool phone: ["android", "ios"].includes(Qt.platform.os)
+    // Only tests change it.
+    property bool phone: ["android", "ios"].includes(Qt.platform.os)
 
     // Large text needs the layout of a smaller window.
     readonly property real textWidth: width / Theme.scale
@@ -58,6 +59,14 @@ ApplicationWindow {
 
     // The window closes as soon as the friend knows that the room is closed.
     property bool sayingGoodbye: false
+    // The user has already decided to close the window, so it is no back gesture.
+    property bool quits: false
+
+    function quit() {
+        quits = true;
+        close();
+        quits = false;
+    }
 
     // The game on the board is saved or given up, so what the question has interrupted goes on.
     function proceed() {
@@ -150,7 +159,7 @@ ApplicationWindow {
     }
     onClosing: close => {
         // The back gesture of Android closes the window.
-        if (phone && canGoBack) {
+        if (phone && canGoBack && !quits) {
             goBack();
             close.accepted = false;
             return;
@@ -271,7 +280,7 @@ ApplicationWindow {
             if (intention === GameSession.LeaveRoom)
                 FriendGame.leave();
             else if (intention === GameSession.Quit)
-                root.close();
+                root.quit();
         }
     }
 
@@ -309,7 +318,7 @@ ApplicationWindow {
                 return;
             root.sayingGoodbye = false;
             // This may come from within onClosing.
-            Qt.callLater(root.close);
+            Qt.callLater(root.quit);
         }
     }
     Connections {
@@ -343,11 +352,11 @@ ApplicationWindow {
         id: dialogs
 
         onSaved: reason => {
-            problem.text = reason;
             if (question.visible && !reason)
                 root.proceed();
             else if (question.visible)
                 question.cancelChosen();
+            problem.text = reason; // Last, because another game on the board clears it.
         }
         onOverwriteQuestioned: reason => overwriteQuestion.ask(reason)
         onPiecesImported: reason => {
@@ -393,7 +402,7 @@ ApplicationWindow {
             else {
                 pause.restart();
                 FriendGame.leave();
-                root.close();
+                root.quit();
             }
         }
     }

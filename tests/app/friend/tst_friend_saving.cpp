@@ -62,6 +62,9 @@ private slots:
     void openedAgainAfterAnotherGame();
     void failedSavingSurvivesTheRematch();
     void rematchDoesNotAsk();
+    void failedSavingInAQuestionIsExplained();
+    void quittingOnThePhone_data();
+    void quittingOnThePhone();
 
 private:
     FriendWindow &anna() { return *friends_->anna; }
@@ -876,6 +879,59 @@ void TestFriendSaving::rematchDoesNotAsk()
     QVERIFY(!ben().shows("Verwerfen"));
     QVERIFY(!ben().session()->isModified());
     QVERIFY(!ben().session()->coversMoves()); // It does not come back like own moves.
+}
+
+// The question goes away, and the finished game comes back on the board. The reason has to survive that.
+void TestFriendSaving::failedSavingInAQuestionIsExplained()
+{
+    keepGames(false);
+    ben().load("1. d4 d5 *");
+    ben().session()->goToEnd();
+    ben().drag("c2", "c4");
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    ben().game()->resign();
+    pass();
+    ben().press("Partie analysieren");
+    QTRY_VERIFY(ben().shows("Eigene Züge speichern?"));
+    const QTemporaryDir folder;
+    const QString reason = ben().singleton<GameSaver>("GameSaver")->save(QUrl::fromLocalFile(folder.filePath("missing/a.pgn")));
+    QVERIFY(!reason.isEmpty());
+    QMetaObject::invokeMethod(ben().item("FileDialogs"), "saved", reason);
+    QTRY_VERIFY(!ben().session()->isAsking());
+    QVERIFY(ben().shows(reason));
+    QVERIFY(ben().session()->isModified() && ben().session()->coversMoves());
+}
+
+void TestFriendSaving::quittingOnThePhone_data()
+{
+    QTest::addColumn<bool>("ownMoves");
+    QTest::newRow("only the game") << false;
+    QTest::newRow("own moves as well") << true;
+}
+
+// The back gesture closes the window there, but usually only leads back one view.
+void TestFriendSaving::quittingOnThePhone()
+{
+    QFETCH(bool, ownMoves);
+    keepGames(false);
+    QVERIFY(ben().window()->setProperty("phone", true));
+    if (ownMoves) {
+        ben().load("1. d4 d5 *");
+        ben().session()->goToEnd();
+        ben().drag("c2", "c4");
+    }
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    ben().window()->close();
+    QTRY_VERIFY(ben().shows("Aufgeben und schließen"));
+    ben().press("Aufgeben und schließen");
+    for (int games = ownMoves ? 2 : 1; games > 0; --games) {
+        QTRY_VERIFY(ben().shows("Vor dem Beenden speichern?"));
+        ben().press("Verwerfen");
+        QTRY_VERIFY(!ben().shows("Vor dem Beenden speichern?"));
+    }
+    QTRY_VERIFY(!ben().window()->isVisible());
 }
 
 int main(int argc, char **argv)
