@@ -738,6 +738,14 @@ Qt Network loads the library for https at runtime.
 
 The application ID is `io.github.pauldoenicke.owlmate` on all platforms. It must not change after the first release, because systems would treat the app as a different one.
 
+Before the first release, the app was called SchachAnalyse and stored settings and data under that name. `OldNameTakeover` copies them at the first start, before anything reads a setting:
+
+- **Only into empty places.** Nothing is overwritten. As soon as there is a setting, a game, a version of Stockfish or a set of pieces under the new name, nothing happens any more.
+- **An abort loses nothing.** Every file gets its final name when it is complete, and the file `takeover-unfinished` exists until the end. With it, the next start adds what is missing. A lock file lets only one window do that.
+- **The old app may be running.** It keeps everything and stays usable. Only the seat in an interrupted game moves, because nobody may hold it twice. If a window of the old app is playing, the seat stays there.
+- **Addresses** of files in the settings lead to the copies.
+- What cannot be copied, for example because the disk is full, stays in the old folder and is not tried again.
+
 On Android the `versionCode` is calculated from the version: major × 1,000,000 + minor × 1,000 + patch + 1.
 
 ## Third-party components

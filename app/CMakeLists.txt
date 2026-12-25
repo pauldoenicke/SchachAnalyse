@@ -283,6 +283,8 @@ qt_add_qml_module(OwlMateUi
     src/settings/appearance.h
     src/settings/contrast.cpp
     src/settings/contrast.h
+    src/settings/old_name_takeover.cpp
+    src/settings/old_name_takeover.h
     src/settings/theme_catalog.cpp
     src/settings/theme_catalog.h
     src/settings/tinted_image_provider.cpp

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-foreach(name IN ITEMS appearance board files layout load menu moves search themes unsaved unsaved_games window)
+foreach(name IN ITEMS appearance board files layout load menu moves old_name_takeover search themes unsaved unsaved_games window)
   set(test tst_${name})
   qt_add_executable(${test} ${test}.cpp app_window.h)
   target_link_libraries(${test} PRIVATE OwlMateUi OwlMateUiplugin Qt6::Test)

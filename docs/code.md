@@ -76,6 +76,7 @@
 | `src/settings/app_theme.*` | `AppTheme`, `ThemeSurfaces` and the colors calculated from them |
 | `src/settings/tinted_image_provider.*` | Draws icons and motifs in a color: `image://tinted/<color>/<file in assets>` |
 | `src/settings/contrast.*` | Contrast according to WCAG 2, readable text colors |
+| `src/settings/old_name_takeover.*` | `OldNameTakeover`: copies settings and data that the app has stored under its former name. Only for early users, can be removed after a few releases together with its test and the call in `main.cpp` |
 | `src/settings/window_placement.*` | Size, position and state of the window, also after a screen is gone |
 | `src/menu/key_names.*` | Shortcuts as they are printed on a German keyboard, names of menus without the mark for Alt |
 | `src/menu/mac_menu_names.*` | `MacMenuNames`: names in the menu of the app on macOS, by which Qt also recognizes our entries for it |
@@ -453,6 +454,7 @@ After a loss, `invitationReady` comes again with a new text. It is only needed i
 | `app/tst_moves.cpp` | Move list with variations, navigation, players, clocks and captured pieces |
 | `app/tst_load.cpp` | Loading and saving, damaged PGN and FEN, several games, clipboard, drag and drop |
 | `app/tst_appearance.cpp` | Colors, stored settings, import of pieces |
+| `app/tst_old_name_takeover.cpp` | Data of the former name: complete takeover, second start, nothing old, new data already there, abort at every step, addresses inside the settings, game running in the old app |
 | `app/tst_themes.cpp` | Contrast of every theme in light and dark, highlights on every board, choice and changes |
 | `app/tst_unsaved.cpp` | Question about unsaved moves before a new game, loading and quitting |
 | `app/tst_search.cpp` | Search by name, loading more, filter, opening a game and going back, every message, links, keyboard and touch, every window size |
