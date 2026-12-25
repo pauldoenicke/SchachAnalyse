@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "connections/pairing/guest_pairing.h"
 #include "connections/pairing/host_pairing.h"
+#include "connections/pairing/message_chunks.h"
+#include "room/protocol/json_format.h"
 #include "tests/connections/direct_exchange.h"
 #include "tests/connections/example_data.h"
 
@@ -270,9 +272,11 @@ private slots:
         QVERIFY(!room.guest.link->isRunning);
         // The largest message of a player is much smaller than that of a host.
         QSignalSpy hostLost(room.host.connection.get(), &Connection::lost);
-        emit room.host.link->received(QByteArray(1025, '\0'));
+        for (const QByteArray &chunk : connections::splitMessage(QByteArray(room::kLargestPlayerMessage, ' ')))
+            emit room.host.link->received(chunk);
         QCOMPARE(hostLost.size(), 0);
-        emit room.host.link->received(QByteArray(1026, '\0'));
+        for (const QByteArray &chunk : connections::splitMessage(QByteArray(room::kLargestPlayerMessage + 1, ' ')))
+            emit room.host.link->received(chunk);
         QCOMPARE(hostLost.size(), 1);
     }
 

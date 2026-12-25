@@ -6,6 +6,7 @@
 #include "room/access/secret.h"
 #include "room/protocol/json_format.h"
 #include "room/protocol/timing.h"
+#include "room/presentation/presented_game.h"
 
 #include <QRandomGenerator>
 
@@ -25,6 +26,12 @@ constexpr int kMostStrangers = 8;
 RoomHost::RoomHost(const RoomTerms &terms, const QByteArray &secret, TimeSource &time, QObject *parent)
     : QObject(parent), m_terms(terms), m_secret(secret), m_time(time), m_realNow(time.now()), m_slept(time.now())
 {
+    if (!terms.presentedGame.isEmpty()) {
+        m_presented = readPresentedGame(terms.presentedGame);
+        Q_ASSERT(m_presented);
+        m_terms.fairPlayChecks = false;
+        m_terms.timeControl.reset();
+    }
     m_alarm = time.createAlarm([this] {
         readTime();
         checkTimes();
@@ -59,7 +66,8 @@ void RoomHost::add(std::unique_ptr<Connection> connection)
         checkTimes();
         sendNews();
     });
-    send(link, Greeting{kProtocolVersion, m_terms.timeControl, m_terms.fairPlayChecks});
+    send(link, Greeting{kProtocolVersion, m_terms.timeControl, m_terms.fairPlayChecks,
+                        m_presented ? std::optional(presentationInfo(*m_presented)) : std::nullopt});
     sendNews();
 }
 
@@ -180,6 +188,13 @@ void RoomHost::sitDown(Link *link, int number)
     seat.movesSent = 0;
     seat.reportSent = false;
     send(link, Joined{seat.token, number});
+    if (m_presented)
+        send(link, PresentedGame{*writePresentedGame(*m_presented)});
+    // Only rooms that have known a presentation talk about it.
+    seat.presentationIsOld = m_presented || m_presentation.state() != PresentationState{};
+    // Whoever leads or shares the analysis has to tell everything again.
+    if (m_presentation.welcome())
+        presentationChanged();
     stateChanged();
 }
 
@@ -267,9 +282,92 @@ void RoomHost::handle(Link *link, const Leave &)
     const int seat = *link->seat;
     if (isPlaying())
         m_game->resign(colorOf(seat), m_now);
+    if (m_presentation.end(seat))
+        presentationChanged();
     drop(link);
     m_seats[seat].reset();
     stateChanged();
+}
+
+const core::Game *RoomHost::presentedGame() const
+{
+    if (m_presented)
+        return &*m_presented;
+    return m_game && m_game->end() ? &m_game->game() : nullptr;
+}
+
+// Never during a game, and only with both players there, who have both played the last game.
+bool RoomHost::mayPresent() const
+{
+    const bool bothThere = std::ranges::all_of(m_seats, [](const std::optional<Seat> &seat) {
+        return seat && seat->link && !seat->awaySince;
+    });
+    if (!bothThere || !presentedGame())
+        return false;
+    return m_presented || std::ranges::all_of(m_seats, [](const std::optional<Seat> &seat) { return seat->hasPlayed; });
+}
+
+void RoomHost::presentationChanged(std::optional<int> onlyFor)
+{
+    for (int number = 0; number < 2; ++number) {
+        if (m_seats[number] && (!onlyFor || *onlyFor == number))
+            m_seats[number]->presentationIsOld = true;
+    }
+}
+
+void RoomHost::relay(Link *from, const HostMessage &message)
+{
+    const std::optional<Seat> &other = m_seats[1 - *from->seat];
+    if (other && other->link)
+        send(other->link, message);
+}
+
+// Requests that do not count are answered with the state, so that the player sees the decision.
+void RoomHost::handle(Link *link, const StartPresentation &)
+{
+    const bool changed = mayPresent() && m_presentation.start(*link->seat);
+    presentationChanged(changed ? std::nullopt : link->seat);
+}
+
+void RoomHost::handle(Link *link, const TakeControl &take)
+{
+    const bool changed = m_presentation.takeControl(*link->seat, take.epoch);
+    presentationChanged(changed ? std::nullopt : link->seat);
+}
+
+void RoomHost::handle(Link *link, const HandOver &handOver)
+{
+    const bool changed = m_presentation.handOver(*link->seat, handOver.epoch);
+    presentationChanged(changed ? std::nullopt : link->seat);
+}
+
+void RoomHost::handle(Link *link, const EndPresentation &)
+{
+    const bool changed = m_presentation.end(*link->seat);
+    presentationChanged(changed ? std::nullopt : link->seat);
+}
+
+// A view or evaluation from somebody who no longer leads was on its way while the leader changed. It is dropped.
+void RoomHost::handle(Link *link, const ShowView &show)
+{
+    if (!isPlaying() && m_presentation.mayShow(*link->seat) && fits(*presentedGame(), show.view))
+        relay(link, show);
+}
+
+void RoomHost::handle(Link *link, const ShareEvaluations &share)
+{
+    const bool mayShare = !isPlaying() && m_presentation.isActive() && !share.evaluations.empty()
+        && std::ranges::all_of(share.evaluations, [&](const SharedEvaluation &evaluation) {
+               return m_presentation.mayShare(*link->seat, evaluation.forGame) && fits(*presentedGame(), evaluation);
+           });
+    if (mayShare)
+        relay(link, share);
+}
+
+void RoomHost::handle(Link *link, const SetPaused &paused)
+{
+    if (m_presentation.isActive())
+        relay(link, paused);
 }
 
 void RoomHost::checkTimes()
@@ -315,6 +413,8 @@ void RoomHost::setAway(int number)
 
 void RoomHost::startGameIfReady()
 {
+    if (m_presented)
+        return; // Nobody plays in this room.
     for (const std::optional<Seat> &seat : m_seats) {
         if (!seat || seat->awaySince || (m_game && !seat->wantsRematch))
             return;
@@ -330,6 +430,9 @@ void RoomHost::startGameIfReady()
         m_whiteSeat = firstIsWhite ? 0 : 1;
     }
     ++m_gameNumber;
+    // The analysis of the last game must not stay open during the next one.
+    if (m_presentation.stop())
+        presentationChanged();
     m_names = {m_seats[m_whiteSeat]->name, m_seats[1 - m_whiteSeat]->name};
     m_game.emplace(m_terms.timeControl);
     m_report.reset();
@@ -359,6 +462,8 @@ void RoomHost::sendNews()
         const bool asks = m_referee && !seat.awaySince && m_now >= m_referee->nextQuestionAt(colorOf(number));
         if (seat.stateIsOld || asks)
             sendState(number);
+        if (std::exchange(seat.presentationIsOld, false))
+            send(seat.link, m_presentation.state());
         if (asks)
             send(seat.link, m_referee->ask(colorOf(number), *m_game, m_now));
         if (m_report && seat.hasPlayed && !seat.reportSent)

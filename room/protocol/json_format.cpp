@@ -272,6 +272,160 @@ PlayerChecks readChecks(Fields &fields, QStringView field)
     return checks;
 }
 
+// ---- Parts of the presentation
+
+QJsonArray toJson(const std::vector<std::string> &moves)
+{
+    QJsonArray list;
+    for (const std::string &move : moves)
+        list.append(QString::fromStdString(move));
+    return list;
+}
+
+// Whether they are legal is a question of the game, see fits().
+std::vector<std::string> readMoves(Fields &fields, QStringView field, int most)
+{
+    std::vector<std::string> moves;
+    const QJsonArray list = fields.list(field);
+    if (list.size() > most) {
+        fields.fail();
+        return moves;
+    }
+    for (const QJsonValue &move : list) {
+        if (!move.isString() || move.toString().size() > 5)
+            fields.fail();
+        moves.push_back(move.toString().left(5).toStdString());
+    }
+    return moves;
+}
+
+QJsonArray toJson(const std::vector<Mark> &marks)
+{
+    QJsonArray list;
+    for (const Mark &mark : marks)
+        list.append(QJsonArray{mark.from, mark.to, mark.color});
+    return list;
+}
+
+std::vector<Mark> readMarks(Fields &fields, QStringView field)
+{
+    std::vector<Mark> marks;
+    const QJsonArray list = fields.list(field);
+    if (list.size() > kMostMarks) {
+        fields.fail();
+        return marks;
+    }
+    for (const QJsonValue &entry : list) {
+        const QJsonArray parts = entry.toArray();
+        const auto part = [&](qsizetype index, int largest) {
+            const qint64 number = parts.at(index).toInteger(-1);
+            if (number < 0 || number > largest)
+                fields.fail();
+            return static_cast<int>(number);
+        };
+        if (!entry.isArray() || parts.size() != 3)
+            fields.fail();
+        marks.push_back({part(0, 63), part(1, 63), part(2, kMarkColors - 1)});
+    }
+    return marks;
+}
+
+QJsonObject toJson(const SharedView &view)
+{
+    return {{"ply", view.ply}, {"line", toJson(view.line)}, {"squares", toJson(view.squares)},
+            {"arrows", toJson(view.arrows)}};
+}
+
+SharedView readView(Fields &fields, QStringView field)
+{
+    Fields part(fields.value(field));
+    SharedView view;
+    view.ply = static_cast<int>(part.number(u"ply", 0, kMostMoves));
+    view.line = readMoves(part, u"line", kLongestSharedLine);
+    view.squares = readMarks(part, u"squares");
+    view.arrows = readMarks(part, u"arrows");
+    if (!part.isComplete())
+        fields.fail();
+    return view;
+}
+
+QJsonObject toJson(const SharedScore &score)
+{
+    QJsonObject object{{"value", score.value}};
+    if (score.isMate)
+        object[u"mate"] = score.whiteMates ? QStringLiteral("white") : QStringLiteral("black");
+    return object;
+}
+
+SharedScore readScore(Fields &fields, QStringView field)
+{
+    Fields part(fields.value(field));
+    SharedScore score;
+    score.isMate = part.has(u"mate");
+    if (score.isMate) {
+        score.whiteMates = readName(part, u"mate", kColors) == core::Color::White;
+        score.value = static_cast<int>(part.number(u"value", 0, kLongestMate));
+    } else {
+        score.value = static_cast<int>(part.number(u"value", -kHighestCentipawns, kHighestCentipawns));
+    }
+    if (!part.isComplete())
+        fields.fail();
+    return score;
+}
+
+QJsonObject toJson(const SharedEvaluation &evaluation)
+{
+    QJsonArray variations;
+    for (const SharedVariation &variation : evaluation.variations)
+        variations.append(QJsonObject{{"score", toJson(variation.score)}, {"moves", toJson(variation.moves)}});
+    return {{"ply", evaluation.ply}, {"line", toJson(evaluation.line)}, {"game", evaluation.forGame},
+            {"depth", evaluation.depth}, {"variations", variations}};
+}
+
+SharedEvaluation readEvaluation(Fields &fields, const QJsonValue &value)
+{
+    Fields part(value);
+    SharedEvaluation evaluation;
+    evaluation.ply = static_cast<int>(part.number(u"ply", 0, kMostMoves));
+    evaluation.line = readMoves(part, u"line", kLongestSharedLine);
+    evaluation.forGame = part.flag(u"game");
+    evaluation.depth = static_cast<int>(part.number(u"depth", 0, kDeepestSearch));
+    const QJsonArray variations = part.list(u"variations");
+    if (variations.isEmpty() || variations.size() > kMostSharedVariations)
+        part.fail();
+    for (qsizetype i = 0; i < variations.size() && i < kMostSharedVariations; ++i) {
+        Fields variation(variations[i]);
+        SharedVariation shared{readScore(variation, u"score")};
+        shared.moves = readMoves(variation, u"moves", kLongestSharedVariation);
+        if (!variation.isComplete())
+            part.fail();
+        evaluation.variations.push_back(std::move(shared));
+    }
+    if (!part.isComplete())
+        fields.fail();
+    return evaluation;
+}
+
+QJsonObject toJson(const PresentationInfo &info)
+{
+    return {{"white", info.white}, {"black", info.black}, {"result", info.result}, {"date", info.date}};
+}
+
+std::optional<PresentationInfo> readInfo(Fields &fields, QStringView field)
+{
+    if (!fields.has(field))
+        return std::nullopt;
+    Fields part(fields.value(field));
+    PresentationInfo info;
+    info.white = part.text(u"white");
+    info.black = part.text(u"black");
+    info.result = part.text(u"result");
+    info.date = part.text(u"date");
+    if (!part.isComplete() || !isValid(info))
+        fields.fail();
+    return info;
+}
+
 // ---- Messages. Every type has a name, toJson() and, if it has fields, a read function.
 
 QByteArray write(const char16_t *type, QJsonObject object)
@@ -287,6 +441,66 @@ QByteArray write(const DeclineDraw &) { return write(u"declineDraw", {}); }
 QByteArray write(const ClaimDraw &) { return write(u"claimDraw", {}); }
 QByteArray write(const AgreeToRematch &) { return write(u"agreeToRematch", {}); }
 QByteArray write(const Leave &) { return write(u"leave", {}); }
+
+QByteArray write(const StartPresentation &) { return write(u"startPresentation", {}); }
+QByteArray write(const EndPresentation &) { return write(u"endPresentation", {}); }
+QByteArray write(const TakeControl &take) { return write(u"takeControl", {{"epoch", take.epoch}}); }
+QByteArray write(const HandOver &handOver) { return write(u"handOver", {{"epoch", handOver.epoch}}); }
+QByteArray write(const SetPaused &paused) { return write(u"paused", {{"paused", paused.paused}}); }
+QByteArray write(const ShowView &show) { return write(u"view", {{"view", toJson(show.view)}}); }
+
+QByteArray write(const ShareEvaluations &share)
+{
+    QJsonArray list;
+    for (const SharedEvaluation &evaluation : share.evaluations)
+        list.append(toJson(evaluation));
+    return write(u"evaluations", {{"evaluations", list}});
+}
+
+ShareEvaluations readEvaluations(Fields &fields)
+{
+    ShareEvaluations share;
+    const QJsonArray list = fields.list(u"evaluations");
+    if (list.isEmpty() || list.size() > kMostEvaluationsPerMessage) {
+        fields.fail();
+        return share;
+    }
+    for (const QJsonValue &entry : list)
+        share.evaluations.push_back(readEvaluation(fields, entry));
+    return share;
+}
+
+QByteArray write(const PresentationState &state)
+{
+    QJsonObject object{{"active", state.active}, {"leader", state.leader}, {"source", state.source},
+                       {"epoch", state.epoch}, {"audience", state.audience}};
+    if (state.endedBy)
+        object[u"endedBy"] = *state.endedBy;
+    return write(u"presentation", object);
+}
+
+PresentationState readPresentationState(Fields &fields)
+{
+    PresentationState state;
+    state.active = fields.flag(u"active");
+    state.leader = static_cast<int>(fields.number(u"leader", 0, 1));
+    state.source = static_cast<int>(fields.number(u"source", 0, 1));
+    state.epoch = static_cast<int>(fields.number(u"epoch", 0, std::numeric_limits<int>::max()));
+    state.audience = static_cast<int>(fields.number(u"audience", 0, std::numeric_limits<int>::max()));
+    if (fields.has(u"endedBy"))
+        state.endedBy = static_cast<int>(fields.number(u"endedBy", 0, 1));
+    return state;
+}
+
+QByteArray write(const PresentedGame &game) { return write(u"presentedGame", {{"pgn", game.pgn}}); }
+
+PresentedGame readPresentedGameMessage(Fields &fields)
+{
+    const QString pgn = fields.text(u"pgn");
+    if (pgn.size() > kLongestPresentedGame)
+        fields.fail();
+    return {pgn};
+}
 
 QByteArray write(const Join &join)
 {
@@ -367,6 +581,8 @@ QByteArray write(const Greeting &greeting)
     QJsonObject object{{"version", greeting.version}, {"checks", greeting.fairPlayChecks}};
     if (greeting.timeControl)
         object[u"timeControl"] = toJson(*greeting.timeControl);
+    if (greeting.presentation)
+        object[u"presentation"] = toJson(*greeting.presentation);
     return write(u"greeting", object);
 }
 
@@ -376,6 +592,7 @@ Greeting readGreeting(Fields &fields)
     greeting.version = static_cast<int>(fields.number(u"version", 0, std::numeric_limits<int>::max()));
     greeting.fairPlayChecks = fields.flag(u"checks");
     greeting.timeControl = readTimeControl(fields, u"timeControl");
+    greeting.presentation = readInfo(fields, u"presentation");
     return greeting;
 }
 
@@ -457,6 +674,20 @@ std::optional<PlayerMessage> readPlayerMessage(const QByteArray &bytes)
             return AgreeToRematch{};
         if (type == u"leave")
             return Leave{};
+        if (type == u"startPresentation")
+            return StartPresentation{};
+        if (type == u"endPresentation")
+            return EndPresentation{};
+        if (type == u"takeControl")
+            return TakeControl{static_cast<int>(fields.number(u"epoch", 0, std::numeric_limits<int>::max()))};
+        if (type == u"handOver")
+            return HandOver{static_cast<int>(fields.number(u"epoch", 0, std::numeric_limits<int>::max()))};
+        if (type == u"view")
+            return ShowView{readView(fields, u"view")};
+        if (type == u"evaluations")
+            return readEvaluations(fields);
+        if (type == u"paused")
+            return SetPaused{fields.flag(u"paused")};
         return std::nullopt;
     }();
     return fields.isComplete() ? message : std::nullopt;
@@ -483,6 +714,16 @@ std::optional<HostMessage> readHostMessage(const QByteArray &bytes)
             return MoveRejected{static_cast<int>(fields.number(u"number", 0, kMostMoves))};
         if (type == u"refused")
             return Refused{readName(fields, u"reason", kRefusals)};
+        if (type == u"presentation")
+            return readPresentationState(fields);
+        if (type == u"presentedGame")
+            return readPresentedGameMessage(fields);
+        if (type == u"view")
+            return ShowView{readView(fields, u"view")};
+        if (type == u"evaluations")
+            return readEvaluations(fields);
+        if (type == u"paused")
+            return SetPaused{fields.flag(u"paused")};
         return std::nullopt;
     }();
     if (const auto *greeting = message ? std::get_if<Greeting>(&*message) : nullptr;
