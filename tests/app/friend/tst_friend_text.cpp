@@ -221,7 +221,7 @@ int main(int argc, char **argv)
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, home.path());
     QCoreApplication app(argc, argv);
-    QCoreApplication::setOrganizationName("SchachAnalyse");
+    QCoreApplication::setOrganizationName("OwlMate");
     QCoreApplication::setApplicationName("tst_friend_text");
     TestFriendText test;
     return QTest::qExec(&test, argc, argv);

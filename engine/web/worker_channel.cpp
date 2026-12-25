@@ -38,11 +38,11 @@ emscripten::val handler(const char *function, UciChannel *channel)
 
 } // namespace
 
-EMSCRIPTEN_BINDINGS(schachanalyse_worker_channel)
+EMSCRIPTEN_BINDINGS(owlmate_worker_channel)
 {
-    emscripten::function("schachanalyseWorkerMessage", &receiveMessage);
-    emscripten::function("schachanalyseWorkerProgress", &receiveProgress);
-    emscripten::function("schachanalyseWorkerError", &receiveError);
+    emscripten::function("owlmateWorkerMessage", &receiveMessage);
+    emscripten::function("owlmateWorkerProgress", &receiveProgress);
+    emscripten::function("owlmateWorkerError", &receiveError);
 }
 
 WorkerChannel::WorkerChannel(const QString &script, QObject *parent)
@@ -59,14 +59,14 @@ WorkerChannel::~WorkerChannel()
 void WorkerChannel::open()
 {
     m_worker = emscripten::val::global("Worker").new_(m_script.toStdString());
-    m_worker.set("onmessage", handler("schachanalyseWorkerMessage", this));
-    m_worker.set("onerror", handler("schachanalyseWorkerError", this));
+    m_worker.set("onmessage", handler("owlmateWorkerMessage", this));
+    m_worker.set("onerror", handler("owlmateWorkerError", this));
 
     // stockfish.js reports the progress of its download through this port. It reports a failed
     // download nowhere, so UciEngine gives up if there is no progress.
     const emscripten::val channel = emscripten::val::global("MessageChannel").new_();
     m_progress = channel["port1"];
-    m_progress.set("onmessage", handler("schachanalyseWorkerProgress", this));
+    m_progress.set("onmessage", handler("owlmateWorkerProgress", this));
     emscripten::val message = emscripten::val::object();
     message.set("progressPort", channel["port2"]);
     emscripten::val transfer = emscripten::val::array();

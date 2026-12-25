@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-install(TARGETS SchachAnalyse)
-install(PROGRAMS ${STOCKFISH_PROGRAM} DESTINATION libexec/schachanalyse)
+install(TARGETS OwlMate)
+install(PROGRAMS ${STOCKFISH_PROGRAM} DESTINATION libexec/owlmate)
 install(FILES "${CMAKE_CURRENT_LIST_DIR}/${APP_ID}.desktop" DESTINATION share/applications)
 install(FILES "${PROJECT_SOURCE_DIR}/assets/icons/app.svg"
   DESTINATION share/icons/hicolor/scalable/apps RENAME ${APP_ID}.svg)
-install(FILES ${LICENSE_TEXTS} DESTINATION share/doc/schachanalyse)
+install(FILES ${LICENSE_TEXTS} DESTINATION share/doc/owlmate)
 
 set(BUNDLE_QT_OPTIONS
   # By default Qt only includes X11.

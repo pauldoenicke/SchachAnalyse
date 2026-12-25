@@ -3,11 +3,11 @@
 cmake_minimum_required(VERSION 3.25)
 
 set(APP_VERSION "0.0.0" CACHE STRING "Version of the app, set by the release workflow")
-project(SchachAnalyse VERSION ${APP_VERSION} LANGUAGES CXX)
+project(OwlMate VERSION ${APP_VERSION} LANGUAGES CXX)
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 
 # Do not change after the first release, otherwise systems treat it as a different app.
-set(APP_ID io.github.pauldoenicke.schachanalyse)
+set(APP_ID io.github.pauldoenicke.owlmate)
 
 include(Compiler)
 include(Stockfish)
@@ -28,7 +28,7 @@ add_subdirectory(sources)
 add_subdirectory(room)
 add_subdirectory(connections)
 add_subdirectory(app)
-target_link_libraries(SchachAnalyse PRIVATE SchachAnalyseEngine)
+target_link_libraries(OwlMate PRIVATE OwlMateEngine)
 if(NOT CMAKE_CROSSCOMPILING)
   enable_testing()
   add_subdirectory(tests)

@@ -54,9 +54,9 @@ GameLoader::~GameLoader()
 
 GameLoader *GameLoader::create(QQmlEngine *engine, QJSEngine *)
 {
-    return new GameLoader(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"),
-                          engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"),
-                          engine->singletonInstance<FriendGame *>("SchachAnalyse", "FriendGame"));
+    return new GameLoader(engine->singletonInstance<GameSession *>("OwlMate", "GameSession"),
+                          engine->singletonInstance<GameAnalysis *>("OwlMate", "GameAnalysis"),
+                          engine->singletonInstance<FriendGame *>("OwlMate", "FriendGame"));
 }
 
 void GameLoader::start(const GameSourceSettings &settings)

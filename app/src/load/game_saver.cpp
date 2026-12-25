@@ -34,7 +34,7 @@ GameSaver::GameSaver(GameSession *session, QObject *parent) : QObject(parent), s
 
 GameSaver *GameSaver::create(QQmlEngine *engine, QJSEngine *)
 {
-    return new GameSaver(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"));
+    return new GameSaver(engine->singletonInstance<GameSession *>("OwlMate", "GameSession"));
 }
 
 QString GameSaver::suggestedFileName() const

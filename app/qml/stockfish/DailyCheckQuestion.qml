@@ -21,7 +21,7 @@ Rectangle {
 
         AppText {
             Layout.fillWidth: true
-            text: qsTr("Soll SchachAnalyse einmal am Tag nach neuen Versionen suchen?")
+            text: qsTr("Soll OwlMate einmal am Tag nach neuen Versionen suchen?")
             font.weight: Font.DemiBold
         }
         AppText {

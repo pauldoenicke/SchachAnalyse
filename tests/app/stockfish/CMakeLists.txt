@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 qt_add_executable(tst_stockfish_versions tst_stockfish_versions.cpp stockfish_setup.h)
-target_link_libraries(tst_stockfish_versions PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
+target_link_libraries(tst_stockfish_versions PRIVATE OwlMateUi OwlMateUiplugin Qt6::Test)
 target_compile_definitions(tst_stockfish_versions PRIVATE TEST_ENGINE="$<TARGET_FILE:test_engine>")
 target_include_directories(tst_stockfish_versions PRIVATE ..)
 add_dependencies(tst_stockfish_versions test_engine)

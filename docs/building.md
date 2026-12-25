@@ -88,7 +88,7 @@ iOS, without a signature:
 
 ```bash
 <Qt for iOS>/bin/qt-cmake -S . -B build-ios -G Xcode -DQT_HOST_PATH=<Qt>/macos
-cmake --build build-ios --config Release --target SchachAnalyse -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
+cmake --build build-ios --config Release --target OwlMate -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
 ```
 
 Browser:

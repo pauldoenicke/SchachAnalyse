@@ -1,4 +1,4 @@
-SchachAnalyse is licensed under the GNU General Public License, version 3 or, at your option, any
+OwlMate is licensed under the GNU General Public License, version 3 or, at your option, any
 later version (see LICENSE).
 
 This package contains Qt @Qt6_VERSION@.
@@ -13,5 +13,5 @@ Copyright (C) The Qt Company Ltd. and other contributors
 Qt is unmodified. The source code of exactly this version:
 https://download.qt.io/official_releases/qt/@Qt6_VERSION_MAJOR@.@Qt6_VERSION_MINOR@/@Qt6_VERSION@/single/
 
-The source code of SchachAnalyse:
-https://github.com/pauldoenicke/SchachAnalyse
+The source code of OwlMate:
+https://github.com/pauldoenicke/owlmate

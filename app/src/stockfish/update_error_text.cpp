@@ -23,7 +23,7 @@ QString updateErrorText(const UpdateError &error, const QString &version)
     case UpdateError::Code::InsecureConnection:
         return Text::tr("Es kommt keine sichere Verbindung zu GitHub zustande. Prüfe Datum und Uhrzeit des Geräts und dein Netzwerk.");
     case UpdateError::Code::RedirectRefused:
-        return Text::tr("Der Download führt zu einer fremden Adresse. SchachAnalyse hat ihn deshalb abgebrochen.");
+        return Text::tr("Der Download führt zu einer fremden Adresse. OwlMate hat ihn deshalb abgebrochen.");
     case UpdateError::Code::RateLimited:
         if (error.retryAt.isValid())
             return Text::tr("GitHub beantwortet gerade keine weiteren Anfragen. Versuche es ab %1 Uhr noch einmal.")
@@ -34,10 +34,10 @@ QString updateErrorText(const UpdateError &error, const QString &version)
     case UpdateError::Code::InvalidAnswer:
         return Text::tr("Die Antwort von GitHub ist nicht lesbar. Versuche es später noch einmal.");
     case UpdateError::Code::NoFile:
-        return Text::tr("Stockfish %1 ist erschienen, aber ohne eine passende Datei für dieses System. Aktualisiere SchachAnalyse, sobald es "
+        return Text::tr("Stockfish %1 ist erschienen, aber ohne eine passende Datei für dieses System. Aktualisiere OwlMate, sobald es "
                   "eine neue Version gibt.").arg(version);
     case UpdateError::Code::NoChecksum:
-        return Text::tr("GitHub nennt für Stockfish %1 keine Prüfsumme. Ohne sie installiert SchachAnalyse nichts. Versuche es später noch "
+        return Text::tr("GitHub nennt für Stockfish %1 keine Prüfsumme. Ohne sie installiert OwlMate nichts. Versuche es später noch "
                   "einmal.").arg(version);
     case UpdateError::Code::WrongChecksum:
         return Text::tr("Die geladene Datei stimmt nicht mit der Prüfsumme von GitHub überein und wurde gelöscht. Lade Stockfish %1 noch "
@@ -45,7 +45,7 @@ QString updateErrorText(const UpdateError &error, const QString &version)
     case UpdateError::Code::TooLarge:
         return Text::tr("Die Datei von Stockfish %1 ist unerwartet groß und wurde nicht installiert.").arg(version);
     case UpdateError::Code::DamagedArchive:
-        return Text::tr("Die Datei von Stockfish %1 hat nicht den erwarteten Inhalt und wurde gelöscht. Aktualisiere SchachAnalyse, falls das "
+        return Text::tr("Die Datei von Stockfish %1 hat nicht den erwarteten Inhalt und wurde gelöscht. Aktualisiere OwlMate, falls das "
                   "so bleibt.").arg(version);
     case UpdateError::Code::UnsafeArchive:
         return Text::tr("Die Datei von Stockfish %1 enthält verdächtige Einträge und wurde gelöscht.").arg(version);
@@ -58,7 +58,7 @@ QString updateErrorText(const UpdateError &error, const QString &version)
         return Text::tr("Stockfish %1 hat den Probelauf auf diesem Gerät nicht bestanden und wurde wieder entfernt. Deine bisherige Version "
                   "bleibt aktiv.").arg(version);
     case UpdateError::Code::Busy:
-        return Text::tr("Ein anderes Fenster von SchachAnalyse ändert gerade die installierten Versionen. Versuche es gleich noch einmal.");
+        return Text::tr("Ein anderes Fenster von OwlMate ändert gerade die installierten Versionen. Versuche es gleich noch einmal.");
     }
     return {};
 }

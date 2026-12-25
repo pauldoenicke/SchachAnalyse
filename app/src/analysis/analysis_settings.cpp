@@ -81,7 +81,7 @@ bool AnalysisSettings::fallBack()
     const QString broken = chooseVariant(provider_.variants, engine_).version;
     if (engine_ == bundled.id || broken.isEmpty() || locked_)
         return false;
-    setNotice(tr("Stockfish %1 lässt sich nicht mehr starten. SchachAnalyse verwendet jetzt das mitgelieferte Stockfish %2. "
+    setNotice(tr("Stockfish %1 lässt sich nicht mehr starten. OwlMate verwendet jetzt das mitgelieferte Stockfish %2. "
                  "Entferne Stockfish %1 in den Einstellungen und lade es bei Bedarf neu.")
                   .arg(broken, bundled.version));
     setEngine(bundled.id);
@@ -90,7 +90,7 @@ bool AnalysisSettings::fallBack()
 
 void AnalysisSettings::explainMissing(const QString &version)
 {
-    setNotice(tr("Stockfish %1 ist nicht mehr installiert. SchachAnalyse verwendet jetzt das mitgelieferte Stockfish %2.")
+    setNotice(tr("Stockfish %1 ist nicht mehr installiert. OwlMate verwendet jetzt das mitgelieferte Stockfish %2.")
                   .arg(version, provider_.variants.constFirst().version));
 }
 

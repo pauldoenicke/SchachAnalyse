@@ -3,7 +3,7 @@
 function(room_test name source)
   string(REPLACE "." "_" target "tst_room_${name}")
   qt_add_executable(${target} ${source} ${ARGN})
-  target_link_libraries(${target} PRIVATE SchachAnalyseRoom Qt6::Test)
+  target_link_libraries(${target} PRIVATE OwlMateRoom Qt6::Test)
   add_test(NAME room.${name} COMMAND ${target})
   set_tests_properties(room.${name} PROPERTIES TIMEOUT 60)
 endfunction()

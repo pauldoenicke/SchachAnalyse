@@ -20,10 +20,10 @@
 
 void setApplicationInfo()
 {
-    QGuiApplication::setApplicationName(QStringLiteral("SchachAnalyse"));
+    QGuiApplication::setApplicationName(QStringLiteral("OwlMate"));
     QGuiApplication::setApplicationVersion(QStringLiteral(APP_VERSION));
     // Both determine where the settings are stored.
-    QGuiApplication::setOrganizationName(QStringLiteral("SchachAnalyse"));
+    QGuiApplication::setOrganizationName(QStringLiteral("OwlMate"));
     QGuiApplication::setOrganizationDomain(QStringLiteral("pauldoenicke.github.io"));
     // Lets Linux match the window to the .desktop file and its icon.
     QGuiApplication::setDesktopFileName(QStringLiteral(APP_ID));
@@ -32,20 +32,20 @@ void setApplicationInfo()
 void loadWindow(QQmlApplicationEngine &engine, const GameSourceSettings &sources, const EngineProvider &engines,
                 const RoomWays &rooms)
 {
-    engine.singletonInstance<AnalysisSettings *>("SchachAnalyse", "AnalysisSettings")->setProvider(engines);
+    engine.singletonInstance<AnalysisSettings *>("OwlMate", "AnalysisSettings")->setProvider(engines);
     // First, because it has to react when the lock is set.
-    engine.singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader")->start(sources);
+    engine.singletonInstance<GameLoader *>("OwlMate", "GameLoader")->start(sources);
     // Before the window exists, so that nothing helps for a moment if a game is still running.
-    engine.singletonInstance<FriendGame *>("SchachAnalyse", "FriendGame")->start(rooms);
-    const auto *pieces = engine.singletonInstance<PieceSets *>("SchachAnalyse", "PieceSets");
+    engine.singletonInstance<FriendGame *>("OwlMate", "FriendGame")->start(rooms);
+    const auto *pieces = engine.singletonInstance<PieceSets *>("OwlMate", "PieceSets");
     engine.addImageProvider(QStringLiteral("pieces"), new PieceImageProvider(pieces));
     engine.addImageProvider(QStringLiteral("tinted"), new TintedImageProvider);
 #ifdef ENGINE_UPDATES
     // Exists from the start, because it may look for a new version once a day.
-    engine.singletonInstance<StockfishVersions *>("SchachAnalyse", "StockfishVersions");
+    engine.singletonInstance<StockfishVersions *>("OwlMate", "StockfishVersions");
 #endif
-    engine.loadFromModule("SchachAnalyse", "Main");
-    new FileOpenListener(engine.singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader"));
+    engine.loadFromModule("OwlMate", "Main");
+    new FileOpenListener(engine.singletonInstance<GameLoader *>("OwlMate", "GameLoader"));
 }
 
 void openArguments(QQmlApplicationEngine &engine, const QStringList &arguments)
@@ -57,6 +57,6 @@ void openArguments(QQmlApplicationEngine &engine, const QStringList &arguments)
         return;
     // Some programs pass an address instead of a path.
     const bool isAddress = file->startsWith(QStringLiteral("file://"), Qt::CaseInsensitive);
-    engine.singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader")
+    engine.singletonInstance<GameLoader *>("OwlMate", "GameLoader")
         ->loadFile(isAddress ? QUrl(*file) : QUrl::fromLocalFile(QFileInfo(*file).absoluteFilePath()));
 }

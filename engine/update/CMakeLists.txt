@@ -25,7 +25,7 @@ target_include_directories(miniz SYSTEM PUBLIC "${MINIZ_DIR}")
 target_compile_definitions(miniz PUBLIC
   MINIZ_NO_DEFLATE_APIS MINIZ_NO_STDIO MINIZ_NO_TIME MINIZ_NO_ZLIB_COMPATIBLE_NAMES)
 
-qt_add_library(SchachAnalyseEngineUpdate STATIC
+qt_add_library(OwlMateEngineUpdate STATIC
   archive.cpp
   archive.h
   engine_trial.cpp
@@ -51,4 +51,4 @@ qt_add_library(SchachAnalyseEngineUpdate STATIC
   zip_archive.cpp
   zip_archive.h
 )
-target_link_libraries(SchachAnalyseEngineUpdate PUBLIC SchachAnalyseEngine Qt6::Network PRIVATE miniz)
+target_link_libraries(OwlMateEngineUpdate PUBLIC OwlMateEngine Qt6::Network PRIVATE miniz)

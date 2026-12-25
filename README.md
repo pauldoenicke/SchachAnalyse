@@ -1,4 +1,4 @@
-# SchachAnalyse
+# OwlMate
 
 A native chess analysis app built with Qt 6, C++20 and QML. One code base for Linux, Windows, macOS, Android, iOS and the browser.
 
@@ -50,7 +50,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-On Linux the app is then at `build/app/SchachAnalyse`.
+On Linux the app is then at `build/app/OwlMate`.
 
 ## Documentation
 
@@ -62,4 +62,4 @@ On Linux the app is then at `build/app/SchachAnalyse`.
 
 [GPL-3.0-or-later](LICENSE). License texts of all bundled components are in [licenses/](licenses).
 
-SchachAnalyse is not affiliated with Chess.com.
+OwlMate is not affiliated with Chess.com.

@@ -31,8 +31,8 @@ QString megabytes(qint64 bytes)
 
 StockfishVersions *StockfishVersions::create(QQmlEngine *engine, QJSEngine *)
 {
-    return new StockfishVersions(engine->singletonInstance<AnalysisSettings *>("SchachAnalyse", "AnalysisSettings"),
-                                 engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"));
+    return new StockfishVersions(engine->singletonInstance<AnalysisSettings *>("OwlMate", "AnalysisSettings"),
+                                 engine->singletonInstance<GameAnalysis *>("OwlMate", "GameAnalysis"));
 }
 
 StockfishVersions::StockfishVersions(AnalysisSettings *settings, GameAnalysis *analysis, QObject *parent)
@@ -119,7 +119,7 @@ void StockfishVersions::setSource(const UpdateSettings &source)
     });
     connect(updater_.get(), &EngineUpdater::removalFailed, this, [this](const QString &version) {
         refresh();
-        setState(Failed, tr("Stockfish %1 lässt sich nicht entfernen. Schließe andere Fenster von SchachAnalyse und versuche es noch "
+        setState(Failed, tr("Stockfish %1 lässt sich nicht entfernen. Schließe andere Fenster von OwlMate und versuche es noch "
                             "einmal.").arg(version));
     });
     connect(updater_.get(), &EngineUpdater::failed, this, &StockfishVersions::handleFailure);
@@ -139,7 +139,7 @@ QString StockfishVersions::downloadedSize() const
 QString StockfishVersions::text() const
 {
     switch (state_) {
-    case Checking: return tr("SchachAnalyse sucht auf GitHub nach neuen Versionen.");
+    case Checking: return tr("OwlMate sucht auf GitHub nach neuen Versionen.");
     case Downloading:
         return tr("Stockfish %1 wird geladen, %2 von %3 MB.").arg(offer_.version, megabytes(downloaded_), megabytes(offer_.size));
     case Verifying: return tr("Stockfish %1 wird geprüft und entpackt.").arg(offer_.version);
@@ -154,7 +154,7 @@ QString StockfishVersions::text() const
         return started.isEmpty() ? tr("Stockfish %1 ist verfügbar.").arg(offer_.version)
                                  : tr("Stockfish %1 ist verfügbar. %2 von %3 sind schon geladen.").arg(offer_.version, started, offeredSize());
     }
-    return lastCheck_.isValid() ? tr("Du hast die neueste Version.") : tr("SchachAnalyse hat noch nicht nach neuen Versionen gesucht.");
+    return lastCheck_.isValid() ? tr("Du hast die neueste Version.") : tr("OwlMate hat noch nicht nach neuen Versionen gesucht.");
 }
 
 double StockfishVersions::progress() const

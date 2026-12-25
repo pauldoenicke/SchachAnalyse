@@ -11,7 +11,7 @@ DirectGuest::DirectGuest(const DirectRoomSettings &settings, const QByteArray &s
     : secret_(secret), pairing_(settings.createLink(connections::Side::Guest), texts_, settings.limits)
 {
     connect(&texts_, &connections::TextGuestExchange::answerReady, this, [this](const QString &text) {
-        answer_ = tr("Hier ist meine Antwort auf deine Einladung. Kopiere diese ganze Nachricht und füge sie in SchachAnalyse in deinem Raum ein:")
+        answer_ = tr("Hier ist meine Antwort auf deine Einladung. Kopiere diese ganze Nachricht und füge sie in OwlMate in deinem Raum ein:")
             + QStringLiteral("\n\n") + text;
         emit changed();
     });

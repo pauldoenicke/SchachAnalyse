@@ -62,7 +62,7 @@ public:
     QQuickWindow *window() { return window_; }
 
     template<typename T>
-    T *singleton(const char *name) { return engine_.singletonInstance<T *>("SchachAnalyse", name); }
+    T *singleton(const char *name) { return engine_.singletonInstance<T *>("OwlMate", name); }
     GameSession *session() { return singleton<GameSession>("GameSession"); }
     GameLoader *loader() { return singleton<GameLoader>("GameLoader"); }
     PlayerSearch *search() { return singleton<PlayerSearch>("PlayerSearch"); }

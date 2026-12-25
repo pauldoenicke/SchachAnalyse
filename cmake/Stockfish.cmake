@@ -87,7 +87,7 @@ stockfish_fetch(
 set(official "${dir}/stockfish/${name}${suffix}")
 
 # Same location relative to the app as later in the package.
-set(STOCKFISH_PROGRAM "${PROJECT_BINARY_DIR}/libexec/schachanalyse/stockfish${suffix}")
+set(STOCKFISH_PROGRAM "${PROJECT_BINARY_DIR}/libexec/owlmate/stockfish${suffix}")
 get_filename_component(dir_of_program "${STOCKFISH_PROGRAM}" DIRECTORY)
 file(MAKE_DIRECTORY "${dir_of_program}")
 file(CREATE_LINK "${official}" "${STOCKFISH_PROGRAM}" COPY_ON_ERROR)

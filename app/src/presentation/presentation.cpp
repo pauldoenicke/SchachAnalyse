@@ -52,9 +52,9 @@ Presentation::Presentation(FriendGame *friendGame, GameSession *session, GameAna
 
 Presentation *Presentation::create(QQmlEngine *engine, QJSEngine *)
 {
-    return new Presentation(engine->singletonInstance<FriendGame *>("SchachAnalyse", "FriendGame"),
-                            engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"),
-                            engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"));
+    return new Presentation(engine->singletonInstance<FriendGame *>("OwlMate", "FriendGame"),
+                            engine->singletonInstance<GameSession *>("OwlMate", "GameSession"),
+                            engine->singletonInstance<GameAnalysis *>("OwlMate", "GameAnalysis"));
 }
 
 room::Participant *Presentation::participant() const

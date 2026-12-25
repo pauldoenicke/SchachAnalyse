@@ -19,7 +19,7 @@ DirectHost::DirectHost(const DirectRoomSettings &settings, const room::RoomTerms
       }))
 {
     connect(&texts_, &connections::TextHostExchange::invitationReady, this, [this](const QString &text) {
-        setInvitation(tr("Ich lade dich zu einer Schachpartie ein. Kopiere diese ganze Nachricht und füge sie in SchachAnalyse unter „Mit Freund“ ein:")
+        setInvitation(tr("Ich lade dich zu einer Schachpartie ein. Kopiere diese ganze Nachricht und füge sie in OwlMate unter „Mit Freund“ ein:")
                       + QStringLiteral("\n\n") + text);
     });
     connect(&pairing_, &connections::HostPairing::failed, this, [this](connections::PairingProblem problem) {
@@ -49,7 +49,7 @@ QList<RoomStep> DirectHost::steps(bool) const
     return {
         {RoomStep::PassOn, tr("Kopiere die Einladung und schicke sie deinem Freund, zum Beispiel mit einem Messenger."),
          tr("Einladung"), tr("Einladung kopieren")},
-        {RoomStep::Read, tr("Dein Freund öffnet in SchachAnalyse „Mit Freund“, fügt sie ein und schickt dir seine Antwort.")},
+        {RoomStep::Read, tr("Dein Freund öffnet in OwlMate „Mit Freund“, fügt sie ein und schickt dir seine Antwort.")},
         {RoomStep::Enter, tr("Füge seine Antwort hier ein. Dann verbinden sich eure Apps von selbst."),
          tr("Nachricht mit der Antwort hier einfügen")},
     };

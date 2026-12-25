@@ -2,7 +2,7 @@
 foreach(name IN ITEMS appearance board files layout load menu moves search themes unsaved unsaved_games window)
   set(test tst_${name})
   qt_add_executable(${test} ${test}.cpp app_window.h)
-  target_link_libraries(${test} PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
+  target_link_libraries(${test} PRIVATE OwlMateUi OwlMateUiplugin Qt6::Test)
   add_test(NAME app.${name} COMMAND ${test})
   # Software renderer, because the GitHub machines have no graphics card.
   set_tests_properties(app.${name} PROPERTIES
@@ -13,8 +13,8 @@ endforeach()
 # Many windows
 set_tests_properties(app.files app.search PROPERTIES TIMEOUT 180)
 # Starts the program itself
-target_compile_definitions(tst_files PRIVATE APP_PROGRAM="$<TARGET_FILE:SchachAnalyse>")
-add_dependencies(tst_files SchachAnalyse)
+target_compile_definitions(tst_files PRIVATE APP_PROGRAM="$<TARGET_FILE:OwlMate>")
+add_dependencies(tst_files OwlMate)
 # With the list of file types that Qt uses on Windows and macOS
 add_test(NAME app.files_own_types COMMAND tst_files suitableThingsCanBeDropped otherThingsAreRefused)
 set_tests_properties(app.files_own_types PROPERTIES
@@ -43,7 +43,7 @@ qt_add_executable(screenshots EXCLUDE_FROM_ALL screenshots.cpp analysis_screensh
   stockfish_screenshots.cpp stockfish_screenshots.h friend/friend_screenshots.cpp friend/friend_screenshots.h
   friend/presentation_screenshots.cpp friend/presentation_screenshots.h
   album.h app_window.h engine_program.h fake_chesscom.h)
-target_link_libraries(screenshots PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
+target_link_libraries(screenshots PRIVATE OwlMateUi OwlMateUiplugin Qt6::Test)
 target_compile_definitions(screenshots PRIVATE TEST_ENGINE="$<TARGET_FILE:test_engine>")
 target_include_directories(screenshots PRIVATE .)
 add_dependencies(screenshots test_engine)

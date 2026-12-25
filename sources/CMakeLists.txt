@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-qt_add_library(SchachAnalyseSources STATIC
+qt_add_library(OwlMateSources STATIC
   chesscom/archive_month.h
   chesscom/archive_parser.cpp
   chesscom/archive_parser.h
@@ -32,5 +32,5 @@ qt_add_library(SchachAnalyseSources STATIC
   search/game_search.h
   source_error.h
 )
-target_include_directories(SchachAnalyseSources PUBLIC "${PROJECT_SOURCE_DIR}")
-target_link_libraries(SchachAnalyseSources PUBLIC SchachCore Qt6::Core Qt6::Network)
+target_include_directories(OwlMateSources PUBLIC "${PROJECT_SOURCE_DIR}")
+target_link_libraries(OwlMateSources PUBLIC OwlMateCore Qt6::Core Qt6::Network)

@@ -34,8 +34,8 @@ QString cacheFile()
 
 GameAnalysis *GameAnalysis::create(QQmlEngine *engine, QJSEngine *)
 {
-    auto *session = engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession");
-    auto *settings = engine->singletonInstance<AnalysisSettings *>("SchachAnalyse", "AnalysisSettings");
+    auto *session = engine->singletonInstance<GameSession *>("OwlMate", "GameSession");
+    auto *settings = engine->singletonInstance<AnalysisSettings *>("OwlMate", "AnalysisSettings");
     auto *analyzers = new AnalyzerPool([settings] { return settings->createEngine(); }, AnalysisCache(cacheFile(), kCacheBytes));
     auto *analysis = new GameAnalysis(session, settings, analyzers);
     analyzers->setParent(analysis);

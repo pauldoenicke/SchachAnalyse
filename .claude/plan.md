@@ -42,7 +42,7 @@ The app is under GPL-3.0-or-later and can therefore become open source. Checked 
 | MSVC runtime | proprietary | do not use, Windows is built with MinGW |
 | Icons and pieces | own work, GPL-3.0-or-later | – |
 
-- Every work package that introduces a component includes its license text immediately, so Qt from work package 1 and Stockfish from work package 3. Packages can already be built after work package 1. Work package 12 shows all texts under „Über SchachAnalyse“ (About SchachAnalyse).
+- Every work package that introduces a component includes its license text immediately, so Qt from work package 1 and Stockfish from work package 3. Packages can already be built after work package 1. Work package 12 shows all texts under „Über OwlMate“ (About OwlMate).
 - Graphics, pieces, sounds and trademarks from Chess.com are excluded. The name Chess.com appears only descriptively, for example at the import.
 - CI searches every PR including its history for credentials with gitleaks.
 - Before switching to public: check the history again, turn on secret scanning and push protection in GitHub.
@@ -93,7 +93,7 @@ The phone versions are the same Qt app with the same QML. The layout follows L3 
 
 **iPhone and iPad**
 
-- **Build:** Qt 6.12.1 for iOS, from iOS 18, on a macOS runner from GitHub with `xcodebuild` and `CODE_SIGNING_ALLOWED=NO`. The result is an **unsigned `.ipa`** (ZIP with `Payload/SchachAnalyse.app`) on the GitHub release. An Apple certificate never goes into the repo or the CI.
+- **Build:** Qt 6.12.1 for iOS, from iOS 18, on a macOS runner from GitHub with `xcodebuild` and `CODE_SIGNING_ALLOWED=NO`. The result is an **unsigned `.ipa`** (ZIP with `Payload/OwlMate.app`) on the GitHub release. An Apple certificate never goes into the repo or the CI.
 - **Installation:** The user signs the `.ipa` at installation with their own Apple ID, with a sideload tool or Xcode. With a free Apple ID, the app expires after seven days and has to be renewed, at most three such apps are allowed per device. With a paid developer account it lasts about a year. Work package 1 chooses a maintained tool that also runs under Linux, and proves that the unsigned `.ipa` can be installed with it. Work package 13 describes the way in the README.
 - **Engine:** iOS allows no processes of our own, `QProcess` does not exist there, and neither does an official Stockfish for iOS. Stockfish 19 is therefore built as a library into the app from the source code of `sf_19` and runs in a thread of its own. Work package 3 uses the class `Engine` from `engine.h` with its callbacks for this, not `main.cpp` or the UCI loop. FEN and options are checked beforehand and hash stays small, because on some errors Stockfish ends the whole process and with it the app. New versions come only with an app release.
 - **Permissions:** only functions that a free Apple ID can sign, so no push notifications.
@@ -344,5 +344,5 @@ Todo, implementation after the decisions:
 - Work package 1 adds a job for Android in `build.yml`. For the release, the APK is signed with the user's key, otherwise only with a debug signature. `release.yml` must pass the secrets on to `build.yml` explicitly. On the runners, NDK 27 and JDK 17 are preset, so choose r30 and 21 deliberately.
 - Work package 1 also adds a job for iOS on `macos-26-intel`, which builds an unsigned `.ipa`. `install-qt-action@v4` cannot yet load Qt 6.12 for iOS, because the archives have been split anew. Until aqtinstall has a new release, choose `arch: ios_device` and pin `aqtsource` to the commit `8e4ea78` of `miurahr/aqtinstall`.
 - **Costs** (as of 2026-12-25): In a public repo, the standard runners are free, macOS included, larger runners are not. With a private repo, macOS costs $0.062 per minute and GitHub Free includes $12 a month, about 190 macOS minutes. Artifact storage is limited to 500 MB on GitHub Free, and the documentation names no exception for public repos, so `release.yml` deletes the artifacts of its run after publishing and test packages expire after three days. Package builds still start only by hand.
-- App identifier on all systems: `io.github.pauldoenicke.schachanalyse`. Do not change it after the first release.
+- App identifier on all systems: `io.github.pauldoenicke.owlmate`. Do not change it after the first release.
 - With the app packages, `build.yml` expects: test cases in CTest, `CPACK_GENERATOR` for DMG, AppImage and EXE, and an install rule for the browser.

@@ -1,6 +1,6 @@
 # Architecture
 
-SchachAnalyse is one native Qt application. All platforms share the C++ code and the QML user interface.
+OwlMate is one native Qt application. All platforms share the C++ code and the QML user interface.
 
 ## Modules
 
@@ -21,37 +21,37 @@ SchachAnalyse is one native Qt application. All platforms share the C++ code and
 
 ```mermaid
 flowchart LR
-  main[main.cpp] --> ui[SchachAnalyseUi]
-  engineTests[tests/engine] --> engine[SchachAnalyseEngine]
-  sourcesTests[tests/sources] --> sources[SchachAnalyseSources]
+  main[main.cpp] --> ui[OwlMateUi]
+  engineTests[tests/engine] --> engine[OwlMateEngine]
+  sourcesTests[tests/sources] --> sources[OwlMateSources]
   sources --> core
   sources --> network[Qt Network]
-  roomTests[tests/room] --> room[SchachAnalyseRoom]
+  roomTests[tests/room] --> room[OwlMateRoom]
   room --> core
   room --> qtCore
-  connectionsTests[tests/connections] --> connections[SchachAnalyseConnections]
+  connectionsTests[tests/connections] --> connections[OwlMateConnections]
   connections --> room
   connections --> network
   connections -. not in the browser .-> webrtc[libdatachannel]
   ui --> sources
   ui --> connections
   engine --> qtCore[Qt Core]
-  ui -. desktop .-> update[SchachAnalyseEngineUpdate]
+  ui -. desktop .-> update[OwlMateEngineUpdate]
   update --> engine
   update --> network
   tests[tests/app] --> ui
   ui --> qt[Qt Quick, Qt Svg]
   ui --> core
   ui --> engine
-  coreTests[tests/core] --> core[SchachCore]
+  coreTests[tests/core] --> core[OwlMateCore]
   core --> chess[chess-library]
 ```
 
-`SchachAnalyseUi` is a static library with the QML module `SchachAnalyse`. The executable only adds `main()`. Because of this, the tests load exactly the same window as the app.
+`OwlMateUi` is a static library with the QML module `OwlMate`. The executable only adds `main()`. Because of this, the tests load exactly the same window as the app.
 
 ### User interface
 
-`app/src/` calculates, `app/qml/` displays. Both have one folder per topic, for example `board/`, `load/` and `settings/`. QML reaches the C++ side through singletons of the module `SchachAnalyse`:
+`app/src/` calculates, `app/qml/` displays. Both have one folder per topic, for example `board/`, `load/` and `settings/`. QML reaches the C++ side through singletons of the module `OwlMate`:
 
 | Singleton | Responsible for |
 |---|---|
@@ -239,7 +239,7 @@ One thing still assumes that the host runs in the app of the creator: after a re
 
 ### Chess logic
 
-`SchachCore` is a static library in the namespace `core`. Code includes its headers as `core/<folder>/<file>.h`.
+`OwlMateCore` is a static library in the namespace `core`. Code includes its headers as `core/<folder>/<file>.h`.
 
 - **Position:** `Position` is immutable and always valid. It can only come from the starting position, from `readFen()` or from a legal move.
 - **Game:** `Game` is a tree of moves. The main line holds the played moves, all other moves are analysis. `Game::isFinished()` only considers the result and the played moves. A game without a result is finished as well if its header `Termination` is `abandoned`.
@@ -426,7 +426,7 @@ The app only knows the interface `Engine`. Positions are passed as FEN plus move
 
 | Platform | Location of Stockfish in the package |
 |---|---|
-| Linux, Windows | `libexec/schachanalyse/` |
+| Linux, Windows | `libexec/owlmate/` |
 | macOS | `Contents/Resources/stockfish`, because signing it again would break the Intel half |
 | Android | `lib/arm64-v8a/libstockfish.so`, extracted during installation |
 | iOS | Part of the app, the network is a file in the bundle |
@@ -441,7 +441,7 @@ The desktop app finds newer versions of Stockfish and installs them. Phones only
 | Part | Responsible for |
 |---|---|
 | `engine/uci/installed_engines.*` | Folder of the added versions: `<data of the app>/stockfish/<version>/` with program and license text |
-| `engine/update/` | Library `SchachAnalyseEngineUpdate`: list of releases, download, checksum, unpacking, trial |
+| `engine/update/` | Library `OwlMateEngineUpdate`: list of releases, download, checksum, unpacking, trial |
 | `app/src/stockfish/` | `StockfishVersions`: when to look, what to offer, all texts |
 | `app/qml/stockfish/` | Page with the versions, questions before a download and a removal |
 
@@ -507,7 +507,7 @@ flowchart LR
 
 ### Rooms
 
-`room/` is the library `SchachAnalyseRoom` in the namespace `room`: a game against a friend, without network and user interface. The connections are in [`connections/`](#connections), and the app uses both for [playing against a friend](#playing-against-a-friend).
+`room/` is the library `OwlMateRoom` in the namespace `room`: a game against a friend, without network and user interface. The connections are in [`connections/`](#connections), and the app uses both for [playing against a friend](#playing-against-a-friend).
 
 One `RoomHost` holds the only valid state of a room. Both players are a `Participant`, also the one in the same app as the host. The host treats both alike, so it can move into a server without a change.
 
@@ -618,7 +618,7 @@ For a server, create the `RoomHost` there with the `RoomTerms` and the secret fr
 
 ### Connections
 
-`connections/` is the library `SchachAnalyseConnections` in the namespace `connections`. It connects two apps directly, without a server in between. Three things are separate, so that each can be replaced without the others:
+`connections/` is the library `OwlMateConnections` in the namespace `connections`. It connects two apps directly, without a server in between. Three things are separate, so that each can be replaced without the others:
 
 ```mermaid
 flowchart LR
@@ -736,7 +736,7 @@ Qt Network loads the library for https at runtime.
 | Android, iOS | The system determines the window size |
 | Browser | Single-threaded Qt for WebAssembly, loaded by `packaging/web/index.html` |
 
-The application ID is `io.github.pauldoenicke.schachanalyse` on all platforms. It must not change after the first release, because systems would treat the app as a different one.
+The application ID is `io.github.pauldoenicke.owlmate` on all platforms. It must not change after the first release, because systems would treat the app as a different one.
 
 On Android the `versionCode` is calculated from the version: major × 1,000,000 + minor × 1,000 + patch + 1.
 

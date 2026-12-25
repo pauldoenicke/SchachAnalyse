@@ -55,10 +55,10 @@ else()
   target_compile_definitions(StockfishLibrary PUBLIC USE_SSE2)
 endif()
 
-target_sources(SchachAnalyseEngine PRIVATE
+target_sources(OwlMateEngine PRIVATE
   embedded_engine.cpp
   embedded_engine.h
   stockfish_runner.cpp
   stockfish_runner.h
 )
-target_link_libraries(SchachAnalyseEngine PRIVATE StockfishLibrary)
+target_link_libraries(OwlMateEngine PRIVATE StockfishLibrary)

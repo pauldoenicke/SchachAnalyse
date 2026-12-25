@@ -440,7 +440,7 @@ void TestGameAnalysis::reportsMissingEngine()
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Analysis failed"));
     QVERIFY(setup.waitFor(GameAnalysis::Failed));
     QCOMPARE(setup.starts, 1);
-    QCOMPARE(setup.analysis.errorText(), "Stockfish fehlt in dieser Installation. Installiere SchachAnalyse neu.");
+    QCOMPARE(setup.analysis.errorText(), "Stockfish fehlt in dieser Installation. Installiere OwlMate neu.");
 }
 
 void TestGameAnalysis::lockEndsEverything()
@@ -886,7 +886,7 @@ void TestGameAnalysis::worksInQml()
     QQmlComponent component(&engine);
     component.setData(R"(
         import QtQml
-        import SchachAnalyse
+        import OwlMate
         QtObject {
             property int state: GameAnalysis.state
             property bool idle: GameAnalysis.state === GameAnalysis.Idle

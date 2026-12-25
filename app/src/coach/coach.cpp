@@ -25,8 +25,8 @@ QStringList uciOf(const std::vector<core::Move> &moves)
 
 Coach *Coach::create(QQmlEngine *engine, QJSEngine *)
 {
-    const auto *session = engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession");
-    auto *analysis = engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis");
+    const auto *session = engine->singletonInstance<GameSession *>("OwlMate", "GameSession");
+    auto *analysis = engine->singletonInstance<GameAnalysis *>("OwlMate", "GameAnalysis");
     return new Coach(session, analysis, [analysis] { return analysis->moves()->evaluations(); });
 }
 

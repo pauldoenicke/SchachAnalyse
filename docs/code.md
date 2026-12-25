@@ -96,7 +96,7 @@
 Loading a game from another source:
 
 ```cpp
-auto *session = engine.singletonInstance<GameSession *>("SchachAnalyse", "GameSession");
+auto *session = engine.singletonInstance<GameSession *>("OwlMate", "GameSession");
 session->setGame(game, file); // core::Game, shows its start, asks first if unsaved moves would be lost. GameFile only for local files
 ```
 

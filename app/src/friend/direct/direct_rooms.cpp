@@ -20,7 +20,7 @@ RoomWays directRooms(const DirectRoomSettings &settings)
             return std::make_unique<DirectGuest>(settings, secret);
         },
         .invitationLabel = [] { return QCoreApplication::translate("DirectRooms", "Nachricht mit der Einladung hier einfügen"); },
-        .settings = QUrl(QStringLiteral("qrc:/qt/qml/SchachAnalyse/qml/friend/DirectSettings.qml")),
+        .settings = QUrl(QStringLiteral("qrc:/qt/qml/OwlMate/qml/friend/DirectSettings.qml")),
         .recognizes = [](const QString &text) {
             const auto offer = connections::readOfferText(text);
             const auto *problem = std::get_if<connections::TextProblem>(&offer);

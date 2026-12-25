@@ -162,7 +162,7 @@ void TestFiles::everyWayOpensAFile()
         QCOMPARE(app_->session()->white().name, "Zoë");
         QCOMPARE(app_->window()->property("view").toString(), "analysis");
         QCOMPARE(app_->session()->file().url, url);
-        QCOMPARE(app_->window()->title(), QFileInfo(name).fileName() + " – SchachAnalyse");
+        QCOMPARE(app_->window()->title(), QFileInfo(name).fileName() + " – OwlMate");
         QVERIFY(recent()->names().constFirst().startsWith(QFileInfo(name).fileName()));
     }
 }
@@ -471,10 +471,10 @@ void TestFiles::savesIntoItsOwnFile()
     app_->loadFile(url);
     app_->session()->goTo(1);
     app_->drag("c7", "c5");
-    QCOMPARE(app_->window()->title(), "a.pgn (geändert) – SchachAnalyse");
+    QCOMPARE(app_->window()->title(), "a.pgn (geändert) – OwlMate");
     QTest::keyClick(app_->window(), Qt::Key_S, Qt::ControlModifier);
     QVERIFY(contentOf(url).contains("c5"));
-    QCOMPARE(app_->window()->title(), "a.pgn – SchachAnalyse");
+    QCOMPARE(app_->window()->title(), "a.pgn – OwlMate");
     QCOMPARE(QGuiApplication::topLevelWindows().size(), 1); // no dialog
 
     // Another name is used from then on.
@@ -486,7 +486,7 @@ void TestFiles::savesIntoItsOwnFile()
     QTRY_VERIFY(QGuiApplication::topLevelWindows().size() > 1);
 
     app_->startOver();
-    QCOMPARE(app_->window()->title(), "SchachAnalyse");
+    QCOMPARE(app_->window()->title(), "OwlMate");
     QVERIFY(app_->session()->file().url.isEmpty());
 }
 
@@ -495,7 +495,7 @@ void TestFiles::savesOtherFilesOnlyUnderAnotherName_data()
     QTest::addColumn<QString>("name");
     QTest::addColumn<QByteArray>("content");
     QTest::addColumn<QString>("reason");
-    const QString details = "enthält Angaben, die SchachAnalyse nicht speichern kann";
+    const QString details = "enthält Angaben, die OwlMate nicht speichern kann";
     const QString encoding = "ältere Zeichenkodierung";
     QTest::newRow("several games") << "a.pgn" << QByteArray("1. e4 *\n\n1. d4 *") << "mehrere Partien";
     QTest::newRow("partly unreadable") << "a.pgn" << QByteArray("1. e4 e5 (1... Ke6) 2. Nf3 *") << "nicht vollständig lesbar";

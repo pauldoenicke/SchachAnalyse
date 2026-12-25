@@ -106,7 +106,7 @@ An independent agent without prior knowledge reviewed both branches on 2026-12-2
 ## Starting prompt for a new session
 
 ```text
-You are taking over SchachAnalyse. First read .claude/CLAUDE.md, .claude/handover.md, .claude/handover.local.md, .claude/plan.md and .claude/ui-rules.md.
+You are taking over OwlMate. First read .claude/CLAUDE.md, .claude/handover.md, .claude/handover.local.md, .claude/plan.md and .claude/ui-rules.md.
 
 Work through the list "Open topics" in .claude/handover.md in order. First check which of them are already done. Keep going on your own until you need something from me.
 

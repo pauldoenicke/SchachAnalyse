@@ -74,9 +74,9 @@ FriendGame::FriendGame(GameSession *session, GameAnalysis *analysis, FriendGameA
 
 FriendGame *FriendGame::create(QQmlEngine *engine, QJSEngine *)
 {
-    return new FriendGame(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"),
-                          engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"),
-                          engine->singletonInstance<FriendGameArchive *>("SchachAnalyse", "FriendGameArchive"));
+    return new FriendGame(engine->singletonInstance<GameSession *>("OwlMate", "GameSession"),
+                          engine->singletonInstance<GameAnalysis *>("OwlMate", "GameAnalysis"),
+                          engine->singletonInstance<FriendGameArchive *>("OwlMate", "FriendGameArchive"));
 }
 
 void FriendGame::start(RoomWays ways)

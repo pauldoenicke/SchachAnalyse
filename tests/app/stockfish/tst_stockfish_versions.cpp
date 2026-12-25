@@ -116,7 +116,7 @@ void TestStockfishVersions::cleanup()
 
 void TestStockfishVersions::asksOnceBeforeLookingAutomatically()
 {
-    const QString question = "Soll SchachAnalyse einmal am Tag nach neuen Versionen suchen?";
+    const QString question = "Soll OwlMate einmal am Tag nach neuen Versionen suchen?";
     github_->addStockfish("20");
     QVERIFY(app_->versions()->asksForChecks());
     app_->versions()->checkIfDue();
@@ -648,7 +648,7 @@ void TestStockfishVersions::fallsBackIfAVersionBreaks()
     QVERIFY(!app_->analysis()->isOutdated());
     app_->window()->grabWindow();
     const QString notice = app_->settings()->notice();
-    QVERIFY(notice.startsWith("Stockfish 20 lässt sich nicht mehr starten. SchachAnalyse verwendet jetzt das mitgelieferte Stockfish 19."));
+    QVERIFY(notice.startsWith("Stockfish 20 lässt sich nicht mehr starten. OwlMate verwendet jetzt das mitgelieferte Stockfish 19."));
     QVERIFY(app_->itemWithText(notice));
     QVERIFY(app_->press("Meldung schließen"));
     QVERIFY(!app_->itemWithText(notice));

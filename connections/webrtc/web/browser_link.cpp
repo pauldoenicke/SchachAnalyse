@@ -19,9 +19,9 @@ void handleLinkEvent(quintptr link, std::string event, emscripten::val data)
 
 } // namespace
 
-EMSCRIPTEN_BINDINGS(schachanalyse_browser_link)
+EMSCRIPTEN_BINDINGS(owlmate_browser_link)
 {
-    emscripten::function("schachanalyseLinkEvent", &handleLinkEvent);
+    emscripten::function("owlmateLinkEvent", &handleLinkEvent);
 }
 
 namespace connections {
@@ -37,9 +37,9 @@ BrowserLink::BrowserLink(Side side, const WebRtcSettings &settings) : m_side(sid
     options.set("gathering", double(settings.gathering.count()));
     options.set("channel", kDataChannelId);
     options.set("largestBacklog", kLargestBacklog);
-    const val onEvent = val::module_property("schachanalyseLinkEvent")
+    const val onEvent = val::module_property("owlmateLinkEvent")
                             .call<val>("bind", val::undefined(), reinterpret_cast<quintptr>(this));
-    m_link = val::module_property("schachanalyseCreateLink")(options, onEvent);
+    m_link = val::module_property("owlmateCreateLink")(options, onEvent);
 }
 
 BrowserLink::~BrowserLink()

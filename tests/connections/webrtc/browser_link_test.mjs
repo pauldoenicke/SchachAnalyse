@@ -45,7 +45,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 const events = [];
 const settings = { isHost: true, stun: "", gathering: 1000, channel: 0, largestBacklog: 100 };
-const link = Module.schachanalyseCreateLink(settings, (event) => {
+const link = Module.owlmateCreateLink(settings, (event) => {
   events.push(event);
   if (event === "closed")
     link.start(); // as HostPairing does

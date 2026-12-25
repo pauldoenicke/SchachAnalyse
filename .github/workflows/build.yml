@@ -151,7 +151,7 @@ jobs:
           assert rpath == "$ORIGIN", f"RUNPATH of libssl: {rpath}"
           PYTHON
 
-          env -u LD_LIBRARY_PATH "$contents/libexec/schachanalyse/stockfish" go depth 5 | grep bestmove
+          env -u LD_LIBRARY_PATH "$contents/libexec/owlmate/stockfish" go depth 5 | grep bestmove
 
           # Start without the Qt environment. System libraries stay visible.
           # The plugin for starting without a screen is not part of the package.
@@ -165,7 +165,7 @@ jobs:
         if: matrix.name == 'windows'
         shell: pwsh
         run: |
-          $folder = "$env:RUNNER_TEMP\SchachAnalyse"
+          $folder = "$env:RUNNER_TEMP\OwlMate"
           $installer = (Get-Item dist\*.exe).FullName
           $setup = Start-Process $installer -Wait -PassThru -ArgumentList `
             '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$folder`""
@@ -182,9 +182,9 @@ jobs:
           # Start without Qt and the compiler of the build machine.
           Remove-Item Env:QT_*, Env:QML* -ErrorAction SilentlyContinue
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          $move = & "$folder\libexec\schachanalyse\stockfish.exe" go depth 5 | Select-String bestmove
+          $move = & "$folder\libexec\owlmate\stockfish.exe" go depth 5 | Select-String bestmove
           if (-not $move) { throw 'Stockfish from the package does not work.' }
-          $app = Start-Process "$folder\bin\SchachAnalyse.exe" -PassThru
+          $app = Start-Process "$folder\bin\OwlMate.exe" -PassThru
           if ($app.WaitForExit(10000)) { throw "The app exited immediately with $($app.ExitCode)." }
 
           $modules = Get-Process -Id $app.Id -Module |
@@ -200,8 +200,8 @@ jobs:
         if: matrix.name == 'macos'
         run: |
           hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" dist/*.dmg
-          app="$RUNNER_TEMP/dmg/SchachAnalyse.app"
-          lipo "$app/Contents/MacOS/SchachAnalyse" -verify_arch x86_64 arm64
+          app="$RUNNER_TEMP/dmg/OwlMate.app"
+          lipo "$app/Contents/MacOS/OwlMate" -verify_arch x86_64 arm64
           codesign --verify --deep --strict "$app"
 
           # This Intel machine cannot run the part for Apple chips. They start nothing without a valid signature, a
@@ -215,7 +215,7 @@ jobs:
 
           # A changed signature would break the Intel slice, see packaging/macos/package.cmake.
           engine="$app/Contents/Resources/stockfish"
-          cmp "$engine" build/libexec/schachanalyse/stockfish
+          cmp "$engine" build/libexec/owlmate/stockfish
           "$engine" go depth 5 | grep bestmove
           hdiutil detach "$RUNNER_TEMP/dmg"
       - uses: actions/upload-artifact@v7
@@ -272,7 +272,7 @@ jobs:
             (echo "go depth 5"; sleep 5) | node "web/stockfish/$variant/stockfish.js" | grep bestmove
           done
           mkdir dist
-          (cd web && zip -qr "../dist/SchachAnalyse-$APP_VERSION-web.zip" .)
+          (cd web && zip -qr "../dist/OwlMate-$APP_VERSION-web.zip" .)
       - uses: actions/upload-artifact@v7
         with:
           name: package-web
@@ -334,12 +334,12 @@ jobs:
       - name: Package
         run: |
           mkdir dist
-          apk="dist/SchachAnalyse-$APP_VERSION-android-arm64.apk"
-          cp build/app/android-build/SchachAnalyse.apk "$apk"
+          apk="dist/OwlMate-$APP_VERSION-android-arm64.apk"
+          cp build/app/android-build/OwlMate.apk "$apk"
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)
           "$tools/apksigner" verify "$apk"
 
-          unzip -p "$apk" lib/arm64-v8a/libstockfish.so | cmp - build/libexec/schachanalyse/stockfish
+          unzip -p "$apk" lib/arm64-v8a/libstockfish.so | cmp - build/libexec/owlmate/stockfish
           unzip -l "$apk" lib/arm64-v8a/libcrypto_3.so lib/arm64-v8a/libssl_3.so
           # Android could not start a program that stays inside the APK.
           if "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" |
@@ -371,13 +371,13 @@ jobs:
       - name: Build without a signature
         run: |
           # CMake calls xcodebuild and passes on everything after "--".
-          cmake --build build --config Release --target SchachAnalyse -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
+          cmake --build build --config Release --target OwlMate -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
       - name: Package
         run: |
           mkdir -p dist ipa/Payload
-          cp -R build/app/Release-iphoneos/SchachAnalyse.app ipa/Payload/
-          cmp ipa/Payload/SchachAnalyse.app/nn-*.nnue build/stockfish/*/nn-*.nnue
-          (cd ipa && zip -qry "../dist/SchachAnalyse-$APP_VERSION-ios-unsigniert.ipa" Payload)
+          cp -R build/app/Release-iphoneos/OwlMate.app ipa/Payload/
+          cmp ipa/Payload/OwlMate.app/nn-*.nnue build/stockfish/*/nn-*.nnue
+          (cd ipa && zip -qry "../dist/OwlMate-$APP_VERSION-ios-unsigniert.ipa" Payload)
       - uses: actions/upload-artifact@v7
         with:
           name: package-ios
