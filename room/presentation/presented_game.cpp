@@ -38,7 +38,7 @@ QString text(const core::Game &game, const char *header)
     const std::string_view value = game.header(header);
     QString text;
     for (const char32_t character : QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size())).toUcs4()) {
-        if (isInvisible(character))
+        if (character == 0xFFFD || isInvisible(character)) // also what was left of a broken encoding
             continue;
         const QString part = QString::fromUcs4(&character, 1);
         if (text.size() + part.size() > kLongestGameInfo)

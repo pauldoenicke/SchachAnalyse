@@ -238,6 +238,10 @@ void TestPresentationFormat::informationIsPlainText()
     const std::optional<core::Game> read = readPresentedGame(*writePresentedGame(game));
     QVERIFY(read);
     QVERIFY(presentationInfo(*read) == info);
+    // Damaged text, for example from another encoding
+    game.setHeader("White", "Anna \xEF\xBF\xBD Beispiel");
+    QVERIFY(isValid(presentationInfo(game)));
+    QCOMPARE(presentationInfo(game).white, QStringLiteral("Anna  Beispiel"));
 }
 
 void TestPresentationFormat::refusesPresentedGames_data()
