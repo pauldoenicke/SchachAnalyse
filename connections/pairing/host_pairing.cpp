@@ -65,6 +65,13 @@ void HostPairing::invite()
         m_link->start();
 }
 
+void HostPairing::wakeUp()
+{
+    if (m_networkRetry.isActive())
+        m_networkRetry.start(0);
+    m_link->wakeUp();
+}
+
 void HostPairing::open()
 {
     m_connecting.stop();

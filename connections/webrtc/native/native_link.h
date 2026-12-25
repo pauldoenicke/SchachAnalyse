@@ -35,6 +35,7 @@ public:
     void setRemote(const PeerDescription &remote) override;
     void send(const QByteArray &message) override;
     void close() override;
+    void wakeUp() override;
 
 private:
     void beginAttempt();

@@ -87,6 +87,14 @@ void NativeLink::close()
     endAttempt();
 }
 
+void NativeLink::wakeUp()
+{
+    if (m_isOpen || (!m_peer && !m_retry.isActive()))
+        return;
+    endAttempt();
+    retryLater();
+}
+
 void NativeLink::setRemote(const PeerDescription &remote)
 {
     if (m_remote == remote)

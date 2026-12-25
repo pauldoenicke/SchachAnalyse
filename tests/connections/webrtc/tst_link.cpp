@@ -160,6 +160,31 @@ private slots:
         }
     }
 
+    // As if the sockets were gone: the search begins again, and the descriptions stay valid.
+    void searchBeginsAgainAfterSleep()
+    {
+        Pair pair;
+        pair.host.describe();
+        pair.host.link->wakeUp();
+        const PeerDescription host = *pair.host.description;
+        pair.guest.link->setRemote(host);
+        const PeerDescription guest = pair.guest.describe();
+        pair.guest.link->wakeUp();
+        pair.host.link->setRemote(guest);
+        pair.host.link->wakeUp();
+        QTRY_VERIFY_WITH_TIMEOUT(pair.host.opened == 1 && pair.guest.opened == 1, 30s);
+        QCOMPARE(pair.host.descriptions, 1);
+        // An open connection stays, and a closed link stays closed.
+        pair.host.link->wakeUp();
+        pair.guest.link->send("still there");
+        QTRY_COMPARE_WITH_TIMEOUT(pair.host.received, QByteArrayList{"still there"}, 10s);
+        pair.guest.link->close();
+        pair.guest.link->wakeUp();
+        QTRY_COMPARE_WITH_TIMEOUT(pair.host.closed, 1, 20s);
+        QTest::qWait(400);
+        QCOMPARE(pair.guest.opened, 1);
+    }
+
     void newDescriptionReplacesTheOldOne()
     {
         Pair pair;

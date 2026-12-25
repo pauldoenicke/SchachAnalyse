@@ -29,6 +29,9 @@ public:
     // Never goes back and does not depend on the clock that the user can set. Only differences have a meaning.
     virtual milliseconds now() const = 0;
     virtual std::unique_ptr<Alarm> createAlarm(std::function<void()> action) = 0;
+    // The app was stopped for a while and runs again, for example because the user has opened it. Alarms whose time has
+    // passed act as soon as possible. Without this call they come later, because the system stops timers as well.
+    virtual void wakeUp() { }
 };
 
 } // namespace room

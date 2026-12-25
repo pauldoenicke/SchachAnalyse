@@ -95,6 +95,12 @@ void RoomHost::readTime()
     }
     if (m_referee)
         m_referee->addSleep(pause);
+    // Whoever heard nothing for this long has given up the connection. Nothing else tells that to a device that has
+    // slept, and waiting for its silence would take as long again. A message proves the opposite, see receive().
+    if (pause >= kDeadLimit) {
+        for (const std::unique_ptr<Link> &link : m_links)
+            link->heardAt = m_now - kDeadLimit;
+    }
     // By now the other player has given up, and it was not their fault.
     if (isPlaying() && pause >= kAbsenceLimit)
         m_game->abandon(std::nullopt, m_now);

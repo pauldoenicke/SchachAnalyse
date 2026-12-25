@@ -48,6 +48,9 @@ public:
         m_now = std::max(m_now, end);
     }
 
+    void wakeUp() override { ++wakeUps; }
+    int wakeUps = 0;
+
     // The device sleeps: time goes on, but nothing happens until the next advance().
     void sleep(milliseconds duration) { m_now += duration; }
 
@@ -97,7 +100,7 @@ public:
     }
 
     void fallAsleep() { m_isAsleep = true; }
-    void wakeUp()
+    void wakeUp() override
     {
         m_isAsleep = false;
         for (DeviceAlarm *alarm : std::exchange(m_missed, {}))

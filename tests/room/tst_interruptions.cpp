@@ -37,6 +37,10 @@ private slots:
     void leavesWhileInterrupted();
     void secondAppTakesOver();
     void guestSleeps();
+    void guestComesBackAtOnceAfterSleep_data();
+    void guestComesBackAtOnceAfterSleep();
+    void hostGivesUpOldConnectionsAfterSleep_data();
+    void hostGivesUpOldConnectionsAfterSleep();
     void hostSleeps();
     void hostSleepsForLong_data();
     void hostSleepsForLong();
@@ -253,7 +257,7 @@ void TestInterruptions::absenceEndsTheGame()
     QVERIFY(room.white.game().isFinished());
     // The other one is still locked, but not forever.
     QVERIFY(room.black.participant->isPlaying());
-    room.time.advance(kSilenceLimit + 30s);
+    room.time.advance(kSilenceLimit);
     QVERIFY(!room.black.participant->isPlaying());
     QCOMPARE(room.black.participant->problem(), RoomProblem::HostUnreachable);
     QVERIFY(room.black.participant->access().token.isEmpty());
@@ -433,6 +437,76 @@ void TestInterruptions::guestSleeps()
     QVERIFY(!room.black.participant->isPlaying());
     QCOMPARE(room.black.state(), State::Joined);
     QVERIFY(room.black.end().has_value());
+}
+
+// Two minutes in the background, as rule H7 demands
+void TestInterruptions::guestComesBackAtOnceAfterSleep_data()
+{
+    QTest::addColumn<bool>("isLost");
+    QTest::newRow("the connection seems to be open") << false;
+    QTest::newRow("there were attempts to come back before") << true;
+}
+
+void TestInterruptions::guestComesBackAtOnceAfterSleep()
+{
+    QFETCH(bool, isLost);
+    TestRoom room;
+    room.begin();
+    room.play({"e2e4", "e7e5"});
+    if (isLost) {
+        // The pause between two attempts has already grown.
+        room.black.reachesHost = false;
+        room.black.line->cut();
+        room.time.advance(40s);
+    } else {
+        room.black.line->freeze();
+    }
+    room.guestDevice.fallAsleep();
+    room.time.advance(2min);
+    QVERIFY(room.black.participant->isPlaying() && room.white.participant->isPlaying());
+    room.black.reachesHost = true;
+    const int dials = room.black.dials;
+    room.guestDevice.wakeUp();
+    room.settle();
+    QCOMPARE(room.black.dials, dials + 1);
+    QCOMPARE(room.black.state(), State::Joined);
+    QVERIFY(!room.white.participant->opponentAway());
+    room.play({"g1f3", "b8c6"});
+}
+
+// Whoever listens for the guest only makes a new connection once the old one is gone, and nothing else tells the host.
+void TestInterruptions::hostGivesUpOldConnectionsAfterSleep_data()
+{
+    QTest::addColumn<int>("seconds");
+    QTest::addColumn<bool>("givesUp");
+    QTest::newRow("short enough to go on") << 40 << false;
+    QTest::newRow("two minutes") << 120 << true;
+}
+
+void TestInterruptions::hostGivesUpOldConnectionsAfterSleep()
+{
+    QFETCH(int, seconds);
+    QFETCH(bool, givesUp);
+    TestRoom room;
+    room.begin();
+    room.play({"e2e4", "e7e5"});
+    const QPointer<Connection> old = room.black.hostEnd;
+    QVERIFY(old);
+    room.hostDevice.fallAsleep();
+    room.white.line->freeze();
+    room.black.line->freeze();
+    room.black.reachesHost = false;
+    room.time.advance(std::chrono::seconds(seconds));
+    room.hostDevice.wakeUp();
+    room.white.line->thaw();
+    room.settle();
+    QCOMPARE(old.isNull(), givesUp);
+    room.black.reachesHost = true;
+    room.black.line->thaw();
+    room.time.advance(10s);
+    QCOMPARE(room.black.state(), State::Joined);
+    QCOMPARE(room.white.state(), State::Joined);
+    room.play({"g1f3", "b8c6"});
 }
 
 void TestInterruptions::hostSleeps()

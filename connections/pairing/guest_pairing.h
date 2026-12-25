@@ -35,6 +35,8 @@ public:
     // For room::Dial, after invited(). Opens as soon as there is a way to the host. Every further call after a loss
     // tries again with the known data and also accepts new ones.
     std::unique_ptr<room::Connection> dial();
+    // The app was stopped for a while and runs again. Looks for the other side at once.
+    void wakeUp();
 
 signals:
     // There is an invitation. The secret opens the door of its room.
