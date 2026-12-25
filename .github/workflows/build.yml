@@ -23,6 +23,10 @@ on:
         description: Sign the APK with the key from the secrets instead of a debug signature
         type: boolean
         default: false
+      skip_android:
+        description: Leave out the APK, for a release without the signing key
+        type: boolean
+        default: false
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: false
@@ -251,7 +255,9 @@ jobs:
           retention-days: 3
 
   android:
-    if: github.ref == 'refs/heads/main' && contains(fromJSON('["all", "android"]'), inputs.platform)
+    if: >-
+      github.ref == 'refs/heads/main' && !inputs.skip_android &&
+      contains(fromJSON('["all", "android"]'), inputs.platform)
     runs-on: ubuntu-latest
     env:
       # Both must match the Qt version: https://doc.qt.io/qt-6/android.html

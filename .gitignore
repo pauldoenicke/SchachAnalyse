@@ -4,6 +4,7 @@ dist/
 CMakeLists.txt.user
 __pycache__/
 .claude/settings.local.json
+.claude/handover.local.md
 
 # Credentials
 .env
