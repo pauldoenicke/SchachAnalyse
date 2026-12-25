@@ -2,7 +2,7 @@
 
 function(update_test name)
   add_engine_test(${name} ${ARGN})
-  target_link_libraries(tst_${name} PRIVATE SchachAnalyseEngineUpdate)
+  target_link_libraries(tst_${name} PRIVATE OwlMateEngineUpdate)
 endfunction()
 
 update_test(release tst_release.cpp)

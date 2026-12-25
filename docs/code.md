@@ -76,6 +76,7 @@
 | `src/settings/app_theme.*` | `AppTheme`, `ThemeSurfaces` and the colors calculated from them |
 | `src/settings/tinted_image_provider.*` | Draws icons and motifs in a color: `image://tinted/<color>/<file in assets>` |
 | `src/settings/contrast.*` | Contrast according to WCAG 2, readable text colors |
+| `src/settings/old_name_takeover.*` | `OldNameTakeover`: copies settings and data that the app has stored under its former name. Only for early users, can be removed after a few releases together with its test and the call in `main.cpp` |
 | `src/settings/window_placement.*` | Size, position and state of the window, also after a screen is gone |
 | `src/menu/key_names.*` | Shortcuts as they are printed on a German keyboard, names of menus without the mark for Alt |
 | `src/menu/mac_menu_names.*` | `MacMenuNames`: names in the menu of the app on macOS, by which Qt also recognizes our entries for it |
@@ -96,7 +97,7 @@
 Loading a game from another source:
 
 ```cpp
-auto *session = engine.singletonInstance<GameSession *>("SchachAnalyse", "GameSession");
+auto *session = engine.singletonInstance<GameSession *>("OwlMate", "GameSession");
 session->setGame(game, file); // core::Game, shows its start, asks first if unsaved moves would be lost. GameFile only for local files
 ```
 
@@ -453,6 +454,7 @@ After a loss, `invitationReady` comes again with a new text. It is only needed i
 | `app/tst_moves.cpp` | Move list with variations, navigation, players, clocks and captured pieces |
 | `app/tst_load.cpp` | Loading and saving, damaged PGN and FEN, several games, clipboard, drag and drop |
 | `app/tst_appearance.cpp` | Colors, stored settings, import of pieces |
+| `app/tst_old_name_takeover.cpp` | Data of the former name: complete takeover, second start, nothing old, new data already there, abort at every step, failures and later attempts, a second window, addresses inside the settings, game running in the old app |
 | `app/tst_themes.cpp` | Contrast of every theme in light and dark, highlights on every board, choice and changes |
 | `app/tst_unsaved.cpp` | Question about unsaved moves before a new game, loading and quitting |
 | `app/tst_search.cpp` | Search by name, loading more, filter, opening a game and going back, every message, links, keyboard and touch, every window size |
@@ -529,7 +531,7 @@ The tests of the user interface use `app/app_window.h`. It loads the real window
 The tests of a game against a friend open two windows with a data folder each (`app/friend/friend_window.h`). Most of them use rooms in memory with a short code (`memory_rooms.h`), those of the connection an invented network (`link_network.h`) or WebRTC.
 The tests of the coach need no engine. `core/coach/games/` holds four historical games with the results of Stockfish for every position, `core/coach/analyzed_game.h` reads them. For the test in the real window, `app/coach/engine_script.h` lets the test engine answer with them.
 
-The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them.
+The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them. `app/wide_font.h` makes the font of the system as wide as one of the widest, so that every system checks whether all texts fit.
 
 The tests of new Stockfish versions use `engine/update/fake_github.h`, a local server with small archives that contain `engine/test_engine.cpp` or a script that starts it. They never contact GitHub.
 

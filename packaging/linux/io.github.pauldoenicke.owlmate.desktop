@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=SchachAnalyse
+Name=OwlMate
 Comment=Analyze chess games
 Comment[de]=Schachpartien analysieren
-Exec=SchachAnalyse %f
-Icon=io.github.pauldoenicke.schachanalyse
+Exec=OwlMate %f
+Icon=io.github.pauldoenicke.owlmate
 Terminal=false
 Categories=Game;BoardGame;
 MimeType=application/vnd.chess-pgn;application/x-chess-pgn;

@@ -3,7 +3,7 @@
 function(sources_test name source)
   string(REPLACE "." "_" target "tst_sources_${name}")
   qt_add_executable(${target} ${source} ${ARGN})
-  target_link_libraries(${target} PRIVATE SchachAnalyseSources Qt6::Test)
+  target_link_libraries(${target} PRIVATE OwlMateSources Qt6::Test)
   add_test(NAME sources.${name} COMMAND ${target})
   set_tests_properties(sources.${name} PROPERTIES TIMEOUT 60)
 endfunction()

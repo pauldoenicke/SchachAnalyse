@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>SchachAnalyse</title>
+  <title>OwlMate</title>
   <link rel="icon" href="app.svg">
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
@@ -17,12 +17,12 @@
 <body>
   <main id="loading">
     <img src="app.svg" alt="" width="128" height="128">
-    <p id="status" role="status">SchachAnalyse wird geladen …</p>
+    <p id="status" role="status">OwlMate wird geladen …</p>
     <noscript>Bitte JavaScript einschalten und die Seite neu laden.</noscript>
   </main>
   <div id="app" hidden></div>
 
-  <script src="SchachAnalyse.js"></script>
+  <script src="OwlMate.js"></script>
   <script src="qtloader.js"></script>
   <script>
     const app = document.getElementById("app");
@@ -38,13 +38,13 @@
     qtLoad({
       qt: {
         onLoaded: () => show(app),
-        onExit: () => show(loading, "SchachAnalyse wurde beendet. Zum Neustart die Seite neu laden."),
-        entryFunction: window.SchachAnalyse_entry,
+        onExit: () => show(loading, "OwlMate wurde beendet. Zum Neustart die Seite neu laden."),
+        entryFunction: window.OwlMate_entry,
         containerElements: [app],
       },
     }).catch((error) => {
       console.error(error);
-      show(loading, "SchachAnalyse konnte nicht starten. Bitte die Seite neu laden oder einen aktuellen Browser verwenden.");
+      show(loading, "OwlMate konnte nicht starten. Bitte die Seite neu laden oder einen aktuellen Browser verwenden.");
     });
   </script>
 </body>

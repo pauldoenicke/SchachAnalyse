@@ -28,7 +28,7 @@ public:
         } restore{before};
         return function();
     }
-    QString seatFile() const { return folder_.path() + QStringLiteral("/SchachAnalyse/SchachAnalyse/friend-game.json"); }
+    QString seatFile() const { return folder_.path() + QStringLiteral("/OwlMate/OwlMate/friend-game.json"); }
     QString path() const { return folder_.path(); }
 
 private:

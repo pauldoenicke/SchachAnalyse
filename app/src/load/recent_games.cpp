@@ -55,9 +55,9 @@ RecentGames::RecentGames(GameSession *session, GameLoader *loader, FriendGame *f
 
 RecentGames *RecentGames::create(QQmlEngine *engine, QJSEngine *)
 {
-    return new RecentGames(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"),
-                           engine->singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader"),
-                           engine->singletonInstance<FriendGame *>("SchachAnalyse", "FriendGame"));
+    return new RecentGames(engine->singletonInstance<GameSession *>("OwlMate", "GameSession"),
+                           engine->singletonInstance<GameLoader *>("OwlMate", "GameLoader"),
+                           engine->singletonInstance<FriendGame *>("OwlMate", "FriendGame"));
 }
 
 QStringList RecentGames::names() const

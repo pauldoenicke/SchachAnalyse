@@ -3,7 +3,7 @@
 function(core_test name source)
   string(REPLACE "." "_" target "tst_core_${name}")
   qt_add_executable(${target} ${source} ${ARGN})
-  target_link_libraries(${target} PRIVATE SchachCore Qt6::Test)
+  target_link_libraries(${target} PRIVATE OwlMateCore Qt6::Test)
   add_test(NAME core.${name} COMMAND ${target})
   # If reading hangs on broken data, the test should fail instead of waiting.
   set_tests_properties(core.${name} PROPERTIES TIMEOUT 120)

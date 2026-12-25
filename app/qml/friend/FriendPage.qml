@@ -98,7 +98,7 @@ Item {
         anchors.fill: parent
         visible: FriendGame.state === FriendGame.RoomLost
         title: qsTr("Unterbrochene Partie")
-        text: qsTr("SchachAnalyse wurde während deiner Partie gegen %1 beendet. Der Raum war in dieser App, deshalb gibt es keinen Weg zurück. Beende die Partie, dann sind Analyse und andere Partien wieder frei.").arg(FriendGame.friendName)
+        text: qsTr("OwlMate wurde während deiner Partie gegen %1 beendet. Der Raum war in dieser App, deshalb gibt es keinen Weg zurück. Beende die Partie, dann sind Analyse und andere Partien wieder frei.").arg(FriendGame.friendName)
         action: qsTr("Partie beenden")
         onChosen: FriendGame.leave()
     }

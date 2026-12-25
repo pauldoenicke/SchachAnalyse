@@ -73,11 +73,11 @@ private:
     static void keepGames(bool keeps) { QSettings().setValue("friend/keepsGames", keeps); }
     static QStringList filesOf(const DataFolder &folder)
     {
-        return QDir(folder.path() + "/SchachAnalyse/SchachAnalyse/friend-games").entryList(QDir::Files | QDir::Hidden, QDir::Name);
+        return QDir(folder.path() + "/OwlMate/OwlMate/friend-games").entryList(QDir::Files | QDir::Hidden, QDir::Name);
     }
     static QString pathOf(const DataFolder &folder, const QString &name)
     {
-        return folder.path() + "/SchachAnalyse/SchachAnalyse/friend-games/" + name;
+        return folder.path() + "/OwlMate/OwlMate/friend-games/" + name;
     }
     static core::Game read(const QString &path)
     {
@@ -472,7 +472,7 @@ void TestFriendSaving::failureIsShown()
     friends_->begin();
     friends_->play({{"e2", "e4"}, {"e7", "e5"}});
     // A file is where the folder should be.
-    QFile obstacle(friends_->bensFolder.path() + "/SchachAnalyse/SchachAnalyse/friend-games");
+    QFile obstacle(friends_->bensFolder.path() + "/OwlMate/OwlMate/friend-games");
     QVERIFY(obstacle.open(QIODevice::WriteOnly));
     ben().game()->resign();
     pass();
@@ -524,7 +524,7 @@ void TestFriendSaving::savedDuringTheGame()
     QVERIFY(!ben().session()->isModified());
     friends_->play({{"g1", "f3"}});
     QVERIFY(ben().session()->isModified());
-    QCOMPARE(ben().window()->title(), "a.pgn (geändert) – SchachAnalyse");
+    QCOMPARE(ben().window()->title(), "a.pgn (geändert) – OwlMate");
     // The end is news as well, even without another move.
     QCOMPARE(ben().singleton<GameSaver>("GameSaver")->save(file), "");
     QVERIFY(!ben().session()->isModified());
@@ -845,7 +845,7 @@ void TestFriendSaving::failedSavingSurvivesTheRematch()
     keepGames(true);
     friends_->begin();
     friends_->play({{"e2", "e4"}, {"e7", "e5"}});
-    QFile obstacle(friends_->bensFolder.path() + "/SchachAnalyse/SchachAnalyse/friend-games");
+    QFile obstacle(friends_->bensFolder.path() + "/OwlMate/OwlMate/friend-games");
     QVERIFY(obstacle.open(QIODevice::WriteOnly));
     ben().game()->resign();
     pass();

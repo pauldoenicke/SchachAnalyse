@@ -50,7 +50,7 @@ Rectangle {
             }
             AppText {
                 Layout.fillWidth: true
-                text: "SchachAnalyse"
+                text: "OwlMate"
                 font.pixelSize: Theme.px(17)
                 font.weight: Font.ExtraBold
                 wrapMode: Text.NoWrap

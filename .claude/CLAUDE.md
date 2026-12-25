@@ -1,4 +1,4 @@
-# SchachAnalyse
+# OwlMate
 
 Chess analysis with Qt 6 and C++20 for macOS, Linux, Windows, Android, iPhone and the browser. License: GPL-3.0-or-later.
 

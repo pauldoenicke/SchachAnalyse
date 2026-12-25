@@ -2,9 +2,9 @@
 
 include(AppleBundle)
 set(icon "${CMAKE_CURRENT_LIST_DIR}/app.icns")
-target_sources(SchachAnalyse PRIVATE "${icon}")
+target_sources(OwlMate PRIVATE "${icon}")
 set_source_files_properties("${icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-set_target_properties(SchachAnalyse PROPERTIES
+set_target_properties(OwlMate PROPERTIES
   MACOSX_BUNDLE_ICON_FILE app.icns
   MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_LIST_DIR}/Info.plist.in"
 )
@@ -12,11 +12,11 @@ set_target_properties(SchachAnalyse PROPERTIES
 # Not into Contents/MacOS, where macdeployqt would sign it again. The Intel slice reads the
 # network from the ARM slice at a fixed file offset, which a new signature would shift.
 if(BUNDLE_STOCKFISH)
-  target_sources(SchachAnalyse PRIVATE "${STOCKFISH_PROGRAM}")
+  target_sources(OwlMate PRIVATE "${STOCKFISH_PROGRAM}")
   set_source_files_properties("${STOCKFISH_PROGRAM}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 endif()
 
-install(TARGETS SchachAnalyse BUNDLE DESTINATION .)
+install(TARGETS OwlMate BUNDLE DESTINATION .)
 include(BundleQt)
 
 set(CPACK_GENERATOR DragNDrop)

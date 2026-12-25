@@ -41,7 +41,7 @@ void TestWindow::everyViewLoadsWithoutQmlErrors()
 {
     AppWindow app;
     QVERIFY2(app.window(), qPrintable(app.errors().join('\n')));
-    QCOMPARE(app.window()->title(), QStringLiteral("SchachAnalyse"));
+    QCOMPARE(app.window()->title(), QStringLiteral("OwlMate"));
     QCOMPARE(app.window()->minimumSize(), QSize(480, 640));
     QVERIFY(app.open());
 

@@ -30,7 +30,7 @@ public:
                 : tr("In diesem Text steckt keine Einladung. Kopiere die ganze Nachricht deines Freundes und füge sie hier ein.");
         case Incomplete: return tr("Am Ende des Textes fehlt etwas. Kopiere die ganze Nachricht noch einmal.");
         case Damaged: return tr("Der Text wurde unterwegs verändert. Kopiere die ganze Nachricht noch einmal oder lass sie dir auf einem anderen Weg schicken.");
-        case OtherVersion: return tr("Eine eurer beiden Apps ist zu alt für diesen Text. Aktualisiert beide SchachAnalyse und beginnt mit einer neuen Einladung.");
+        case OtherVersion: return tr("Eine eurer beiden Apps ist zu alt für diesen Text. Aktualisiert beide OwlMate und beginnt mit einer neuen Einladung.");
         case AnswerInsteadOfInvitation: return tr("Das ist eine Antwort und keine Einladung. Schicke sie deinem Freund, der dich eingeladen hat, oder füge seine Einladung ein.");
         case InvitationInsteadOfAnswer: return tr("Das ist eine Einladung und keine Antwort. Schicke sie deinem Freund und füge hier ein, was er dir zurückschickt.");
         // Only the host decides about that.

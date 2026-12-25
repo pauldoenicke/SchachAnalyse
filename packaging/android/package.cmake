@@ -18,13 +18,13 @@ configure_file("${STOCKFISH_PROGRAM}" "${android_package}/libs/${CMAKE_ANDROID_A
 
 # For https. Android itself offers apps no such library.
 include(AndroidOpenSsl)
-add_dependencies(SchachAnalyse AndroidOpenSsl)
+add_dependencies(OwlMate AndroidOpenSsl)
 
-set_target_properties(SchachAnalyse PROPERTIES
+set_target_properties(OwlMate PROPERTIES
   QT_ANDROID_EXTRA_LIBS "${ANDROID_OPENSSL_LIBRARIES}"
   QT_ANDROID_PACKAGE_NAME ${APP_ID}
   QT_ANDROID_PACKAGE_SOURCE_DIR "${android_package}"
-  QT_ANDROID_APP_NAME "SchachAnalyse"
+  QT_ANDROID_APP_NAME "OwlMate"
   QT_ANDROID_APP_ICON "@mipmap/ic_launcher"
   # Otherwise Stockfish would stay compressed inside the APK and could not be started.
   QT_ANDROID_LEGACY_PACKAGING TRUE

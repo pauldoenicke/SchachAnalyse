@@ -91,13 +91,13 @@ void TestHttpClient::sendsOneRequestAtATime()
 
 void TestHttpClient::sendsOnlyNameAndVersion()
 {
-    QCoreApplication::setApplicationName("SchachAnalyse");
+    QCoreApplication::setApplicationName("OwlMate");
     QCoreApplication::setApplicationVersion("1.2.3");
     m_server->setHandler([](const TestRequest &) { return TestResponse{200, "content", {"Set-Cookie: a=b"}}; });
     const auto client = createClient();
     get(*client, "/1");
     get(*client, "/2");
-    QCOMPARE(m_server->requests.last().headers.value("user-agent"), "SchachAnalyse/1.2.3");
+    QCOMPARE(m_server->requests.last().headers.value("user-agent"), "OwlMate/1.2.3");
     QVERIFY(!m_server->requests.last().headers.contains("cookie"));
 }
 

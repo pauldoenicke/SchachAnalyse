@@ -29,7 +29,7 @@ foreach(volume IN ITEMS a b c d e)
 endforeach()
 configure_file(evaluation/opening_list.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/opening_list.cpp" @ONLY)
 
-add_library(SchachCore STATIC
+add_library(OwlMateCore STATIC
   "${CMAKE_CURRENT_BINARY_DIR}/opening_list.cpp"
   coach/activity.cpp
   coach/activity.h
@@ -115,6 +115,6 @@ add_library(SchachCore STATIC
   rules/position.h
   rules/square.h
 )
-set_target_properties(SchachCore PROPERTIES AUTOMOC OFF)
-target_include_directories(SchachCore PUBLIC "${PROJECT_SOURCE_DIR}")
-target_include_directories(SchachCore SYSTEM PRIVATE "${CHESS_LIBRARY_DIR}")
+set_target_properties(OwlMateCore PROPERTIES AUTOMOC OFF)
+target_include_directories(OwlMateCore PUBLIC "${PROJECT_SOURCE_DIR}")
+target_include_directories(OwlMateCore SYSTEM PRIVATE "${CHESS_LIBRARY_DIR}")

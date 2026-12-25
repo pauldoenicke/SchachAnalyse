@@ -301,7 +301,7 @@ void TestCoach::inQml()
     QQmlComponent component(&engine);
     component.setData(R"(
         import QtQml
-        import SchachAnalyse
+        import OwlMate
         QtObject {
             required property Coach coach
             readonly property coachComment comment: coach.comment

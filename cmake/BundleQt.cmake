@@ -11,7 +11,7 @@ endif()
 # Otherwise special characters in the arguments end up unescaped in the generated script.
 qt_policy(SET QTP0007 NEW)
 qt_generate_deploy_qml_app_script(
-  TARGET SchachAnalyse
+  TARGET OwlMate
   OUTPUT_SCRIPT deploy
   ${BUNDLE_QT_OPTIONS}
 )

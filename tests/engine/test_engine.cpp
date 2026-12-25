@@ -10,9 +10,24 @@
 #include <string>
 #include <thread>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 using std::string;
 
 namespace {
+
+// Ends at once, without cleaning up. The MinGW of Qt cannot link std::_Exit().
+[[noreturn]] void crash()
+{
+#ifdef _WIN32
+    TerminateProcess(GetCurrentProcess(), 42);
+    std::abort(); // never reached
+#else
+    std::_Exit(42);
+#endif
+}
 
 int searches = 0;
 bool twoVariations = false;
@@ -151,12 +166,12 @@ int main(int argc, char *argv[])
             if (!replyScripted(position))
                 replyInfo(mode == "mates" ? "mate 3" : "cp 30");
             if (mode == "crashes" || (mode == "crashes-later" && searches == 2))
-                std::_Exit(42);
+                crash();
             if (mode == "hangs")
                 hang();
             if (mode == "half-line") {
                 std::cout << "info depth 99 score cp 1 pv e2e4" << std::flush;
-                std::_Exit(42);
+                crash();
             }
             // With a limit for time or nodes the search ends on its own, otherwise only with "stop".
             const bool limited = line.find("movetime") != string::npos || line.find("nodes") != string::npos;

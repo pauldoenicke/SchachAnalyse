@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Shared app bundle for macOS and iOS.
 
-set_target_properties(SchachAnalyse PROPERTIES
+set_target_properties(OwlMate PROPERTIES
   MACOSX_BUNDLE TRUE
   MACOSX_BUNDLE_GUI_IDENTIFIER ${APP_ID}
   MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
@@ -9,5 +9,5 @@ set_target_properties(SchachAnalyse PROPERTIES
 )
 
 # Add to the bundle before signing, afterwards the signature would be invalid.
-target_sources(SchachAnalyse PRIVATE ${LICENSE_TEXTS})
+target_sources(OwlMate PRIVATE ${LICENSE_TEXTS})
 set_source_files_properties(${LICENSE_TEXTS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/licenses)

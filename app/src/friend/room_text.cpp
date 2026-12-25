@@ -20,8 +20,8 @@ public:
         case HostUnreachable: return !hasGame
                 ? tr("Der Raum deines Freundes ist nicht mehr erreichbar. Für eine weitere Partie braucht ihr einen neuen.")
                 : tr("Dein Freund war über fünf Minuten lang nicht erreichbar, deshalb ist die Partie ohne Ergebnis zu Ende. Verabredet euch für eine neue.");
-        case AppOutdated: return tr("Dein Freund hat eine neuere Version von SchachAnalyse. Aktualisiere deine App und lass dich dann noch einmal einladen.");
-        case HostOutdated: return tr("Dein Freund hat eine ältere Version von SchachAnalyse. Bitte ihn, die App zu aktualisieren und dich dann noch einmal einzuladen.");
+        case AppOutdated: return tr("Dein Freund hat eine neuere Version von OwlMate. Aktualisiere deine App und lass dich dann noch einmal einladen.");
+        case HostOutdated: return tr("Dein Freund hat eine ältere Version von OwlMate. Bitte ihn, die App zu aktualisieren und dich dann noch einmal einzuladen.");
         case WrongSecret: return tr("Diese Einladung passt nicht zum Raum deines Freundes. Bitte ihn um eine neue.");
         case TooManyAttempts: return tr("In diesem Raum gab es zu viele falsche Einladungen, deshalb lässt er niemanden mehr hinein. Bitte deinen Freund, einen neuen Raum zu erstellen.");
         case RoomFull: return tr("In diesem Raum sind schon zwei Spieler. Bitte deinen Freund, einen neuen Raum zu erstellen.");
@@ -31,8 +31,8 @@ public:
                 : tr("Dein Platz in diesem Raum ist weg. Bitte deinen Freund, dich noch einmal einzuladen.");
         case OpenedElsewhere: return tr("Deine Partie wurde an einer anderen Stelle geöffnet und läuft dort weiter. Spiele dort zu Ende oder hole sie hierher zurück.");
         case RefusedByHost:
-        case InvalidMessage: return tr("Eure beiden Apps verstehen einander nicht. Aktualisiert beide SchachAnalyse und beginnt mit einer neuen Einladung.");
-        case ImpossibleGame: return tr("Von der App deines Freundes kam ein Spielstand, der nicht zu den Regeln passt. Deshalb ist die Partie ohne Ergebnis zu Ende. Aktualisiert beide SchachAnalyse, bevor ihr neu beginnt.");
+        case InvalidMessage: return tr("Eure beiden Apps verstehen einander nicht. Aktualisiert beide OwlMate und beginnt mit einer neuen Einladung.");
+        case ImpossibleGame: return tr("Von der App deines Freundes kam ein Spielstand, der nicht zu den Regeln passt. Deshalb ist die Partie ohne Ergebnis zu Ende. Aktualisiert beide OwlMate, bevor ihr neu beginnt.");
         case RoomClosed: return hasGame
                 ? tr("Dein Freund hat den Raum geschlossen, deshalb ist die Partie ohne Ergebnis zu Ende. Für eine neue braucht ihr einen neuen Raum.")
                 : tr("Dein Freund hat den Raum geschlossen. Für eine weitere Partie braucht ihr einen neuen Raum.");
@@ -43,7 +43,7 @@ public:
     // Nobody plays in a room for a presentation, so the game that comes there is the presented one.
     static QString presentationProblem()
     {
-        return tr("Von der App deines Freundes kam eine Partie, die nicht zu den Regeln passt. Deshalb ist die Präsentation zu Ende. Aktualisiert beide SchachAnalyse und beginnt mit einer neuen Einladung.");
+        return tr("Von der App deines Freundes kam eine Partie, die nicht zu den Regeln passt. Deshalb ist die Präsentation zu Ende. Aktualisiert beide OwlMate und beginnt mit einer neuen Einladung.");
     }
 
     static QString timeControl(const std::optional<room::TimeControl> &control)

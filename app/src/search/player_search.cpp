@@ -20,7 +20,7 @@ PlayerSearch::PlayerSearch(GameSearch *search, QObject *parent) : QObject(parent
 
 PlayerSearch *PlayerSearch::create(QQmlEngine *engine, QJSEngine *)
 {
-    return new PlayerSearch(engine->singletonInstance<GameLoader *>("SchachAnalyse", "GameLoader")->source()->search());
+    return new PlayerSearch(engine->singletonInstance<GameLoader *>("OwlMate", "GameLoader")->source()->search());
 }
 
 QString PlayerSearch::player() const

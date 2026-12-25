@@ -6,7 +6,7 @@ QuestionBox {
     id: root
 
     title: qsTr("Partien automatisch sichern?")
-    text: qsTr("SchachAnalyse kann jede Partie gegen einen Freund nach ihrem Ende auf diesem Gerät sichern. Du findest sie dann unter „Zuletzt geöffnet“. Unter „Mit Freund einstellen“ kannst du das jederzeit ändern.")
+    text: qsTr("OwlMate kann jede Partie gegen einen Freund nach ihrem Ende auf diesem Gerät sichern. Du findest sie dann unter „Zuletzt geöffnet“. Unter „Mit Freund einstellen“ kannst du das jederzeit ändern.")
     answers: [qsTr("Automatisch sichern"), qsTr("Nicht sichern"), qsTr("Abbrechen")]
     onAnswered: index => {
         if (index === 2)

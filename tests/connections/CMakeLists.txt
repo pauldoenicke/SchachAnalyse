@@ -3,7 +3,7 @@
 function(connections_test name source)
   set(target "tst_connections_${name}")
   qt_add_executable(${target} ${source} ${ARGN})
-  target_link_libraries(${target} PRIVATE SchachAnalyseConnections Qt6::Test)
+  target_link_libraries(${target} PRIVATE OwlMateConnections Qt6::Test)
   add_test(NAME connections.${name} COMMAND ${target})
   set_tests_properties(connections.${name} PROPERTIES TIMEOUT 120)
 endfunction()

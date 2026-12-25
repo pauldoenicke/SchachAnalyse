@@ -2,7 +2,7 @@
 
 function(analysis_test name)
   qt_add_executable(tst_${name} tst_${name}.cpp ${ARGN})
-  target_link_libraries(tst_${name} PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
+  target_link_libraries(tst_${name} PRIVATE OwlMateUi OwlMateUiplugin Qt6::Test)
   add_test(NAME app.analysis.${name} COMMAND tst_${name})
   set_tests_properties(app.analysis.${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
 endfunction()

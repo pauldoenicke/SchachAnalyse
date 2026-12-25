@@ -5,11 +5,11 @@ if(NOT MINGW)
     "A GPL package must not include the MSVC runtime.")
 endif()
 
-set_target_properties(SchachAnalyse PROPERTIES WIN32_EXECUTABLE TRUE)
-target_sources(SchachAnalyse PRIVATE "${CMAKE_CURRENT_LIST_DIR}/app.rc")
+set_target_properties(OwlMate PROPERTIES WIN32_EXECUTABLE TRUE)
+target_sources(OwlMate PRIVATE "${CMAKE_CURRENT_LIST_DIR}/app.rc")
 
-install(TARGETS SchachAnalyse)
-install(PROGRAMS ${STOCKFISH_PROGRAM} DESTINATION libexec/schachanalyse)
+install(TARGETS OwlMate)
+install(PROGRAMS ${STOCKFISH_PROGRAM} DESTINATION libexec/owlmate)
 install(FILES ${LICENSE_TEXTS} DESTINATION licenses)
 # windeployqt adds the MinGW runtime on its own.
 # Qt Quick renders with Direct3D 11 here. That needs neither Mesa (opengl32sw.dll) nor the
@@ -25,9 +25,9 @@ set(PACKAGE_TARGET windows-x64)
 # The installer recognizes the previous version by this. By default it contains the version number.
 set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY ${APP_ID})
 set(CPACK_PACKAGE_INSTALL_DIRECTORY ${PROJECT_NAME})
-set(CPACK_PACKAGE_EXECUTABLES SchachAnalyse SchachAnalyse)
+set(CPACK_PACKAGE_EXECUTABLES OwlMate OwlMate)
 set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER .)
-set(CPACK_INNOSETUP_RUN_EXECUTABLES SchachAnalyse)
+set(CPACK_INNOSETUP_RUN_EXECUTABLES OwlMate)
 set(CPACK_INNOSETUP_LANGUAGES german)
 set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
 set(CPACK_INNOSETUP_ICON_FILE "${CMAKE_CURRENT_LIST_DIR}/app.ico")

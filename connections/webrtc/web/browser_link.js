@@ -3,7 +3,7 @@
 // it also runs in a plain web page.
 
 // Events: "described" with the own session description, "opened", "received" with a Uint8Array, "closed", "failed"
-Module["schachanalyseCreateLink"] = function (settings, onEvent) {
+Module["owlmateCreateLink"] = function (settings, onEvent) {
   "use strict";
   // Browsers may leave their search for a way after some seconds. Candidates that are added again start it anew.
   const RETRY_INTERVAL = 10000;

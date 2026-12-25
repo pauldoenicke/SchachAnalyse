@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Connections for rooms. Nothing outside of webrtc/ knows WebRTC.
 
-qt_add_library(SchachAnalyseConnections STATIC
+qt_add_library(OwlMateConnections STATIC
   data/connection_data.cpp
   data/connection_data.h
   data/peer_description.cpp
@@ -34,22 +34,22 @@ qt_add_library(SchachAnalyseConnections STATIC
   webrtc/session_description.h
   webrtc/web_rtc_settings.h
 )
-target_include_directories(SchachAnalyseConnections PUBLIC "${PROJECT_SOURCE_DIR}")
-target_link_libraries(SchachAnalyseConnections PUBLIC SchachAnalyseRoom Qt6::Network)
+target_include_directories(OwlMateConnections PUBLIC "${PROJECT_SOURCE_DIR}")
+target_link_libraries(OwlMateConnections PUBLIC OwlMateRoom Qt6::Network)
 
 if(EMSCRIPTEN)
-  target_sources(SchachAnalyseConnections PRIVATE
+  target_sources(OwlMateConnections PRIVATE
     webrtc/web/browser_link.cpp
     webrtc/web/browser_link.h
     webrtc/web/browser_link.js
     webrtc/web/create_link.cpp
   )
   # Becomes a part of the script that starts the app.
-  target_link_options(SchachAnalyseConnections INTERFACE
+  target_link_options(OwlMateConnections INTERFACE
     "SHELL:--pre-js \"${CMAKE_CURRENT_SOURCE_DIR}/webrtc/web/browser_link.js\"")
 else()
   include(WebRtc)
-  target_sources(SchachAnalyseConnections PRIVATE
+  target_sources(OwlMateConnections PRIVATE
     webrtc/native/certificate.cpp
     webrtc/native/certificate.h
     webrtc/native/create_link.cpp
@@ -58,5 +58,5 @@ else()
     webrtc/native/native_link.cpp
     webrtc/native/native_link.h
   )
-  target_link_libraries(SchachAnalyseConnections PRIVATE LibDataChannel::LibDataChannelStatic MbedTLS::MbedTLS)
+  target_link_libraries(OwlMateConnections PRIVATE LibDataChannel::LibDataChannelStatic MbedTLS::MbedTLS)
 endif()

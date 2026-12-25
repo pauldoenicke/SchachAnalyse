@@ -4,14 +4,14 @@ For a new session that does not know the previous chat. Personal notes are in `h
 
 ## Where we stand
 
-- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Work package 9 brought games against a friend: `room/` (rules, clock, fair play checks), `connections/` (WebRTC, invitation and answer as texts) and the views with the lock of the analysis. The app of the creator is the host, without a hoster or an account of our own. Short codes and the place of the host are work package 21, to be planned with the user at the end. Work package 10 brought the presentation: `room/presentation/` and `app/src/presentation/`. Next: the new name, the first release, then work package 13.
+- Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Work package 9 brought games against a friend: `room/` (rules, clock, fair play checks), `connections/` (WebRTC, invitation and answer as texts) and the views with the lock of the analysis. The app of the creator is the host, without a hoster or an account of our own. Short codes and the place of the host are work package 21, to be planned with the user at the end. Work package 10 brought the presentation: `room/presentation/` and `app/src/presentation/`. The app has its final name OwlMate, before it was called SchachAnalyse. Next: the first release, then work package 13.
 - The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
 - The history of `main` and of all pull request refs was searched for credentials and personal data on 2026-12-25, together with the logs of CI and the texts of the pull requests. No credentials and no private addresses were found.
 
 ## Open topics, in this order
 
 1. **Set up (per clone):** `git config core.hooksPath .githooks` and set the noreply address as `git config user.email`.
-2. **New name OwlMate:** app, identifier `io.github.pauldoenicke.owlmate`, files, docs and pictures in one pull request, before the first release. Settings, recent games and installed Stockfish versions of the old name are taken over at the first start. Renaming the repo is a repo setting and needs a yes of the user.
+2. **Rename the repo to `owlmate`** right at the merge of the new name. That is a repo setting, the user does it. All addresses in the repo already use it. Afterwards run `git remote set-url origin` in every clone.
 3. **Packages:** "Build packages" for every system from `main`, on the user's order. Fix the errors of the systems together.
 4. **First release 0.1.0:** once all packages build. Without the Android key, it has no APK.
 5. **App:** the next work packages from the plan, one agent per work package to implement and a second one without prior knowledge to review. Ask the user before every merge.
@@ -71,6 +71,8 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Presentation:** The host of the room decides who leads, every request carries the epoch that the sender knows. The app that began is the source of the analysis of the game, the leader of that of the board. Moves that the leader tries out stay in the game of the follower, because `core::Game` cannot remove any, at most 4500. Two independent reviews: the lock held, and no way around it was found. Open: phones, browser, two real networks.
 - **Order of signals:** `GameSession` puts the game on the board first and announces the change afterwards. Keep that, others read the session from these signals.
 - **Way into a room:** `RoomWay` brings its own steps, texts and settings, so another connection needs no change of the views. A server as host needs more: `FriendGame::resume()` and some texts still assume that the room ends with the app of its creator. `tests/app/friend/memory_rooms.h` proves it with a short code and no answer.
+- **Former name:** `OldNameTakeover` copies settings and data of SchachAnalyse once, see `docs/architecture.md`. Remove it after a few releases. Tested only on Linux, open on Windows (registry) and macOS (preferences).
+- **Identifier on macOS:** `io.github.pauldoenicke.OwlMate`, unlike the lowercase one of all other systems, so that Qt and macOS use the same domain for the settings. Set in the top-level `CMakeLists.txt`. Check at the first Mac build that settings survive a restart and an open file dialog.
 - **Never end processes by name** (`pkill stockfish`), the app may be running at the same time.
 
 ## Working routine
@@ -106,7 +108,7 @@ An independent agent without prior knowledge reviewed both branches on 2026-12-2
 ## Starting prompt for a new session
 
 ```text
-You are taking over SchachAnalyse. First read .claude/CLAUDE.md, .claude/handover.md, .claude/handover.local.md, .claude/plan.md and .claude/ui-rules.md.
+You are taking over OwlMate. First read .claude/CLAUDE.md, .claude/handover.md, .claude/handover.local.md, .claude/plan.md and .claude/ui-rules.md.
 
 Work through the list "Open topics" in .claude/handover.md in order. First check which of them are already done. Keep going on your own until you need something from me.
 

@@ -79,7 +79,7 @@ ScrollPage {
 
         title: qsTr("Stockfish %1 laden?").arg(StockfishVersions.offered)
         text: qsTr("Die Datei ist %1 groß und kommt von den Entwicklern von Stockfish auf GitHub.").arg(StockfishVersions.offeredSize)
-        note: qsTr("SchachAnalyse prüft sie, lässt sie zur Probe rechnen und verwendet dann diese Version. Klassen und Genauigkeit können "
+        note: qsTr("OwlMate prüft sie, lässt sie zur Probe rechnen und verwendet dann diese Version. Klassen und Genauigkeit können "
                    + "danach abweichen. Eine laufende Analyse beginnt von vorn.")
         linkText: qsTr("Neuerungen ansehen")
         link: StockfishVersions.offeredNews
@@ -93,7 +93,7 @@ ScrollPage {
         property string version
 
         title: qsTr("Stockfish %1 entfernen?").arg(version)
-        text: qsTr("Das Programm wird von diesem Gerät gelöscht. SchachAnalyse kann nur die jeweils neueste Version wieder laden.")
+        text: qsTr("Das Programm wird von diesem Gerät gelöscht. OwlMate kann nur die jeweils neueste Version wieder laden.")
         confirmText: qsTr("Entfernen")
         onConfirmed: StockfishVersions.remove(engine)
     }

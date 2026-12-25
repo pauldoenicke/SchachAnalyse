@@ -64,7 +64,7 @@ jobs:
           engine='^(engine|tests/engine|packaging/ios|packaging/web)/|^cmake/(Stockfish|Compiler|DownloadPinned)|^\.github/(workflows/ci\.yml|actions/)|^scripts/check\.sh$'
           # These two concern everything, except for lines that only add a module or a part of Qt.
           # Whatever is not listed here counts as a change of the engine.
-          harmless='^.[[:space:]]*(#.*)?$|^.add_subdirectory\((app|connections|core|room|sources)\)$|^.target_link_libraries\(SchachAnalyse [A-Za-z ]+\)$|^.find_package\(Qt6 6\.12 REQUIRED COMPONENTS [A-Za-z0-9 ]+\)$'
+          harmless='^.[[:space:]]*(#.*)?$|^.add_subdirectory\((app|connections|core|room|sources)\)$|^.target_link_libraries\(OwlMate [A-Za-z ]+\)$|^.find_package\(Qt6 6\.12 REQUIRED COMPONENTS [A-Za-z0-9 ]+\)$'
           shared=$(git diff --no-renames -U0 HEAD^1 HEAD -- CMakeLists.txt tests/CMakeLists.txt |
             sed -nE '/^(\+\+\+|---) /!{/^[+-]/p}' | grep -vE "$harmless" || true)
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$shared" ] || grep -qE "$engine" <<<"$files"; then

@@ -14,8 +14,8 @@ const auto kShownKey = QStringLiteral("analysis/bestMove");
 
 BestMove *BestMove::create(QQmlEngine *engine, QJSEngine *)
 {
-    return new BestMove(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"),
-                        engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"));
+    return new BestMove(engine->singletonInstance<GameSession *>("OwlMate", "GameSession"),
+                        engine->singletonInstance<GameAnalysis *>("OwlMate", "GameAnalysis"));
 }
 
 BestMove::BestMove(const GameSession *session, GameAnalysis *analysis, QObject *parent)

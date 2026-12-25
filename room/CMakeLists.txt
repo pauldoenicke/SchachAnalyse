@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Rooms without network and user interface, so that the host can run in a server as well.
 
-qt_add_library(SchachAnalyseRoom STATIC
+qt_add_library(OwlMateRoom STATIC
   access/nickname.cpp
   access/nickname.h
   access/secret.cpp
@@ -52,5 +52,5 @@ qt_add_library(SchachAnalyseRoom STATIC
   time/system_time.h
   time/time_source.h
 )
-target_include_directories(SchachAnalyseRoom PUBLIC "${PROJECT_SOURCE_DIR}")
-target_link_libraries(SchachAnalyseRoom PUBLIC SchachCore Qt6::Core)
+target_include_directories(OwlMateRoom PUBLIC "${PROJECT_SOURCE_DIR}")
+target_link_libraries(OwlMateRoom PUBLIC OwlMateCore Qt6::Core)

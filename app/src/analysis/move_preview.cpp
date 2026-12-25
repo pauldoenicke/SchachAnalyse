@@ -40,8 +40,8 @@ QQuickItem *moveAt(QQuickItem *item, const QPointF &point)
 
 MovePreview *MovePreview::create(QQmlEngine *engine, QJSEngine *)
 {
-    return new MovePreview(engine->singletonInstance<GameSession *>("SchachAnalyse", "GameSession"),
-                           engine->singletonInstance<GameAnalysis *>("SchachAnalyse", "GameAnalysis"));
+    return new MovePreview(engine->singletonInstance<GameSession *>("OwlMate", "GameSession"),
+                           engine->singletonInstance<GameAnalysis *>("OwlMate", "GameAnalysis"));
 }
 
 MovePreview::MovePreview(const GameSession *session, const GameAnalysis *analysis, QObject *parent)

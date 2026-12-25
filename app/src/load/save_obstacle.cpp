@@ -33,7 +33,7 @@ public:
             return tr("„%1“ war nicht vollständig lesbar. Beim Überschreiben ginge der Rest verloren.").arg(name);
         const std::string_view original(content.constData(), static_cast<std::size_t>(content.size()));
         if (!core::keepsEverything(original, core::writePgn(loaded.games.constFirst().game)))
-            return tr("„%1“ enthält Angaben, die SchachAnalyse nicht speichern kann. Beim Überschreiben gingen sie verloren.").arg(name);
+            return tr("„%1“ enthält Angaben, die OwlMate nicht speichern kann. Beim Überschreiben gingen sie verloren.").arg(name);
         return {};
     }
 };

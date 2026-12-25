@@ -129,9 +129,9 @@ endif()
 set_source_files_properties(qml/theme/Theme.qml qml/analysis/MoveClasses.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 # A library, so that the tests load the same window as the app.
-qt_add_library(SchachAnalyseUi STATIC)
-qt_add_qml_module(SchachAnalyseUi
-  URI SchachAnalyse
+qt_add_library(OwlMateUi STATIC)
+qt_add_qml_module(OwlMateUi
+  URI OwlMate
   QML_FILES ${qml_files}
   SOURCES
     src/analysis/analysis_cache.cpp
@@ -283,6 +283,8 @@ qt_add_qml_module(SchachAnalyseUi
     src/settings/appearance.h
     src/settings/contrast.cpp
     src/settings/contrast.h
+    src/settings/old_name_takeover.cpp
+    src/settings/old_name_takeover.h
     src/settings/theme_catalog.cpp
     src/settings/theme_catalog.h
     src/settings/tinted_image_provider.cpp
@@ -342,33 +344,33 @@ endforeach()
 foreach(motif IN ITEMS berries dunes facets forest grain stars waves)
   list(APPEND backdrops "${PROJECT_SOURCE_DIR}/assets/backdrops/${motif}.svg")
 endforeach()
-qt_add_resources(SchachAnalyseUi assets
+qt_add_resources(OwlMateUi assets
   PREFIX /
   BASE "${PROJECT_SOURCE_DIR}/assets"
   FILES ${icons} ${pieces} ${backdrops} "${PROJECT_SOURCE_DIR}/assets/games/opera.pgn"
 )
 
-target_compile_definitions(SchachAnalyseUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
-target_include_directories(SchachAnalyseUi PUBLIC src)
+target_compile_definitions(OwlMateUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
+target_include_directories(OwlMateUi PUBLIC src)
 # The code that Qt generates for the QML types includes their headers without the folder.
 foreach(folder IN ITEMS analysis board coach friend friend/direct game load menu pieces presentation search settings)
-  target_include_directories(SchachAnalyseUi PRIVATE src/${folder})
+  target_include_directories(OwlMateUi PRIVATE src/${folder})
 endforeach()
-target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachAnalyseEngine SchachAnalyseSources
-  SchachAnalyseRoom SchachAnalyseConnections SchachCore PRIVATE Qt6::Svg)
+target_link_libraries(OwlMateUi PUBLIC Qt6::Quick OwlMateEngine OwlMateSources
+  OwlMateRoom OwlMateConnections OwlMateCore PRIVATE Qt6::Svg)
 if(ENGINE_UPDATES)
-  target_compile_definitions(SchachAnalyseUi PRIVATE ENGINE_UPDATES)
-  target_include_directories(SchachAnalyseUi PRIVATE src/stockfish)
-  target_link_libraries(SchachAnalyseUi PUBLIC SchachAnalyseEngineUpdate)
+  target_compile_definitions(OwlMateUi PRIVATE ENGINE_UPDATES)
+  target_include_directories(OwlMateUi PRIVATE src/stockfish)
+  target_link_libraries(OwlMateUi PUBLIC OwlMateEngineUpdate)
 endif()
 if(EMSCRIPTEN)
   # Offers files as a download. Qt has no public function for that outside of Qt Widgets.
   find_package(Qt6 6.12 REQUIRED COMPONENTS GuiPrivate)
-  target_link_libraries(SchachAnalyseUi PRIVATE Qt6::GuiPrivate)
+  target_link_libraries(OwlMateUi PRIVATE Qt6::GuiPrivate)
 endif()
 
-qt_add_executable(SchachAnalyse src/main.cpp)
-target_link_libraries(SchachAnalyse PRIVATE SchachAnalyseUi SchachAnalyseUiplugin)
+qt_add_executable(OwlMate src/main.cpp)
+target_link_libraries(OwlMate PRIVATE OwlMateUi OwlMateUiplugin)
 
 if(ANDROID)
   set(platform android)

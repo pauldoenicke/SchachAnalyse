@@ -4,8 +4,8 @@
 #include "friend/friend_game_archive.h"
 #include "friend_window.h"
 #include "link_network.h"
+#include "tests/app/wide_font.h"
 
-#include <QFontMetricsF>
 #include <QQmlContext>
 #include <QQmlProperty>
 #include <QScopeGuard>
@@ -57,15 +57,6 @@ private:
 };
 
 namespace {
-
-// Default fonts differ. Stretched to a fixed width, a bit more than DejaVu Sans, which is one of the widest
-QFont wideFont()
-{
-    QFont wide = QGuiApplication::font();
-    wide.setPixelSize(100);
-    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
-    return wide;
-}
 
 QList<QQuickItem *> visibleItems(QQuickItem *root)
 {

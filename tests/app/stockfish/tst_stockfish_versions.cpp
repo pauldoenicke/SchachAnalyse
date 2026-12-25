@@ -2,8 +2,8 @@
 #include "../analysis/child_processes.h"
 #include "stockfish_setup.h"
 #include "stockfish/update_error_text.h"
+#include "tests/app/wide_font.h"
 
-#include <QFontMetricsF>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -116,7 +116,7 @@ void TestStockfishVersions::cleanup()
 
 void TestStockfishVersions::asksOnceBeforeLookingAutomatically()
 {
-    const QString question = "Soll SchachAnalyse einmal am Tag nach neuen Versionen suchen?";
+    const QString question = "Soll OwlMate einmal am Tag nach neuen Versionen suchen?";
     github_->addStockfish("20");
     QVERIFY(app_->versions()->asksForChecks());
     app_->versions()->checkIfDue();
@@ -648,7 +648,7 @@ void TestStockfishVersions::fallsBackIfAVersionBreaks()
     QVERIFY(!app_->analysis()->isOutdated());
     app_->window()->grabWindow();
     const QString notice = app_->settings()->notice();
-    QVERIFY(notice.startsWith("Stockfish 20 lässt sich nicht mehr starten. SchachAnalyse verwendet jetzt das mitgelieferte Stockfish 19."));
+    QVERIFY(notice.startsWith("Stockfish 20 lässt sich nicht mehr starten. OwlMate verwendet jetzt das mitgelieferte Stockfish 19."));
     QVERIFY(app_->itemWithText(notice));
     QVERIFY(app_->press("Meldung schließen"));
     QVERIFY(!app_->itemWithText(notice));
@@ -876,9 +876,7 @@ void TestStockfishVersions::everythingFits()
 
     // As in tst_layout: a bit wider than one of the widest fonts
     const QFont font = QGuiApplication::font();
-    QFont wide = font;
-    wide.setPixelSize(100);
-    wide.setStretch(qRound(100 * 540 / QFontMetricsF(wide).horizontalAdvance(QStringLiteral("Aussehen"))));
+    const QFont wide = wideFont();
     QGuiApplication::setFont(wide);
     const auto restore = qScopeGuard([&font] { QGuiApplication::setFont(font); });
     const bool asking = state == "confirmation" || state == "removal";
@@ -909,7 +907,7 @@ void TestStockfishVersions::everythingFits()
                     QVERIFY2(area.right() <= right + 1, text.toUtf8() + where);
                 const QVariant contentWidth = item->property("contentWidth");
                 if (contentWidth.isValid())
-                    QVERIFY2(contentWidth.toDouble() <= item->width() + 1, text.toUtf8() + where);
+                    QVERIFY2(contentWidth.toDouble() <= item->width() + 1, describeWidth(item) + where);
                 const QVariant contentHeight = item->property("contentHeight");
                 if (contentHeight.isValid() && page->isAncestorOf(item))
                     QVERIFY2(contentHeight.toDouble() <= item->height() + 1, text.toUtf8() + where);

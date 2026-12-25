@@ -109,8 +109,8 @@ ApplicationWindow {
     }
 
     // Several windows can be open, and saving may replace the file. So it says which one this is.
-    title: !GameSession.fileName ? "SchachAnalyse"
-        : (GameSession.modified ? qsTr("%1 (geändert) – SchachAnalyse") : qsTr("%1 – SchachAnalyse")).arg(GameSession.fileName)
+    title: !GameSession.fileName ? "OwlMate"
+        : (GameSession.modified ? qsTr("%1 (geändert) – OwlMate") : qsTr("%1 – OwlMate")).arg(GameSession.fileName)
     width: 1360
     height: 860
     minimumWidth: desktop ? 480 : 0
