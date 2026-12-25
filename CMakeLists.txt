@@ -8,6 +8,11 @@ list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 
 # Do not change after the first release, otherwise systems treat it as a different app.
 set(APP_ID io.github.pauldoenicke.owlmate)
+if(APPLE AND NOT IOS)
+  # Qt stores the settings under the reversed domain and the name of the application, macOS its own under the bundle
+  # identifier. If they differed only in case, both would write to the same file without knowing of each other.
+  set(APP_ID io.github.pauldoenicke.OwlMate)
+endif()
 
 include(Compiler)
 include(Stockfish)

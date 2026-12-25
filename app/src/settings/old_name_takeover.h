@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <QSet>
 #include <QString>
 #include <QVariant>
 
@@ -15,8 +16,9 @@ class QSettings;
 // once: settings, imported pieces, games against a friend, installed Stockfish versions and caches. Has to run before
 // anything reads a setting. Does nothing on phones and in the browser.
 //
-// It copies, so an abort loses nothing, and the next start continues. The old app may be running meanwhile and stays
-// usable. Only the seat in an interrupted game moves, because nobody may hold it twice.
+// It copies, so an abort loses nothing. After an abort or a failure, the next start continues, but only a few times.
+// The old app may be running meanwhile and stays usable. Only the seat in an interrupted game moves, because nobody
+// may hold it twice.
 class OldNameTakeover
 {
 public:
@@ -42,13 +44,21 @@ private:
 
     static Places oldPlaces();
 
-    void takeFiles() const;
-    void takeSettings();
-    void takeSeat() const;
+    bool isDue() const;
+    // Exists from the first step until everything has arrived, or for good if it never does.
+    QString marker() const;
+    int readAttempts() const;
+    void readArrived();
+    bool writeMarker(int attempts) const;
+
+    // Return false if it is worth another attempt.
+    bool takeFiles();
+    bool takeSettings();
+    bool takeSeat();
 
     // Nothing is overwritten, and an incomplete copy never has the final name.
-    void copy(const QString &from, const QString &to) const;
-    void copyFiles(const QString &fromFolder, const QString &toFolder) const;
+    bool copy(const QString &from, const QString &to);
+    bool copyFiles(const QString &fromFolder, const QString &toFolder);
 
     // Lets addresses of files and folders lead to the copies.
     QVariant moved(const QVariant &value) const;
@@ -58,4 +68,6 @@ private:
     const Places old_;
     const Places new_;
     std::vector<std::pair<QString, QString>> folders_; // old and new ones
+    // Does not come again with another attempt, because the user may have deleted it in the meantime.
+    QSet<QString> arrived_;
 };

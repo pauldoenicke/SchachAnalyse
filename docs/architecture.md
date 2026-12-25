@@ -736,15 +736,16 @@ Qt Network loads the library for https at runtime.
 | Android, iOS | The system determines the window size |
 | Browser | Single-threaded Qt for WebAssembly, loaded by `packaging/web/index.html` |
 
-The application ID is `io.github.pauldoenicke.owlmate` on all platforms. It must not change after the first release, because systems would treat the app as a different one.
+The application ID is `io.github.pauldoenicke.owlmate`, on macOS `io.github.pauldoenicke.OwlMate`. There, Qt stores the settings under the reversed domain with the name of the application, and macOS stores its own under the bundle identifier. If both differed only in case, they would overwrite each other in one file. The ID must not change after the first release, because systems would treat the app as a different one.
 
 Before the first release, the app was called SchachAnalyse and stored settings and data under that name. `OldNameTakeover` copies them at the first start, before anything reads a setting:
 
 - **Only into empty places.** Nothing is overwritten. As soon as there is a setting, a game, a version of Stockfish or a set of pieces under the new name, nothing happens any more.
-- **An abort loses nothing.** Every file gets its final name when it is complete, and the file `takeover-unfinished` exists until the end. With it, the next start adds what is missing. A lock file lets only one window do that.
+- **An abort loses nothing.** Every file gets its final name when it is complete, and the file `takeover-unfinished` exists until the end. With it, the next start adds what is missing. A lock file lets only one window do that. Another one waits for ten seconds and then starts without the old data. What it stores meanwhile stays.
 - **The old app may be running.** It keeps everything and stays usable. Only the seat in an interrupted game moves, because nobody may hold it twice. If a window of the old app is playing, the seat stays there.
 - **Addresses** of files in the settings lead to the copies.
-- What cannot be copied, for example because the disk is full, stays in the old folder and is not tried again.
+- **After a failure,** for example because the disk is full, the app starts nevertheless, and the next start tries again. The file `takeover-unfinished` lists what has arrived, so that nothing comes back that the user has deleted since then. Every start counts as an attempt, also an aborted one. After three, the file stays, and nothing is taken over any more. The old folder still has everything. Caches are only tried along with the rest.
+- **The lock of the analysis** does not reach from the old app to the new one: during a game in the old app, the new one does not know about it.
 
 On Android the `versionCode` is calculated from the version: major × 1,000,000 + minor × 1,000 + patch + 1.
 

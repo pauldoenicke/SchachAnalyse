@@ -454,7 +454,7 @@ After a loss, `invitationReady` comes again with a new text. It is only needed i
 | `app/tst_moves.cpp` | Move list with variations, navigation, players, clocks and captured pieces |
 | `app/tst_load.cpp` | Loading and saving, damaged PGN and FEN, several games, clipboard, drag and drop |
 | `app/tst_appearance.cpp` | Colors, stored settings, import of pieces |
-| `app/tst_old_name_takeover.cpp` | Data of the former name: complete takeover, second start, nothing old, new data already there, abort at every step, addresses inside the settings, game running in the old app |
+| `app/tst_old_name_takeover.cpp` | Data of the former name: complete takeover, second start, nothing old, new data already there, abort at every step, failures and later attempts, a second window, addresses inside the settings, game running in the old app |
 | `app/tst_themes.cpp` | Contrast of every theme in light and dark, highlights on every board, choice and changes |
 | `app/tst_unsaved.cpp` | Question about unsaved moves before a new game, loading and quitting |
 | `app/tst_search.cpp` | Search by name, loading more, filter, opening a game and going back, every message, links, keyboard and touch, every window size |

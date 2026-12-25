@@ -72,6 +72,7 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Order of signals:** `GameSession` puts the game on the board first and announces the change afterwards. Keep that, others read the session from these signals.
 - **Way into a room:** `RoomWay` brings its own steps, texts and settings, so another connection needs no change of the views. A server as host needs more: `FriendGame::resume()` and some texts still assume that the room ends with the app of its creator. `tests/app/friend/memory_rooms.h` proves it with a short code and no answer.
 - **Former name:** `OldNameTakeover` copies settings and data of SchachAnalyse once, see `docs/architecture.md`. Remove it after a few releases. Tested only on Linux, open on Windows (registry) and macOS (preferences).
+- **Identifier on macOS:** `io.github.pauldoenicke.OwlMate`, unlike the lowercase one of all other systems, so that Qt and macOS use the same domain for the settings. Set in the top-level `CMakeLists.txt`. Check at the first Mac build that settings survive a restart and an open file dialog.
 - **Never end processes by name** (`pkill stockfish`), the app may be running at the same time.
 
 ## Working routine
