@@ -51,7 +51,8 @@ jobs:
       matrix:
         name: ${{ fromJSON(inputs.platform == 'all' && '["linux", "windows", "macos"]' || format('["{0}"]', inputs.platform)) }}
     # The AppImage only runs on systems whose glibc is at least as new as the one here.
-    runs-on: ${{ matrix.name == 'linux' && 'ubuntu-24.04' || format('{0}-latest', matrix.name) }}
+    # GitHub often has no free Mac with an Apple chip. An Intel one builds for both chips as well.
+    runs-on: ${{ matrix.name == 'linux' && 'ubuntu-24.04' || matrix.name == 'macos' && 'macos-26-intel' || 'windows-latest' }}
     steps:
       - uses: actions/checkout@v7
       - name: Install CMake and appimagetool
@@ -346,7 +347,7 @@ jobs:
 
   ios:
     if: github.ref == 'refs/heads/main' && contains(fromJSON('["all", "ios"]'), inputs.platform)
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/qt
