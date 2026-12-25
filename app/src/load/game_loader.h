@@ -11,6 +11,7 @@
 #include <QUrl>
 
 #include <memory>
+#include <optional>
 
 class FriendGame;
 class GameAnalysis;
@@ -30,8 +31,9 @@ class GameLoader : public QObject
     Q_PROPERTY(QString notice READ notice NOTIFY messagesChanged FINAL)
     // Filled if the text contains several games. choose() picks one.
     Q_PROPERTY(GameChoiceModel *choices READ choices CONSTANT FINAL)
-    // Fetches a game from Chess.com. cancel() stops that.
+    // Fetches a game from Chess.com or waits for the content of a file. cancel() stops that.
     Q_PROPERTY(bool busy READ isBusy NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString busyText READ busyText NOTIFY stateChanged FINAL)
     // Chess.com does not tell who played the linked game. submitUsername() continues, cancel() gives up.
     Q_PROPERTY(bool usernameNeeded READ isUsernameNeeded NOTIFY stateChanged FINAL)
     // Set while Chess.com asks the app to wait, also during a search
@@ -56,12 +58,21 @@ public:
     QString notice() const { return notice_; }
     GameChoiceModel *choices() { return &choices_; }
     bool isBusy() const;
+    QString busyText() const;
     bool isUsernameNeeded() const;
     QString waitText() const;
     bool isFromSearch() const { return fromSearch_; }
 
     // Shows an error instead of a game.
     void fail(const QString &error);
+
+    // For a file that the system hands over without an address on this device, only with a name. Nothing instead of the
+    // content means that it could not be read.
+    void loadContent(const QString &name, const std::optional<QByteArray> &content);
+    // The same if reading takes time, for example because another app only downloads the file now. awaitFile() returns
+    // a number for finishFile(), or 0 if nothing can be loaded. Whatever else is loaded meanwhile replaces the file.
+    int awaitFile();
+    void finishFile(int number, const QString &name, const std::optional<QByteArray> &content);
 
     // Describes what the text seems to be, for display while typing.
     Q_INVOKABLE QString describe(const QString &text) const;
@@ -113,6 +124,7 @@ private:
     void useLock();
 
     void open(const QString &text);
+    void useFile(const GameFile &file, const std::optional<QByteArray> &content);
     void useResult(const LoadResult &result);
     void useError(const SourceError &error);
     void useState();
@@ -136,11 +148,14 @@ private:
     bool fromNetwork_ = false;
     bool rowOpened_ = false;
     bool usernameGiven_ = false;
-    // The file on this device that is being read
+    // The file that is being read, and its content if it is on this device
     struct {
         QUrl url;
+        QString name;
         QByteArray content;
     } file_;
+    int awaited_ = 0; // number of the file that has not arrived yet
+    int lastAwaited_ = 0;
     bool replaces_ = false; // The user has already decided about unsaved moves. Only counts for the result that comes next.
     QString link_; // text with the last link, to try again with another name
     QString nextUsername_; // for the moment when the source asks for it

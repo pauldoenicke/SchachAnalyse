@@ -48,6 +48,9 @@ Popup {
             Layout.fillHeight: true
             implicitHeight: contentHeight
             title: qsTr("Partien filtern")
+            canGoBack: true
+            backText: qsTr("Zurück ohne Änderung")
+            onBack: root.close()
 
             AppText {
                 Layout.fillWidth: true

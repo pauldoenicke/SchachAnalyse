@@ -126,6 +126,9 @@ if(ENGINE_UPDATES)
     src/stockfish/update_error_text.h
   )
 endif()
+if(ANDROID)
+  set(phone_sources src/load/android_intents.cpp src/load/android_intents.h)
+endif()
 set_source_files_properties(qml/theme/Theme.qml qml/analysis/MoveClasses.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 # A library, so that the tests load the same window as the app.
@@ -192,6 +195,8 @@ qt_add_qml_module(OwlMateUi
     src/friend/direct/direct_host.h
     src/friend/direct/direct_rooms.cpp
     src/friend/direct/direct_rooms.h
+    src/friend/direct/local_network.cpp
+    src/friend/direct/local_network.h
     src/friend/direct/privacy_text.cpp
     src/friend/direct/privacy_text.h
     src/friend/direct/stun_setting.cpp
@@ -215,6 +220,7 @@ qt_add_qml_module(OwlMateUi
     src/game/game_file.h
     src/game/game_session.cpp
     src/game/game_session.h
+    src/game/kept_game.h
     src/game/move_list_model.cpp
     src/game/move_list_model.h
     src/game/move_path.cpp
@@ -225,6 +231,10 @@ qt_add_qml_module(OwlMateUi
     src/game/player.h
     src/game/running_game.cpp
     src/game/running_game.h
+    src/game/session_keeper.cpp
+    src/game/session_keeper.h
+    src/game/session_store.cpp
+    src/game/session_store.h
     src/load/file_content.cpp
     src/load/file_content.h
     src/load/file_open_listener.cpp
@@ -235,10 +245,14 @@ qt_add_qml_module(OwlMateUi
     src/load/game_loader.h
     src/load/game_saver.cpp
     src/load/game_saver.h
+    src/load/incoming_games.cpp
+    src/load/incoming_games.h
     src/load/pgn_file_name.cpp
     src/load/pgn_file_name.h
     src/load/problem_text.cpp
     src/load/problem_text.h
+    src/load/received_file_name.cpp
+    src/load/received_file_name.h
     src/load/recent_games.cpp
     src/load/recent_games.h
     src/load/save_obstacle.cpp
@@ -251,6 +265,8 @@ qt_add_qml_module(OwlMateUi
     src/menu/key_names.h
     src/menu/mac_menu_names.cpp
     src/menu/mac_menu_names.h
+    src/navigation/edge_swipe.cpp
+    src/navigation/edge_swipe.h
     src/pieces/drawing_effort.cpp
     src/pieces/drawing_effort.h
     src/pieces/piece_image_provider.cpp
@@ -292,6 +308,7 @@ qt_add_qml_module(OwlMateUi
     src/settings/window_placement.cpp
     src/settings/window_placement.h
     ${update_sources}
+    ${phone_sources}
 )
 
 set(icons
@@ -353,7 +370,7 @@ qt_add_resources(OwlMateUi assets
 target_compile_definitions(OwlMateUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
 target_include_directories(OwlMateUi PUBLIC src)
 # The code that Qt generates for the QML types includes their headers without the folder.
-foreach(folder IN ITEMS analysis board coach friend friend/direct game load menu pieces presentation search settings)
+foreach(folder IN ITEMS analysis board coach friend friend/direct game load menu navigation pieces presentation search settings)
   target_include_directories(OwlMateUi PRIVATE src/${folder})
 endforeach()
 target_link_libraries(OwlMateUi PUBLIC Qt6::Quick OwlMateEngine OwlMateSources

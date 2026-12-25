@@ -34,6 +34,9 @@ Item {
         showsResults = true;
         search.openFilter();
     }
+    function closeFilter() {
+        search.closeFilter();
+    }
 
     GameChoice {
         id: choice
@@ -113,7 +116,7 @@ Item {
         }
         AppText {
             Layout.fillWidth: true
-            text: GameLoader.busy ? GameLoader.waitText || qsTr("Partie wird gesucht …") : GameLoader.error || GameLoader.describe(input.text)
+            text: GameLoader.busy ? GameLoader.waitText || GameLoader.busyText : GameLoader.error || GameLoader.describe(input.text)
             color: GameLoader.error ? Theme.warning : Theme.dim
             font.pixelSize: Theme.px(14)
             Accessible.role: GameLoader.error ? Accessible.AlertMessage : Accessible.StaticText

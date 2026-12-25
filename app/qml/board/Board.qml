@@ -10,6 +10,8 @@ Item {
     property bool flipped: false
     property bool drawingMode: false
     property int drawingColor: 0
+    // For EdgeSwipe: a drag here moves a piece or draws.
+    readonly property bool ownsSideDrags: true
     // The text of the coach is in view, so the squares and arrows that belong to it help.
     property bool showsCoach: false
     property bool explainsBestMove: false

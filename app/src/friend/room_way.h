@@ -54,6 +54,8 @@ public:
     virtual bool isConnected() const = 0;
     // For the participant in this app, after found(). Can be called again after every loss.
     virtual std::unique_ptr<room::Connection> dial() = 0;
+    // The app was stopped for a while, as phones do in the background, and runs again.
+    virtual void wakeUp() { }
 
 signals:
     void changed();

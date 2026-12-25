@@ -31,6 +31,9 @@ ColumnLayout {
         PlayerSearch.editFilter();
         sheet.open();
     }
+    function closeFilter() {
+        sheet.close();
+    }
     function openRow(row: int) {
         list.currentIndex = row;
         if (!PlayerSearch.isLoadable(row))

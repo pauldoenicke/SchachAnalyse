@@ -22,6 +22,12 @@ FriendGameLock::FriendGameLock(const QString &folder, GameAnalysis *analysis, QO
     look();
 }
 
+void FriendGameLock::forgetOthers(const QString &folder)
+{
+    for (const QString &marks : {folder + kOpenRooms, folder + kRunningGames})
+        QDir(marks).removeRecursively();
+}
+
 bool FriendGameLock::isUsable() const
 {
     return std::ranges::all_of(QStringList{folder_, folder_ + kOpenRooms, folder_ + kRunningGames}, [](const QString &folder) {

@@ -27,13 +27,13 @@ class AppWindow
 {
 public:
     explicit AppWindow(const GameSourceSettings &sources = withoutInternet(), const EngineProvider &engines = withoutEngine(),
-                       const RoomWays &rooms = directRooms())
+                       const RoomWays &rooms = directRooms(), bool isPhone = false)
     {
         QObject::connect(&engine_, &QQmlEngine::warnings, &engine_, [this](const QList<QQmlError> &warnings) {
             for (const QQmlError &warning : warnings)
                 errors_ << warning.toString();
         });
-        loadWindow(engine_, sources, engines, rooms);
+        loadWindow(engine_, sources, engines, rooms, isPhone);
         if (!engine_.rootObjects().isEmpty())
             window_ = qobject_cast<QQuickWindow *>(engine_.rootObjects().constFirst());
     }
@@ -48,6 +48,12 @@ public:
     }
 
     static EngineProvider withoutEngine() { return engineProgram(QStringLiteral("/does/not/exist")); }
+
+    // As on a phone: stores the games and brings them back. The data are in XDG_DATA_HOME.
+    static std::unique_ptr<AppWindow> phone(const EngineProvider &engines = withoutEngine())
+    {
+        return std::make_unique<AppWindow>(withoutInternet(), engines, directRooms(), true);
+    }
 
     // Shows the window in the given size and gives it the keyboard focus.
     bool open(const QSize &size = {1360, 860})

@@ -5,6 +5,8 @@
 
 #include "analysis/move_preview.h"
 #include "coach/best_move.h"
+#include "game/session_keeper.h"
+#include "load/incoming_games.h"
 #include "load/recent_games.h"
 
 #include <QClipboard>
@@ -76,6 +78,10 @@ private slots:
     void newWindowDuringAGame();
     void onlyOneWindowHasARoom();
     void guestComesBackAfterARestart();
+    void phoneIsClosedDuringAGame_data();
+    void phoneIsClosedDuringAGame();
+    void phoneIsClosedAfterAGame();
+    void sharedInvitationLeadsBack();
     void guestGivesUpAfterARestart();
     void waitingTooLongAfterARestart();
     void hostCannotComeBackAfterARestart();
@@ -99,11 +105,11 @@ private:
     FriendWindow &anna() { return *friends_->anna; }
     FriendWindow &ben() { return *friends_->ben; }
     void pass(room::milliseconds duration = {}) { friends_->pass(duration); }
-    void restartBen()
+    void restartBen(bool isPhone = false)
     {
         friends_->ben.reset(); // As after a crash, nobody says goodbye.
         friends_->rooms.time.advance(0s);
-        friends_->ben = FriendWindow::create(friends_->bensFolder, friends_->rooms.ways(), engines_->provider());
+        friends_->ben = FriendWindow::create(friends_->bensFolder, friends_->rooms.ways(), engines_->provider(), isPhone);
         QVERIFY(friends_->ben->window());
     }
     void interrupt()
@@ -179,6 +185,18 @@ void TestFriendLock::checkLocked(FriendWindow &app)
     app.loader()->loadExample();
     QFileOpenEvent event(url);
     QCoreApplication::sendEvent(QCoreApplication::instance(), &event);
+    // What other apps hand over on a phone
+    int reads = 0;
+    IncomingGames incoming(app.loader(), [&reads](int, const QString &) { ++reads; });
+    for (const QString action : {"android.intent.action.VIEW", "android.intent.action.SEND"}) {
+        incoming.receive({action, "content://com.example.files/1", "com.example.files", {}});
+        incoming.receive({action, {}, {}, kPgn});
+        incoming.receive({action, "file:///a.pgn", {}, {}});
+    }
+    incoming.receive({"android.intent.action.SEND", {}, {}, "https://www.chess.com/game/live/1"});
+    app.loader()->loadContent("a.pgn", kPgn.toUtf8());
+    QCOMPARE(reads, 0);
+    QCOMPARE(app.view(), view);
     app.waitForLoader();
     app.session()->newGame();
 
@@ -399,6 +417,85 @@ void TestFriendLock::guestComesBackAfterARestart()
     pass();
     QVERIFY(!ben().analysis()->isLocked());
     QVERIFY(!QFile::exists(friends_->bensFolder.seatFile()));
+}
+
+// A game that was analyzed before comes back as well, but only below, and without lifting the lock for a moment.
+void TestFriendLock::phoneIsClosedDuringAGame_data()
+{
+    QTest::addColumn<bool>("unsaved");
+    QTest::newRow("saved game before") << false;
+    QTest::newRow("own moves before") << true;
+}
+
+void TestFriendLock::phoneIsClosedDuringAGame()
+{
+    QFETCH(bool, unsaved);
+    restartBen(true);
+    QVERIFY(ben().open({393, 852}));
+    ben().load("[White \"Clara\"]\n\n1. d4 d5 2. c4 1-0");
+    ben().session()->goToEnd();
+    if (unsaved)
+        ben().drag("e7", "e6");
+    friends_->begin(300, 2);
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}, {"g1", "f3"}});
+    emit qGuiApp->applicationStateChanged(Qt::ApplicationInactive);
+    pass();
+    for (int i = 0; i < 2; ++i) {
+        restartBen(true);
+        QVERIFY(ben().analysis()->isLocked());
+        QCOMPARE(ben().moves(), 3);
+        QVERIFY(ben().session()->isLive());
+        QCOMPARE(ben().session()->coversMoves(), unsaved);
+        QVERIFY(ben().open({393, 852}));
+        QCOMPARE(ben().game()->state(), FriendGame::Returning);
+        QCOMPARE(ben().view(), "friend");
+    }
+    checkLocked(ben());
+    QCOMPARE(ben().session()->coversMoves(), unsaved);
+
+    ben().game()->enter(anna().game()->outgoing());
+    pass(10s);
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    friends_->play({{"b8", "c6"}});
+    ben().game()->resign();
+    pass();
+    QVERIFY(!ben().analysis()->isLocked());
+    ben().session()->markSaved();
+    ben().game()->leave();
+    QCOMPARE(ben().session()->white().name, unsaved ? "Clara" : "Anna");
+    QCOMPARE(ben().session()->isModified(), unsaved);
+}
+
+// Neither the seat nor the lock comes back, but the game does.
+void TestFriendLock::phoneIsClosedAfterAGame()
+{
+    restartBen(true);
+    QVERIFY(ben().open({393, 852}));
+    friends_->begin();
+    friends_->play({{"f2", "f3"}, {"e7", "e5"}, {"g2", "g4"}, {"d8", "h4"}});
+    QCOMPARE(ben().game()->state(), FriendGame::Over);
+    restartBen(true); // At once, nothing else has happened since the last move.
+    QVERIFY(!ben().analysis()->isLocked());
+    QVERIFY(ben().open({393, 852}));
+    QCOMPARE(ben().game()->state(), FriendGame::Lobby);
+    QCOMPARE(ben().view(), "analysis"); // where the game is
+    QCOMPARE(ben().moves(), 4);
+    QVERIFY(ben().session()->isOnlyHere());
+    QVERIFY(ben().analysis()->isRated());
+}
+
+// The friend sends the new invitation with a messenger, and the player shares it with the app.
+void TestFriendLock::sharedInvitationLeadsBack()
+{
+    friends_->begin();
+    friends_->play({{"e2", "e4"}});
+    restartBen(true);
+    QVERIFY(ben().open({393, 852}));
+    IncomingGames incoming(ben().loader(), [](int, const QString &) { });
+    incoming.receive({"android.intent.action.SEND", {}, {}, "Komm zurück: " + anna().game()->outgoing()});
+    pass(10s);
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    QVERIFY(ben().analysis()->isLocked());
 }
 
 void TestFriendLock::guestGivesUpAfterARestart()

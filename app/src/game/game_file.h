@@ -12,4 +12,6 @@ struct GameFile {
     QByteArray fingerprint = {};
     // Why saving must not replace the file, because something in it would be lost. Empty if nothing would
     QString obstacle = {};
+    // Of a file that has no address of its own here, for example one that another app on a phone has handed over
+    QString name = {};
 };

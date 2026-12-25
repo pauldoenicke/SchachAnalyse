@@ -8,8 +8,11 @@ ApplicationWindow {
 
     // On phones and in the browser the system determines the size.
     readonly property bool desktop: !["android", "ios", "wasm"].includes(Qt.platform.os)
-    // Only tests change it.
+    // The tests set it, too.
     property bool phone: ["android", "ios"].includes(Qt.platform.os)
+
+    // Android has a gesture of its own. The tests set it, too.
+    property bool swipesBack: Qt.platform.os === "ios"
 
     // Large text needs the layout of a smaller window.
     readonly property real textWidth: width / Theme.scale
@@ -29,8 +32,25 @@ ApplicationWindow {
     property real keyboardHeight: Qt.inputMethod.visible
         ? Qt.inputMethod.keyboardRectangle.height / (Qt.platform.os === "android" ? Screen.devicePixelRatio : 1) : 0
 
-    readonly property bool canGoBack: GameSession.promotionSquare >= 0 || GameLoader.choices.count > 0
-        || view !== home || friendPage.reconnecting || coversBoard || actions.draw.checked || returnsToResults
+    // What a way back closes now: always only the topmost thing. Empty if there is nothing left, then the back gesture
+    // of Android puts the app into the background. The keyboard on the screen is not part of it, because Android hides that one itself.
+    readonly property string topLayer: MovePreview.source && phone ? "preview"
+        : overwriteQuestion.visible ? "overwriteQuestion"
+        : GameSession.asks ? "unsavedQuestion" // It may be about to open.
+        : friendQuestion.visible ? "friendQuestion"
+        : FriendGame.decisionNeeded ? "keepQuestion"
+        : loadPage.filterOpen ? "filter"
+        : GameSession.promotionSquare >= 0 ? "promotion"
+        : GameLoader.choices.count > 0 ? "choices"
+        : view === "load" && GameLoader.usernameNeeded ? "username"
+        : view === "load" && loadPage.showsResults ? "results"
+        : view === "friend" && friendPage.presents ? "presentPage"
+        : view !== home ? "view"
+        : friendPage.reconnecting ? "reconnecting"
+        : coversBoard ? "overview"
+        : actions.draw.checked ? "drawing"
+        : returnsToResults ? "openedResult" : ""
+    readonly property bool canGoBack: topLayer !== ""
     // The game was opened from the results of the search, so going back leads there. Only once,
     // otherwise the back gesture could never leave the app.
     property bool returnsToResults: false
@@ -77,30 +97,59 @@ ApplicationWindow {
             GameSession.settle();
     }
 
-    // Closes the topmost of the things that cover the board or change its behavior.
+    // Every way back leads here: the gesture of Android, the swipe on the iPhone, Escape and the buttons of the views.
     function goBack() {
-        if (GameSession.promotionSquare >= 0)
+        switch (topLayer) {
+        case "preview":
+            MovePreview.close();
+            break;
+        case "overwriteQuestion":
+            overwriteQuestion.cancel();
+            break;
+        case "unsavedQuestion":
+            GameSession.stay();
+            break;
+        case "friendQuestion":
+            friendQuestion.cancel();
+            break;
+        case "keepQuestion":
+            FriendGame.cancelDecision();
+            break;
+        case "filter":
+            loadPage.closeFilter();
+            break;
+        case "promotion":
             GameSession.cancelPromotion();
-        else if (GameLoader.choices.count > 0)
+            break;
+        case "choices":
             GameLoader.dismissChoices();
-        else if (view === "load" && GameLoader.usernameNeeded)
+            break;
+        case "username":
             GameLoader.cancel();
-        else if (view === "load" && loadPage.showsResults)
+            break;
+        case "results":
             loadPage.leaveResults();
-        else if (view === "stockfish")
-            view = "analysisSettings";
-        else if (view === "friendSettings")
-            view = "friend";
-        else if (view !== home)
+            break;
+        case "presentPage":
+            friendPage.presenting = false;
             view = home;
-        else if (friendPage.reconnecting)
+            break;
+        case "view":
+            view = view === "stockfish" ? "analysisSettings" : view === "friendSettings" ? "friend" : home;
+            break;
+        case "reconnecting":
             friendPage.reconnecting = false;
-        else if (coversBoard)
+            break;
+        case "overview":
             wantsOverview = false;
-        else if (actions.draw.checked)
+            break;
+        case "drawing":
             actions.draw.checked = false;
-        else if (returnsToResults)
+            break;
+        case "openedResult":
             showResults();
+            break;
+        }
     }
 
     function showResults() {
@@ -148,9 +197,19 @@ ApplicationWindow {
         board.showFrom(FriendGame.ownBlack ? GameLoader.BlackSide : GameLoader.WhiteSide);
     }
 
+    // Kept for the next start on a phone. The page after a game against a friend is gone then, but not its game.
+    readonly property string viewToKeep: view === "friend" && (friendPage.hasGame || FriendGame.playing) ? "analysis" : view
+    readonly property bool sideToKeep: board.flipped
+    onViewToKeepChanged: SessionKeeper.remember(viewToKeep, sideToKeep)
+    onSideToKeepChanged: SessionKeeper.remember(viewToKeep, sideToKeep)
+
     Component.onCompleted: {
         if (desktop)
             WindowPlacement.restore(root);
+        if (["analysis", "load", "friend", "appearance", "analysisSettings", "friendSettings"].includes(SessionKeeper.restoredView)) {
+            board.flipped = SessionKeeper.restoredFlipped;
+            view = SessionKeeper.restoredView;
+        }
         // The app was closed during a game.
         if (FriendGame.playing) {
             view = "friend";
@@ -158,7 +217,7 @@ ApplicationWindow {
         }
     }
     onClosing: close => {
-        // The back gesture of Android closes the window.
+        // Whoever closes the window of a phone from outside means the way back.
         if (phone && canGoBack && !quits) {
             goBack();
             close.accepted = false;
@@ -169,8 +228,9 @@ ApplicationWindow {
             close.accepted = false;
             return;
         }
-        // Every game that would be lost comes on the board with a question. One that goes on at another place is not.
-        if (!GameSession.mayQuit(FriendGame.takenOver)) {
+        // Phones bring every game back at the next start, so nothing is lost. Everywhere else, or if storing fails, every
+        // game that would be lost comes on the board with a question. One that goes on at another place is not.
+        if (!(phone && SessionKeeper.store()) && !GameSession.mayQuit(FriendGame.takenOver)) {
             close.accepted = false;
             return;
         }
@@ -232,10 +292,39 @@ ApplicationWindow {
         onQuitRequested: root.close()
     }
     Shortcut {
-        sequences: ["Escape", "Back"]
-        // Otherwise the back gesture has to reach the system, which leaves the app.
+        sequence: "Escape"
         enabled: root.shortcutsApply && root.canGoBack
         onActivated: root.goBack()
+    }
+    // Key of the back gesture of Android. If nobody takes it, Qt puts the app into the background. A running game must
+    // not be left like that by accident.
+    Shortcut {
+        readonly property bool leavesGame: root.phone && FriendGame.playing && !FriendGame.takenOver
+
+        sequence: "Back"
+        enabled: root.shortcutsApply && (root.canGoBack || leavesGame)
+        onActivated: {
+            if (root.canGoBack)
+                root.goBack();
+            else
+                friendQuestion.ask("quit");
+        }
+    }
+
+    EdgeSwipe {
+        // What the finger has found. Touching the window beside a menu may already close it.
+        property string found
+
+        window: root
+        enabled: root.swipesBack && !MovePreview.source
+        overlaid: ["overwriteQuestion", "unsavedQuestion", "friendQuestion", "keepQuestion", "filter", "promotion"].includes(root.topLayer)
+        onBegan: found = root.topLayer
+        onSwiped: {
+            if (Qt.inputMethod.visible)
+                Qt.inputMethod.hide();
+            else if (root.topLayer === found)
+                root.goBack();
+        }
     }
 
     Connections {

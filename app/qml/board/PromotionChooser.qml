@@ -54,5 +54,14 @@ Popup {
                 onClicked: root.chosen(modelData.letter)
             }
         }
+        // A tap beside it does the same, but nothing says so.
+        IconButton {
+            visible: Theme.touchLayout
+            width: Math.max(Theme.touchSize, root.squareSize)
+            height: Theme.touchSize
+            text: qsTr("Zug nicht ausführen")
+            icon.source: "qrc:/icons/controls/close.svg"
+            onClicked: root.close()
+        }
     }
 }

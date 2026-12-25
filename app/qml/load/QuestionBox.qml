@@ -16,6 +16,11 @@ Popup {
 
     signal answered(index: int)
 
+    // The answer that changes nothing
+    function cancel() {
+        answered(cancelIndex);
+    }
+
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(Theme.px(420), parent.width - 24)
@@ -37,8 +42,8 @@ Popup {
         contentHeight: column.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         clip: contentHeight > height
-        Keys.onEscapePressed: root.answered(root.cancelIndex)
-        Keys.onBackPressed: root.answered(root.cancelIndex)
+        Keys.onEscapePressed: root.cancel()
+        Keys.onBackPressed: root.cancel()
 
         ColumnLayout {
             id: column

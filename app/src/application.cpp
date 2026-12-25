@@ -3,6 +3,10 @@
 
 #include "analysis/analysis_settings.h"
 #include "friend/friend_game.h"
+#include "game/session_keeper.h"
+#ifdef Q_OS_ANDROID
+#include "load/android_intents.h"
+#endif
 #include "load/file_open_listener.h"
 #include "load/game_loader.h"
 #include "pieces/piece_image_provider.h"
@@ -30,13 +34,20 @@ void setApplicationInfo()
 }
 
 void loadWindow(QQmlApplicationEngine &engine, const GameSourceSettings &sources, const EngineProvider &engines,
-                const RoomWays &rooms)
+                const RoomWays &rooms, bool isPhone)
 {
     engine.singletonInstance<AnalysisSettings *>("OwlMate", "AnalysisSettings")->setProvider(engines);
     // First, because it has to react when the lock is set.
-    engine.singletonInstance<GameLoader *>("OwlMate", "GameLoader")->start(sources);
+    auto *loader = engine.singletonInstance<GameLoader *>("OwlMate", "GameLoader");
+    loader->start(sources);
+    auto *listener = new FileOpenListener(loader);
     // Before the window exists, so that nothing helps for a moment if a game is still running.
-    engine.singletonInstance<FriendGame *>("OwlMate", "FriendGame")->start(rooms);
+    engine.singletonInstance<FriendGame *>("OwlMate", "FriendGame")->start(rooms, isPhone);
+    if (isPhone) {
+        // Only now, so that a running game against a friend is on the board and has set the lock.
+        engine.singletonInstance<SessionKeeper *>("OwlMate", "SessionKeeper")->restore();
+        engine.setInitialProperties({{QStringLiteral("phone"), true}});
+    }
     const auto *pieces = engine.singletonInstance<PieceSets *>("OwlMate", "PieceSets");
     engine.addImageProvider(QStringLiteral("pieces"), new PieceImageProvider(pieces));
     engine.addImageProvider(QStringLiteral("tinted"), new TintedImageProvider);
@@ -45,7 +56,11 @@ void loadWindow(QQmlApplicationEngine &engine, const GameSourceSettings &sources
     engine.singletonInstance<StockfishVersions *>("OwlMate", "StockfishVersions");
 #endif
     engine.loadFromModule("OwlMate", "Main");
-    new FileOpenListener(engine.singletonInstance<GameLoader *>("OwlMate", "GameLoader"));
+    // Whatever the system hands over comes last and takes the place of the last game, with the usual question.
+    listener->start();
+#ifdef Q_OS_ANDROID
+    receiveAndroidIntents(loader);
+#endif
 }
 
 void openArguments(QQmlApplicationEngine &engine, const QStringList &arguments)

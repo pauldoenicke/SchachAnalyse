@@ -149,7 +149,8 @@ public:
     static FriendGame *create(QQmlEngine *engine, QJSEngine *);
 
     // Call it once before anything else. The app is locked afterwards if a game was running when it was closed.
-    void start(RoomWays ways);
+    // isAlone: no other window can be open, so whatever says that one plays is left over from the past.
+    void start(RoomWays ways, bool isAlone = false);
 
     State state() const;
     bool isPlaying() const { return lock_ && lock_->isPlaying(); }
@@ -267,6 +268,8 @@ private:
     };
 
     void resume();
+    // The app is in front again after the system had stopped it.
+    void wakeUp();
     bool begin(std::unique_ptr<RoomWay> way, bool isHost);
     void enterAnotherRoom(const QString &text);
     // Asks once whether the app keeps the games. Returns true if it has to wait for the answer.
@@ -305,6 +308,7 @@ private:
     RoomWays ways_;
     std::unique_ptr<FriendGameLock> lock_;
     std::unique_ptr<ForegroundWatch> foreground_;
+    bool wasStopped_ = false; // since the app was in front
 
     // Every way has to live longer than its participant.
     std::vector<std::unique_ptr<RoomWay>> closing_;

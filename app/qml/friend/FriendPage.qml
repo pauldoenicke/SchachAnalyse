@@ -17,6 +17,7 @@ Item {
     property bool reconnecting: false
     // The player wants to present the game on the board instead of playing.
     property bool presenting: false
+    readonly property bool presents: presenting && FriendGame.state === FriendGame.Lobby
     readonly property bool hasGame: [FriendGame.Playing, FriendGame.Over].includes(FriendGame.state)
     // The board is part of the view. Everything else needs the space for texts and the keyboard.
     readonly property bool showsBoard: hasGame && !reconnecting
@@ -50,13 +51,10 @@ Item {
     }
     PresentPage {
         anchors.fill: parent
-        visible: FriendGame.state === FriendGame.Lobby && root.presenting
+        visible: root.presents
         canGoBack: true
         backText: qsTr("Zurück zur Analyse")
-        onBack: {
-            root.presenting = false;
-            root.back();
-        }
+        onBack: root.back()
     }
     ConnectPage {
         id: connect

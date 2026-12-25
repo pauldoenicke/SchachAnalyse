@@ -79,17 +79,27 @@ FriendGame *FriendGame::create(QQmlEngine *engine, QJSEngine *)
                           engine->singletonInstance<FriendGameArchive *>("OwlMate", "FriendGameArchive"));
 }
 
-void FriendGame::start(RoomWays ways)
+void FriendGame::start(RoomWays ways, bool isAlone)
 {
     ways_ = std::move(ways);
     // Shared by all windows of the app
-    lock_ = std::make_unique<FriendGameLock>(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation), analysis_);
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    if (isAlone)
+        FriendGameLock::forgetOthers(folder);
+    lock_ = std::make_unique<FriendGameLock>(folder, analysis_);
     foreground_ = std::make_unique<ForegroundWatch>(*ways_.time);
     nextTry_ = ways_.time->createAlarm([this] {
         if (!fullSince_)
             return; // The player has left in the meantime.
         createParticipant({participant_->access().secret});
         participant_->join(name_.trimmed());
+    });
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        // Other states are common on the desktop and mean nothing, for example another window in front.
+        if (state == Qt::ApplicationSuspended || state == Qt::ApplicationHidden)
+            wasStopped_ = true;
+        else if (state == Qt::ApplicationActive && std::exchange(wasStopped_, false))
+            wakeUp();
     });
     connect(lock_.get(), &FriendGameLock::elsewhereChanged, this, &FriendGame::changed);
     // Another window may have crashed during a game, then this one takes its place.
@@ -123,6 +133,14 @@ void FriendGame::resume()
     }
     emit gameBegun();
     update();
+}
+
+// Otherwise the timers of the connection would only go on where they have stopped, up to a minute later.
+void FriendGame::wakeUp()
+{
+    ways_.time->wakeUp();
+    if (way_)
+        way_->wakeUp();
 }
 
 FriendGame::State FriendGame::state() const

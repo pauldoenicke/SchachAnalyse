@@ -19,6 +19,10 @@ public:
     // folder is shared by all windows of the app. analysis has to live longer than this object.
     FriendGameLock(const QString &folder, GameAnalysis *analysis, QObject *parent = nullptr);
 
+    // Phones never run the app twice, but they do not tell whether the process of a lock file is still the same: after
+    // a while or a restart, its number belongs to another app. Without this, the app would stay locked then.
+    static void forgetOthers(const QString &folder);
+
     // Whether the app can tell other windows about a game and store the seat
     bool isUsable() const;
     QString folder() const;
