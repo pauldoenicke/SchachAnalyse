@@ -17,6 +17,7 @@ struct StoredSeat
     bool isHost = false; // The room was in this app and is gone together with it.
     core::Color color = core::Color::White;
     core::Game game = core::Game(); // as far as it was known
+    bool resigns = false; // The friend may not know it yet.
 };
 
 // One file that only the user can read. In the browser, it is part of the settings of the page.

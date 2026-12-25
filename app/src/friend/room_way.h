@@ -46,8 +46,9 @@ public:
     virtual bool expectsText() const = 0;
     // What the friend has sent. Returns why it is of no use and what to do, empty if everything is fine.
     virtual QString enter(const QString &text) = 0;
-    // Makes a new outgoing() for the friend. Only for the creator, and only without a connection.
-    virtual void renew() = 0;
+    // Whether renew() can make a new outgoing() for the friend. Only for the creator, and only without a connection.
+    virtual bool canRenew() const { return false; }
+    virtual void renew() { }
 
     // Whether the apps are connected right now
     virtual bool isConnected() const = 0;
@@ -58,7 +59,7 @@ signals:
     void changed();
     // The room is known, and the secret opens its door. Comes again with every further invitation to the same room.
     void found(const QByteArray &secret);
-    // Says why there is no connection and what to do. The creator can go on with renew(), a guest with enter().
+    // Says why there is no connection and what to do. The creator can go on with renew() if there is one, a guest with enter().
     void failed(const QString &problem);
 };
 

@@ -20,6 +20,7 @@ QByteArray write(const StoredSeat &seat)
         {QStringLiteral("token"), QString::fromLatin1(seat.access.token)},
         {QStringLiteral("host"), seat.isHost},
         {QStringLiteral("white"), seat.color == core::Color::White},
+        {QStringLiteral("resigns"), seat.resigns},
         {QStringLiteral("game"), QString::fromStdString(core::writePgn(seat.game))},
     }).toJson(QJsonDocument::Compact);
 }
@@ -32,6 +33,7 @@ std::optional<StoredSeat> read(const QByteArray &content)
     seat.access.token = object[u"token"].toString().toLatin1();
     seat.isHost = object[u"host"].toBool();
     seat.color = object[u"white"].toBool() ? core::Color::White : core::Color::Black;
+    seat.resigns = object[u"resigns"].toBool(); // Older versions did not store it.
     if (!room::isSecret(seat.access.secret) || !room::isSecret(seat.access.token))
         return std::nullopt;
     core::PgnContent pgn = core::readPgn(object[u"game"].toString().toStdString());

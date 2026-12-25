@@ -86,7 +86,6 @@ private:
         QDateTime expires() const override { return {}; }
         bool expectsText() const override { return false; }
         QString enter(const QString &) override { return QStringLiteral("Hier wird nichts gebraucht."); }
-        void renew() override { }
         bool isConnected() const override { return !friend_.isNull(); }
         std::unique_ptr<room::Connection> dial() override { return rooms_.connectTo(this, false); }
 
@@ -146,7 +145,6 @@ private:
             QMetaObject::invokeMethod(this, [this] { emit found(secret_); }, Qt::QueuedConnection);
             return {};
         }
-        void renew() override { }
         bool isConnected() const override { return isConnected_; }
         std::unique_ptr<room::Connection> dial() override
         {

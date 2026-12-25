@@ -46,6 +46,10 @@ private slots:
     void hostIsGoneForGood();
     void leavingAnInterruptedGame();
     void resigningWhileInterrupted();
+    void resigningIsSentUntilItArrives();
+    void resigningSurvivesARestart_data();
+    void resigningSurvivesARestart();
+    void invitationWaitsForTheLastGame();
     void endWithoutMoves();
     void codeInsteadOfTexts();
     void fullRoomIsTriedAgain();
@@ -553,7 +557,6 @@ void TestFriendGame::resigningWhileInterrupted()
     ben().clickMove("b8", "c6"); // but no more moves
     QCOMPARE(ben().moves(), 3);
     pass(20s);
-    // Even if the connection only lasts for a moment, it is sent again.
     friends_->rooms.reachable = true;
     pass(10s);
     QCOMPARE(ben().game()->state(), FriendGame::Over);
@@ -566,6 +569,102 @@ void TestFriendGame::resigningWhileInterrupted()
     pass(1s);
     QCOMPARE(ben().game()->state(), FriendGame::Playing);
     QVERIFY(!ben().game()->isResigning());
+}
+
+// The first connection breaks again before the host has heard of it.
+void TestFriendGame::resigningIsSentUntilItArrives()
+{
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}, {"g1", "f3"}});
+    friends_->rooms.reachable = false;
+    friends_->rooms.cut();
+    pass(1s);
+    ben().game()->resign();
+    friends_->rooms.reachable = true;
+    // As soon as it was sent, the connection is gone. What was on its way gets lost.
+    bool wasCut = false;
+    connect(ben().game(), &FriendGame::changed, this, [&] {
+        if (ben().game()->isConnected() && !std::exchange(wasCut, true))
+            friends_->rooms.cut();
+    });
+    QVERIFY(AppWindow::waitUntil([&] { friends_->rooms.time.advance(100ms); return wasCut && !ben().game()->isConnected(); }));
+    QCOMPARE(anna().game()->state(), FriendGame::Playing);
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    QVERIFY(ben().game()->isResigning());
+    pass(20s);
+    QCOMPARE(anna().game()->state(), FriendGame::Over);
+    QCOMPARE(ben().game()->state(), FriendGame::Over);
+    QVERIFY(anna().shows("Ben hat aufgegeben."));
+}
+
+void TestFriendGame::resigningSurvivesARestart_data()
+{
+    QTest::addColumn<bool>("resigns");
+    QTest::newRow("resigned") << true;
+    QTest::newRow("file of an older version") << false;
+}
+
+void TestFriendGame::resigningSurvivesARestart()
+{
+    QFETCH(bool, resigns);
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}, {"g1", "f3"}});
+    friends_->rooms.reachable = false;
+    friends_->rooms.cut();
+    pass(1s);
+    if (resigns)
+        ben().game()->resign();
+    friends_->ben.reset();
+    pass(1s);
+    if (!resigns) {
+        QFile seat(friends_->bensFolder.seatFile());
+        QVERIFY(seat.open(QIODevice::ReadOnly));
+        const QByteArray content = seat.readAll();
+        seat.close();
+        QByteArray older = content;
+        older.replace("\"resigns\":false,", "");
+        QVERIFY(older != content);
+        QVERIFY(seat.open(QIODevice::WriteOnly));
+        seat.write(older);
+        seat.close();
+    }
+    friends_->ben = FriendWindow::create(friends_->bensFolder, friends_->rooms.ways());
+    QVERIFY(ben().open());
+    QCOMPARE(ben().game()->state(), FriendGame::Returning);
+    QCOMPARE(ben().game()->isResigning(), resigns);
+    QCOMPARE(ben().shows("Du hast aufgegeben. Anna erfährt es, sobald die Verbindung wieder da ist."), resigns);
+    friends_->rooms.reachable = true;
+    ben().game()->enter(friends_->rooms.newestCode());
+    pass(10s);
+    QCOMPARE(ben().game()->state(), resigns ? FriendGame::Over : FriendGame::Playing);
+    QCOMPARE(anna().game()->state(), resigns ? FriendGame::Over : FriendGame::Playing);
+}
+
+// Only the question before leaving the room can decide about it.
+void TestFriendGame::invitationWaitsForTheLastGame()
+{
+    ben().load("1. d4 d5 *");
+    ben().session()->goToEnd();
+    ben().drag("c2", "c4");
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    ben().game()->resign();
+    pass();
+    anna().game()->leave();
+    QTRY_VERIFY(!anna().game()->isClosing());
+    pass();
+    friends_->createRoom();
+    ben().game()->enter(anna().game()->outgoing());
+    pass();
+    QCOMPARE(ben().game()->state(), FriendGame::Over);
+    QCOMPARE(ben().game()->textProblem(), "Deine letzte Partie ist noch nicht gespeichert. Speichere sie oder verlasse zuerst den Raum, dann kannst du die Einladung annehmen.");
+    ben().press("Neue Partie mit einem Freund");
+    QTRY_VERIFY(ben().shows("Verwerfen"));
+    ben().press("Verwerfen");
+    QTRY_COMPARE(ben().game()->state(), FriendGame::Lobby);
+    ben().game()->enter(anna().game()->outgoing());
+    pass();
+    QCOMPARE(ben().game()->state(), FriendGame::Invited);
 }
 
 // The board is an ordinary one again.
@@ -597,6 +696,7 @@ void TestFriendGame::codeInsteadOfTexts()
     QVERIFY(anna().shows("Nenne deinem Freund diesen Code."));
     QVERIFY(anna().shows(friends_->rooms.newestCode()));
     QVERIFY(!fields(anna())); // No answer is asked for.
+    QVERIFY(!anna().shows("Neue Einladung erstellen")); // There is only this code.
     QCOMPARE(anna().game()->copyAction(), "Code kopieren");
 
     ben().game()->setName("Ben");

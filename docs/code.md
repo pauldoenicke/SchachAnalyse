@@ -448,6 +448,8 @@ After a loss, `invitationReady` comes again with a new text. It is only needed i
 | `app/tst_search.cpp` | Search by name, loading more, filter, opening a game and going back, every message, links, keyboard and touch, every window size |
 | `app/friend/tst_friend_game.cpp` | Games between two real windows with simulated time: click, drag, touch, keyboard, promotion, clocks, draws, resigning, rematch, interruptions, closing |
 | `app/friend/tst_friend_lock.cpp` | Every way to help in every state of a game, in a second window, after restarts and crashes. The stored access, and what the fair play checks learn |
+| `app/tst_unsaved_games.cpp` | `GameSession` without a window: every short order of steps and many long ones. No unsaved game disappears unless the user has given it up |
+| `app/friend/tst_friend_questions.cpp` | The same through the windows: every question, every answer, and closing the window at that moment |
 | `app/friend/tst_friend_saving.cpp` | The question before the first room, one file for every end of a game, crashes in between, failures, and every question before an unsaved game would be lost |
 | `app/friend/tst_friend_connection.cpp` | The texts and the direct connection as the app uses them: a whole game over real WebRTC on 127.0.0.1, wrong and expired texts, no network, no way, coming back |
 | `app/friend/tst_friend_view.cpp` | Every page in every window size with normal, large and wide text, keyboard, settings of the connection |

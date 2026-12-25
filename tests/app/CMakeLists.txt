@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-foreach(name IN ITEMS appearance board files layout load menu moves search themes unsaved window)
+foreach(name IN ITEMS appearance board files layout load menu moves search themes unsaved unsaved_games window)
   set(test tst_${name})
   qt_add_executable(${test} ${test}.cpp app_window.h)
   target_link_libraries(${test} PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)

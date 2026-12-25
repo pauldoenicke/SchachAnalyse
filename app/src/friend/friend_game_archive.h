@@ -34,8 +34,9 @@ public:
     Q_INVOKABLE void reset();
     QString folder() const;
 
-    // Writes the game completely or not at all, and never twice: a game is known by its players and the headers Date and
-    // Time, so it needs all of them. Returns nothing if that is not possible.
+    // Writes the game completely or not at all. If a file already holds everything about it, that one is returned, so
+    // no game is there twice. Such a file has the same players, the same headers Date and Time, all of the moves, and
+    // the result if there is one. Returns nothing if the game is in no file afterwards.
     std::optional<GameFile> add(const core::Game &game) const;
 
 signals:

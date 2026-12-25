@@ -90,6 +90,7 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 ## Working routine
 
 - **Updates:** The user wants short interim updates in German during longer work. No scheduled continuation and no autostart without being asked.
+- **Sessions** (decision of the user on 2026-12-25): The work stays in Claude Code on the computer of the user, and this repo is the only maintained source. Every larger work package starts in a new session in the main folder of the repo, with the prompt at the end of this file. So everything that the next session needs has to be in here before a package counts as done.
 - **Work package:** one worktree and branch per package, one subagent implements, the main session reads the diff and runs the tests, a second subagent reviews, then one push and one pull request.
 - **Limits for every subagent:** at most 5 or 6 parallel compiler jobs, because 74 at once once filled 16 GB of memory. Build folders on the disk, own XDG folders, never the real settings of the user, no processes ended by name.
 - **Before a push:** `scripts/check.sh`, all tests on two cores, tests of `app` with three fonts, view the images, search the diff for private addresses and paths.

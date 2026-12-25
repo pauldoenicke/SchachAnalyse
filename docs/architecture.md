@@ -129,6 +129,7 @@ flowchart LR
 
   The new content replaces the old one at once with `QSaveFile`, so a failure leaves the old file as it was.
 - **Game and file belong together:** `GameSession` holds both, and `setGame()` takes both. While a game waits for the decision about unsaved moves, its file waits with it, so no other command can separate them. `GameLoader::confirmReplacement()` reads the file again if it has changed in the meantime, for example because the moves were just saved into it. While a question or a dialog is open, all commands that change the game or its file are disabled.
+- **Unsaved games:** Several can be there at once. `GameSession` keeps those that something else covers in `covered_`. Whatever would lose some of them is an intention (`GameSession::Intention`: load, analyze, leave the room, quit). It brings them on the board one after the other, each with a question. Only after the last answer does it happen, with `settled()`. Cancelling at any point puts every game back, also those that were already given up. There is only one intention at a time, and a later one, such as closing the window, begins with all questions again. `tst_unsaved_games` tries out the orders of these steps.
 - **Opened last:** at most eight, stored with `QSettings`. Games from Chess.com are stored as a link with the name of one player, so nobody has to be asked again. Files with the same name in folders with the same name are shown with their whole path. A file that is gone is explained and removed from the list.
 - **Only files:** Folders, pipes and devices are refused, because reading them might never end.
 - **Drag and drop:** `GameLoader::dropProblem()` says why something cannot be dropped, for example several files or a picture. The window shows the reason, and the system shows that a drop is not possible. Browsers reveal the content only after the drop, so there it is checked while loading.
@@ -164,11 +165,11 @@ stateDiagram-v2
 
 - **Before joining,** the guest sees the time control and what the checks do. That comes from the greeting of the host, so it is known once the apps are connected, not from the text of the invitation.
 - **Texts in other places:** `GameLoader` hands every pasted or dropped text that `RoomWays::recognizes()` to `FriendGame`, also during a game, because the friend may have sent another invitation.
-- **Board:** The own color is at the bottom. Going back through the moves changes nothing, and the clocks go on. The game that was on the board before comes back afterwards only if it has unsaved moves (`coversMoves()`), otherwise the finished one takes its place.
+- **Board:** The own color is at the bottom. Going back through the moves changes nothing, and the clocks go on. The game that was on the board before comes back afterwards only if it has unsaved moves (`coversMoves()`), otherwise the finished one takes its place. If another window has crashed and this one takes over its game, an unsaved finished game waits in the same way.
 - **After the end,** the game can be opened in the analysis like any other. If it has no result, for example because the friend has disappeared, `core::Game::markAbandoned()` says that nobody will go on with it. It counts as finished then, so classes and coach are available, and the PGN keeps that in the header `Termination`.
 - **Report of the fair play checks:** the numbers of `FairPlayReport` in words, without a conclusion. Slow answers are not mentioned.
 - **Room is full:** For up to 20 seconds, `FriendGame` tries again by itself, because the host may not know yet that the old connection of this player is gone.
-- **Resigning without a connection** is remembered and sent after every interruption until the host has ended the game. The player cannot move any more, but the app stays locked, because the game is not over yet.
+- **Resigning without a connection** is remembered, also in the stored seat, and sent after every interruption until the host has ended the game. The player cannot move any more, but the app stays locked, because the game is not over yet.
 - **Leaving:** Closing the window during a game asks first. The room and its connections are closed half a second later, so that the friend still learns about it.
 
 #### Keeping the games
@@ -176,8 +177,8 @@ stateDiagram-v2
 Before the first room, `FriendGame` asks once whether the app keeps finished games. `FriendGameArchive` stores the answer and writes the files. A switch in `FriendSettingsPage.qml` changes it, and resetting the settings leads to the question again.
 
 - **Switched on:** Every game with at least one move is written the moment it ends in this app, for whatever reason, as a file of its own in the folder `friend-games` of the app data. It counts as saved and appears in the list of games opened last.
-- **Never twice, never half:** The file is written at once with `QSaveFile`, before the stored seat is deleted. After a crash in between, the app comes back to the end of the same game and recognizes the file by names, date and time of the beginning, which the stored seat keeps.
-- **Switched off, or writing fails:** The game counts as unsaved. The usual question comes before quitting, before another game is loaded, and before leaving the room if the game would disappear from the board. A rematch does not ask.
+- **Never twice, never half:** The file is written at once with `QSaveFile`, before the stored seat is deleted. After a crash in between, the app comes back to the end of the same game and recognizes the file by names, date and time of the beginning, which the stored seat keeps from the first moment. That alone is not enough: the file must also contain all of the moves, and the result if there is one. Otherwise the game gets another file.
+- **Switched off, or writing fails:** The game counts as unsaved. The usual question comes before quitting, before another game is loaded, and before leaving the room if the game would disappear from the board. A rematch does not ask. Only if writing has failed, the last game waits below the new one, because the user wanted to keep it.
 - **Saved by hand during the game:** Every later move and the end mark the game as changed.
 - **Phones and browsers** have neither the question nor the switch: they have no list of games opened last, and a page in the browser forgets its files. There the game is saved by hand.
 
@@ -194,6 +195,10 @@ flowchart LR
 `RoomWay` is how a player gets into a room, as far as the players notice it: the steps with their texts (`RoomStep`), something to pass on, something to enter, and a connection for the participant. `ConnectPage.qml` shows whatever steps there are. It hides how the apps find each other, how they are connected, and where the host runs. `directRooms()` is the only implementation, and the default value of `rooms` in `application.h` is the only place that names it.
 
 A short code or a server is another class derived from `RoomWay` for each side, and a function that returns `RoomWays`, with the label for the field in the lobby. If nothing has to come back from the friend, there is no step for it, and `expectsText()` is false. Settings of the connection are a component that `RoomWays::settings` names. The settings page shows it, so nothing else has to know it. For the direct connection, that is `DirectSettings.qml` with `StunSetting`.
+
+Only a way that can make another invitation has `canRenew()`, and only then is there a button for it.
+
+One thing still assumes that the host runs in the app of the creator: after a restart, `FriendGame::resume()` counts the room of the creator as lost. With a host on a server, the creator could come back like the friend. That needs a change there and in the texts that say that the room was in this app (state `RoomLost`, `leave()`, `FriendQuestion.qml`).
 
 `tests/app/friend/memory_rooms.h` is such a second way: a short code, no answer and no settings. `tst_friend_game` plays through the same user interface with it.
 

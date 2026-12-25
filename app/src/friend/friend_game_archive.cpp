@@ -13,6 +13,7 @@
 #include <QStandardPaths>
 
 #include <algorithm>
+#include <ranges>
 
 namespace {
 
@@ -25,13 +26,22 @@ QString headerOf(const core::Game &game, const char *name)
     return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
 }
 
+// Whether known is the same game, and nothing would be lost without the other one
+bool covers(const core::Game &known, const core::Game &game)
+{
+    const auto moveIn = [](const core::Game &of) { return [&of](core::Game::NodeId id) { return of.node(id).move; }; };
+    const auto &moves = game.mainLine();
+    const auto &knownMoves = known.mainLine();
+    return std::ranges::all_of(std::initializer_list<const char *>{"White", "Black", "Date", "Time"},
+                               [&](const char *name) { return known.header(name) == game.header(name); })
+        && std::ranges::equal(moves, std::views::take(knownMoves, std::ssize(moves)), {}, moveIn(game), moveIn(known))
+        && (game.result() == core::Result::Open || (known.result() == game.result() && knownMoves.size() == moves.size()));
+}
+
 bool contains(const QByteArray &file, const core::Game &game)
 {
     const core::PgnContent content = core::readPgn(file.toStdString());
-    return std::ranges::any_of(content.games, [&game](const core::Game &other) {
-        return std::ranges::all_of(std::initializer_list<const char *>{"White", "Black", "Date", "Time"},
-                                   [&](const char *name) { return other.header(name) == game.header(name); });
-    });
+    return std::ranges::any_of(content.games, [&game](const core::Game &known) { return covers(known, game); });
 }
 
 } // namespace

@@ -24,6 +24,8 @@ GameLoader::GameLoader(GameSession *session, const GameAnalysis *analysis, Frien
     waitTimer_.setInterval(1000);
     connect(&waitTimer_, &QTimer::timeout, this, &GameLoader::waitTextChanged);
     connect(session, &GameSession::gameChanged, this, [this] {
+        if (session_->isSwitching())
+            return; // The next game still waits.
         // What is still being fetched must not replace the game that the user has chosen in the meantime.
         cancel();
         choices_.setGames({});
@@ -306,7 +308,8 @@ void GameLoader::confirmReplacement()
     }
     session_->cancelReplacement();
     loadFile(file.url);
-    replaces_ = source_->state() == GameSource::State::Loading;
+    // With several unsaved games, the decision was only about one of them.
+    replaces_ = source_->state() == GameSource::State::Loading && !session_->coversMoves();
 }
 
 void GameLoader::dismissMessages()

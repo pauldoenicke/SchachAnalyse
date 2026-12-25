@@ -23,6 +23,7 @@ public:
     QDateTime expires() const override { return expires_; }
     bool expectsText() const override { return !invitation_.isEmpty(); }
     QString enter(const QString &text) override;
+    bool canRenew() const override { return true; }
     void renew() override;
     bool isConnected() const override { return !friend_.isNull(); }
     std::unique_ptr<room::Connection> dial() override { return dial_(); }

@@ -44,7 +44,8 @@ bool isSameGame(const core::Game &a, const core::Game &b)
 {
     return std::ranges::equal(a.mainLine(), b.mainLine(), [&](core::Game::NodeId left, core::Game::NodeId right) {
         return a.node(left).move == b.node(right).move;
-    }) && a.header("White") == b.header("White") && a.header("Black") == b.header("Black") && a.result() == b.result();
+    }) && a.result() == b.result() && std::ranges::all_of(std::initializer_list<const char *>{"White", "Black", "Date", "Time"},
+                                                          [&](const char *name) { return a.header(name) == b.header(name); });
 }
 
 } // namespace
@@ -55,16 +56,7 @@ FriendGame::FriendGame(GameSession *session, GameAnalysis *analysis, FriendGameA
 {
     clock_.setInterval(100);
     connect(&clock_, &QTimer::timeout, this, &FriendGame::updateTimes);
-    connect(session_, &GameSession::fileChanged, this, [this] {
-        // Wherever the user saves it, it is the same game.
-        if (session_->isLive() || (state() == Over && isSameGame(session_->game(), shownGame())))
-            file_ = session_->file();
-    });
-    connect(session_, &GameSession::gameChanged, this, [this] { isAdopting_ = false; });
-    connect(session_, &GameSession::replacementCancelled, this, [this] {
-        if (std::exchange(isAdopting_, false) && !isPlaying())
-            coverAgain();
-    });
+    connect(session_, &GameSession::fileChanged, this, &FriendGame::noteFile);
 }
 
 FriendGame *FriendGame::create(QQmlEngine *engine, QJSEngine *)
@@ -101,13 +93,14 @@ void FriendGame::resume()
     dropParticipant(); // of an earlier game that is over
     shownNumber_ = 0;
     friendName_.clear();
-    endText_.clear();
-    isResumed_ = true;
+    forgetGame();
+    resigns_ = seat->resigns;
     date_ = headerOf(seat->game, "Date");
     time_ = headerOf(seat->game, "Time");
     isHost_ = seat->isHost;
     saved_ = seat;
     restored_ = std::move(seat);
+    session_->endLive(); // That earlier game may be unsaved. Then it waits below this one.
     session_->beginLive([](const core::Move &) { });
     session_->showLive(restored_->game, std::nullopt);
     if (!isHost_) {
@@ -438,7 +431,7 @@ void FriendGame::copyOutgoing() const
 
 void FriendGame::renewInvitation()
 {
-    if (!way_ || !isHost_)
+    if (!canRenew())
         return;
     problem_.clear();
     textProblem_.clear();
@@ -468,7 +461,7 @@ void FriendGame::resign()
 // Only the host can end the game, so it is sent again after every interruption until he has.
 void FriendGame::sendResignation()
 {
-    if (state() != Playing)
+    if (!isPlaying())
         resigns_ = false;
     if (!isConnected())
         resignationSent_ = false;
@@ -505,7 +498,7 @@ void FriendGame::takeOver()
     if (!isTakenOver())
         return;
     const room::Access access = participant_->access();
-    StoredSeat seat{access, isHost_, ownColor(), shownGame()};
+    StoredSeat seat{access, isHost_, ownColor(), shownGame(), resigns_};
     createParticipant(access);
     restored_ = std::move(seat);
     update();
@@ -534,13 +527,10 @@ void FriendGame::leave()
     dropWay();
     restored_.reset();
     friendName_.clear();
-    endText_.clear();
-    keptAs_.clear();
-    keepProblem_.clear();
+    forgetGame();
     shownNumber_ = 0;
     fullSince_.reset();
     session_->endLive();
-    file_ = {};
     updateTimes();
     updateSteps();
     clock_.stop();
@@ -551,24 +541,27 @@ void FriendGame::openInAnalysis()
 {
     if (state() != Over)
         return;
-    const core::Game game = shownGame();
-    const GameFile file = file_;
-    const bool isOnBoard = session_->isLive() ? session_->endLive() : isSameGame(session_->game(), game);
-    if (!isOnBoard && hasMoves()) {
-        session_->setGame(game, file, true);
-        isAdopting_ = session_->isReplacementPending();
+    if (!hasMoves()) {
+        session_->endLive();
+    } else if (session_->isLive() || !isSameGame(session_->game(), shownGame())) {
+        if (!session_->isLive()) { // The user has loaded another one in the meantime.
+            const GameFile file = file_;
+            session_->beginLive([](const core::Move &) { });
+            session_->showLive(shownGame(), std::nullopt);
+            if (!file.url.isEmpty())
+                session_->markSavedTo(file);
+        }
+        session_->intend(GameSession::Analyze);
     }
     emit openedInAnalysis();
 }
 
-void FriendGame::coverAgain()
+void FriendGame::noteFile()
 {
-    const GameFile file = file_;
-    session_->beginLive([](const core::Move &) { });
-    session_->showLive(shownGame(), std::nullopt);
-    if (!file.url.isEmpty())
-        session_->markSavedTo(file);
-    emit gameBegun();
+    if (session_->file().url.isEmpty() || session_->isModified())
+        return;
+    if (session_->isLive() || (state() == Over && isSameGame(session_->game(), shownGame())))
+        file_ = session_->file();
 }
 
 void FriendGame::dismissProblem()
@@ -580,12 +573,13 @@ void FriendGame::dismissProblem()
 // After everything that happens in the room. The lock comes first when a game begins, and last when it ends.
 void FriendGame::update()
 {
+    prepareGame();
     if (participant_ && participant_->isPlaying()) {
         lock_->setPlaying(true);
         if (game())
             restored_.reset();
-        StoredSeat seat{participant_->access(), isHost_, ownColor(), shownGame()};
-        if (!saved_ || saved_->access.token != seat.access.token || !isSameGame(saved_->game, seat.game)) {
+        StoredSeat seat{participant_->access(), isHost_, ownColor(), shownGame(), resigns_};
+        if (!saved_ || saved_->access.token != seat.access.token || saved_->resigns != resigns_ || !isSameGame(saved_->game, seat.game)) {
             lock_->storeSeat(seat);
             saved_ = std::move(seat);
         }
@@ -631,6 +625,7 @@ void FriendGame::handleEnd()
         keepGame();
     }
     saved_.reset();
+    resigns_ = false;
     lock_->setPlaying(false);
     if (!participant_ || participant_->state() != Participant::State::Closed)
         return;
@@ -687,6 +682,31 @@ bool FriendGame::triesAgain()
     return true;
 }
 
+void FriendGame::prepareGame()
+{
+    if (!game() || game()->number() == shownNumber_)
+        return;
+    if (shownNumber_ == 0 && !date_.isEmpty())
+        return; // It is the one from before a restart, and the stored seat knows when it began.
+    if (!keepProblem_.isEmpty())
+        session_->endLive(); // The user wanted to keep the last game, so it waits below this one.
+    forgetGame();
+    const QDateTime now = QDateTime::currentDateTime();
+    date_ = now.toString(QStringLiteral("yyyy.MM.dd"));
+    time_ = now.toString(QStringLiteral("HH:mm:ss"));
+}
+
+void FriendGame::forgetGame()
+{
+    endText_.clear();
+    keptAs_.clear();
+    keepProblem_.clear();
+    date_.clear();
+    time_.clear();
+    file_ = {};
+    resigns_ = false;
+}
+
 void FriendGame::showGame()
 {
     if (!game()) {
@@ -697,15 +717,6 @@ void FriendGame::showGame()
     const bool isRunning = participant_->isPlaying();
     if (game()->number() != shownNumber_) {
         shownNumber_ = game()->number();
-        if (!std::exchange(isResumed_, false)) {
-            const QDateTime now = QDateTime::currentDateTime();
-            date_ = now.toString(QStringLiteral("yyyy.MM.dd"));
-            time_ = now.toString(QStringLiteral("HH:mm:ss"));
-        }
-        endText_.clear();
-        keptAs_.clear();
-        keepProblem_.clear();
-        resigns_ = false;
         session_->beginLive([this](const core::Move &move) { participant_->move(move); });
         emit gameBegun();
     }

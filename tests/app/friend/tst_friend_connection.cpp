@@ -365,6 +365,7 @@ void TestFriendConnection::comesBackWithNewTexts()
     QTRY_VERIFY(!anna->game()->outgoing().isEmpty());
     anna->press("Neu verbinden …");
     QVERIFY(anna->shows("Neu verbinden"));
+    QVERIFY(anna->shows("Neue Einladung erstellen"));
     // All three steps: pass on, wait, enter
     QCOMPARE(anna->game()->steps().size(), 3);
     anna->press("Einladung kopieren");

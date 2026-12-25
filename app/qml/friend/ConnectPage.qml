@@ -25,6 +25,10 @@ ScrollPage {
             : qsTr("Oft findet die App von selbst zurück. Wenn nicht, hilft das hier.")
     }
     HintText {
+        visible: root.returns && FriendGame.resigning
+        text: qsTr("Du hast aufgegeben. %1 erfährt es, sobald die Verbindung wieder da ist.").arg(FriendGame.friendName)
+    }
+    HintText {
         warns: true
         text: FriendGame.problem
     }
@@ -37,7 +41,7 @@ ScrollPage {
     }
 
     Repeater {
-        model: FriendGame.problem && FriendGame.host ? [] : FriendGame.steps
+        model: FriendGame.problem && FriendGame.canRenew ? [] : FriendGame.steps
 
         StepRow {
             id: step
@@ -77,7 +81,7 @@ ScrollPage {
     HintText { text: FriendGame.stepsHint }
     AppButton {
         Layout.fillWidth: true
-        visible: FriendGame.host
+        visible: FriendGame.canRenew
         primary: FriendGame.problem
         text: qsTr("Neue Einladung erstellen")
         onClicked: FriendGame.renewInvitation()

@@ -56,6 +56,8 @@ class FriendGame : public QObject
     Q_PROPERTY(QString invitationLabel READ invitationLabel CONSTANT FINAL)
     // Component with the settings of the connection, with a function reset(). Empty if it has none
     Q_PROPERTY(QUrl connectionSettings READ connectionSettings CONSTANT FINAL)
+    // Whether renewInvitation() makes another invitation
+    Q_PROPERTY(bool canRenew READ canRenew NOTIFY changed FINAL)
     // What to pass on to the friend, and whether something has to come back
     Q_PROPERTY(QString outgoing READ outgoing NOTIFY changed FINAL)
     Q_PROPERTY(bool expectsText READ expectsText NOTIFY changed FINAL)
@@ -156,6 +158,7 @@ public:
     QString copyAction() const;
     QString invitationLabel() const { return ways_.invitationLabel(); }
     QUrl connectionSettings() const { return ways_.settings; }
+    bool canRenew() const { return way_ && isHost_ && way_->canRenew(); }
     QString outgoing() const { return way_ ? way_->outgoing() : QString(); }
     bool expectsText() const { return way_ && way_->expectsText(); }
     QString notice() const { return way_ ? way_->notice() : QString(); }
@@ -216,8 +219,8 @@ public:
     Q_INVOKABLE void claimDraw();
     Q_INVOKABLE void agreeToRematch();
     Q_INVOKABLE void takeOver();
-    // Gives up a running game, but still shows how it ended. Otherwise leads back to the lobby. The user interface asks
-    // first if GameSession.coversMoves, because then an unsaved finished game would be lost.
+    // Gives up a running game, but still shows how it ended. Otherwise leads back to the lobby. An unsaved
+    // finished game stays on the board, unless the user has given it up, see GameSession::LeaveRoom.
     Q_INVOKABLE void leave();
     // Shows the finished game as one like any other. Asks first if unsaved moves would be lost.
     Q_INVOKABLE void openInAnalysis();
@@ -257,9 +260,12 @@ private:
     void sendResignation();
     void handleEnd();
     void keepGame();
-    // The question about the moves below the finished game was cancelled, so it is shown again.
-    void coverAgain();
+    // The user has saved the game that is on the board, wherever that was.
+    void noteFile();
     bool triesAgain();
+    // Before anything about a new game is stored or shown
+    void prepareGame();
+    void forgetGame();
     void showGame();
     void followDrawOffer();
     void updateSteps();
@@ -305,14 +311,12 @@ private:
     QString textProblem_;
     QString endText_; // if the game has no end that the host has told
     int shownNumber_ = 0; // of the game on the board
-    // Of its beginning, as in PGN. Both also survive a restart of the app.
+    // Of its beginning, as in PGN. Both are in the stored seat as well, so a game is recognized after a restart.
     QString date_;
     QString time_;
-    bool isResumed_ = false;
     GameFile file_; // in which it is
     QString keptAs_;
     QString keepProblem_;
-    bool isAdopting_ = false; // openInAnalysis() waits for the decision about unsaved moves.
     QList<RoomStep> steps_;
     bool offered_ = false;
     std::optional<int> declinedAt_; // number of moves

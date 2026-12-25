@@ -51,6 +51,16 @@ private slots:
     void leavingAsksIfAnotherGameComesBack_data();
     void leavingAsksIfAnotherGameComesBack();
     void loadingAsksAboutTheGame();
+    void fileChangesDuringTheQuestions();
+    void doubleClickAnswersOneQuestion();
+    void nextGameAfterACrash_data();
+    void nextGameAfterACrash();
+    void crashBeforeTheFirstMove_data();
+    void crashBeforeTheFirstMove();
+    void seatIsForgottenAfterTheFile();
+    void openedAgainAfterAnotherGame_data();
+    void openedAgainAfterAnotherGame();
+    void failedSavingSurvivesTheRematch();
     void rematchDoesNotAsk();
 
 private:
@@ -76,6 +86,21 @@ private:
             qFatal("Not exactly one game");
         return content.games.front();
     }
+    // As if the game in the stored seat had begun at 1:02:03, because the tests are faster than a second.
+    static bool beganEarlier(const DataFolder &folder);
+    // The app says that it has kept the game on the board, and it really has.
+    static void checkKept(FriendWindow &app, const DataFolder &folder, int files)
+    {
+        QCOMPARE(app.game()->state(), FriendGame::Over);
+        QCOMPARE(filesOf(folder).size(), files);
+        QVERIFY(filesOf(folder).contains(app.game()->keptAs()));
+        QVERIFY(!app.session()->isModified());
+        const core::Game &shown = app.session()->game();
+        const core::Game kept = read(pathOf(folder, app.game()->keptAs()));
+        QCOMPARE(kept.mainLine().size(), shown.mainLine().size());
+        QCOMPARE(kept.node(kept.mainLine().back()).position.fen(), shown.node(shown.mainLine().back()).position.fen());
+        QCOMPARE(kept.result(), shown.result());
+    }
     void restart(std::unique_ptr<FriendWindow> &app, const DataFolder &folder)
     {
         app.reset();
@@ -93,6 +118,17 @@ private:
 
     std::unique_ptr<TwoFriends> friends_;
 };
+
+bool TestFriendSaving::beganEarlier(const DataFolder &folder)
+{
+    QFile seat(folder.seatFile());
+    if (!seat.open(QIODevice::ReadWrite))
+        return false;
+    const QByteArray content = seat.readAll();
+    static const QRegularExpression time(QStringLiteral(R"re((\[Time \\")\d\d:\d\d:\d\d)re"));
+    const QByteArray earlier = QString::fromUtf8(content).replace(time, QStringLiteral("\\1") + "01:02:03").toUtf8();
+    return earlier != content && earlier.size() == content.size() && seat.seek(0) && seat.write(earlier) == earlier.size();
+}
 
 void TestFriendSaving::asksBeforeTheFirstRoom()
 {
@@ -338,18 +374,9 @@ void TestFriendSaving::beginningSurvivesARestart()
     keepGames(true);
     friends_->begin();
     friends_->play({{"e2", "e4"}, {"e7", "e5"}});
-    const QString path = friends_->bensFolder.seatFile();
     friends_->ben.reset();
     friends_->rooms.time.advance(0s);
-    QFile seat(path);
-    QVERIFY(seat.open(QIODevice::ReadWrite));
-    QByteArray content = seat.readAll();
-    static const QRegularExpression time(QStringLiteral(R"re((\[Time \\")\d\d:\d\d:\d\d)re"));
-    const QByteArray earlier = QString::fromUtf8(content).replace(time, QStringLiteral("\\1") + "01:02:03").toUtf8();
-    QVERIFY(earlier != content && earlier.size() == content.size());
-    seat.seek(0);
-    QCOMPARE(seat.write(earlier), earlier.size());
-    seat.close();
+    QVERIFY(beganEarlier(friends_->bensFolder));
     friends_->ben = FriendWindow::create(friends_->bensFolder, friends_->rooms.ways());
     QVERIFY(ben().open());
     ben().game()->enter(friends_->rooms.newestCode());
@@ -406,6 +433,29 @@ void TestFriendSaving::fileNames()
     QCOMPARE(filesOf(folder), QStringList{first->url.fileName()});
     // The same one again, and another one in the same minute
     QCOMPARE(archive->add(game)->url, first->url);
+    // Other moves under the same names at the same time
+    core::Game other;
+    other.play(core::Move{core::Square::at(3, 1), core::Square::at(3, 3)});
+    for (const char *name : {"White", "Black", "Date", "Time"})
+        other.setHeader(name, game.header(name));
+    const auto otherFile = archive->add(other);
+    QVERIFY(otherFile->url != first->url);
+    QVERIFY(QFile::remove(otherFile->url.toLocalFile()));
+    // The same one with more moves or with a result, as after a crash: nothing gets lost.
+    const core::Game shorter = game;
+    game.play(core::Move{core::Square::at(4, 6), core::Square::at(4, 4)});
+    QVERIFY(archive->add(game)->url != first->url);
+    const auto longer = archive->add(game);
+    QCOMPARE(archive->add(shorter)->url, first->url);
+    QVERIFY(QFile::remove(first->url.toLocalFile()));
+    QCOMPARE(archive->add(shorter)->url, first->url);
+    QVERIFY(QFile::remove(first->url.toLocalFile()));
+    QVERIFY(QFile::rename(longer->url.toLocalFile(), first->url.toLocalFile()));
+    QCOMPARE(archive->add(shorter)->url, first->url); // It is the beginning of that one.
+    game.setResult(core::Result::WhiteWins);
+    QVERIFY(archive->add(game)->url != first->url);
+    QVERIFY(QFile::remove(archive->add(game)->url.toLocalFile()));
+    game = shorter;
     game.setHeader("Time", "18:30:59");
     const auto second = archive->add(game);
     QCOMPARE(second->url.fileName(), first->url.fileName().replace(".pgn", " 2.pgn"));
@@ -554,8 +604,8 @@ void TestFriendSaving::leavingAsksIfAnotherGameComesBack()
     // Now the moves from before are back, and nobody has decided about them.
     QTRY_COMPARE(ben().session()->currentNode(), 3);
     QVERIFY(ben().session()->isModified());
-    QCOMPARE(ben().game()->state(), FriendGame::Lobby);
     if (way == "leave") {
+        QCOMPARE(ben().game()->state(), FriendGame::Lobby);
         ben().window()->close();
     }
     QTRY_VERIFY(ben().shows("Deine ausprobierten Züge sind noch nicht gespeichert und gehen sonst verloren."));
@@ -583,6 +633,233 @@ void TestFriendSaving::loadingAsksAboutTheGame()
     QTRY_COMPARE(ben().moves(), 1);
     QVERIFY(!ben().session()->isModified());
     QTRY_VERIFY(!ben().shows("Verwerfen"));
+}
+
+// It is read again. The first decision was not about the second game, though.
+void TestFriendSaving::fileChangesDuringTheQuestions()
+{
+    keepGames(false);
+    const QTemporaryDir folder;
+    QFile file(folder.filePath("a.pgn"));
+    const auto write = [&file](const QByteArray &content) {
+        return file.open(QIODevice::WriteOnly) && file.write(content) == content.size() && (file.close(), true);
+    };
+    QVERIFY(write("1. c4 (1. e5) *"));
+    ben().load("1. d4 d5 *");
+    ben().session()->goToEnd();
+    ben().drag("c2", "c4");
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    ben().game()->resign();
+    pass();
+    ben().loadFile(QUrl::fromLocalFile(file.fileName()));
+    QTRY_VERIFY(ben().shows("Partie speichern?"));
+    QVERIFY(write("1. b3 (1. e5) b6 *"));
+    ben().press("Verwerfen");
+    ben().waitForLoader();
+    for (const char *title : {"Partie speichern?", "Eigene Züge speichern?"}) {
+        QTRY_VERIFY(ben().shows(title));
+        QCOMPARE(ben().loader()->notice(), "");
+        ben().press("Verwerfen");
+    }
+    QTRY_COMPARE(ben().session()->fileName(), "a.pgn");
+    QCOMPARE(ben().moves(), 2);
+    // The hints belong to the new game and appear together with it.
+    QVERIFY(ben().loader()->notice().contains("e5"));
+}
+
+// Two questions follow each other at the same place.
+void TestFriendSaving::doubleClickAnswersOneQuestion()
+{
+    keepGames(false);
+    ben().load("1. d4 d5 *");
+    ben().session()->goToEnd();
+    ben().drag("c2", "c4");
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    ben().window()->close();
+    QTRY_VERIFY(ben().shows("Aufgeben und schließen"));
+    // The question about saving has another answer where this button is.
+    QQuickItem *button = FriendWindow::findButton(ben().window()->contentItem(), "Aufgeben und schließen");
+    const QPoint first = AppWindow::center(button);
+    QTest::mouseClick(ben().window(), Qt::LeftButton, {}, first);
+    ben().window()->grabWindow();
+    QVERIFY(ben().session()->isAsking());
+    QTest::mouseClick(ben().window(), Qt::LeftButton, {}, first);
+    QVERIFY(!ben().shows("Verwerfen"));
+    QTRY_VERIFY(ben().shows("Verwerfen"));
+    const QPoint discard = AppWindow::center(FriendWindow::findButton(ben().window()->contentItem(), "Verwerfen"));
+    QTest::mouseClick(ben().window(), Qt::LeftButton, {}, discard);
+    ben().window()->grabWindow();
+    QTest::mouseClick(ben().window(), Qt::LeftButton, {}, discard);
+    QTRY_VERIFY(ben().shows("Deine ausprobierten Züge sind noch nicht gespeichert und gehen sonst verloren."));
+    QVERIFY(ben().window()->isVisible());
+}
+
+void TestFriendSaving::nextGameAfterACrash_data()
+{
+    QTest::addColumn<bool>("host");
+    QTest::newRow("room lost") << true;
+    QTest::newRow("on the way back") << false;
+}
+
+// The player gives up the game from before the crash. The next one is not the same.
+void TestFriendSaving::nextGameAfterACrash()
+{
+    QFETCH(bool, host);
+    keepGames(true);
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    const DataFolder &folder = host ? friends_->annasFolder : friends_->bensFolder;
+    std::unique_ptr<FriendWindow> &app = host ? friends_->anna : friends_->ben;
+    app.reset();
+    QVERIFY(beganEarlier(folder));
+    restart(app, folder);
+    QCOMPARE(app->game()->state(), host ? FriendGame::RoomLost : FriendGame::Returning);
+    pass(6min); // The friend does not wait any longer.
+    for (FriendWindow *window : {&anna(), &ben()}) {
+        window->game()->leave();
+        window->game()->leave();
+        QTRY_VERIFY(!window->game()->isClosing());
+        QCOMPARE(window->game()->state(), FriendGame::Lobby);
+    }
+    QCOMPARE(filesOf(folder).size(), 1);
+    friends_->begin();
+    friends_->play({{"d2", "d4"}, {"d7", "d5"}, {"c2", "c4"}});
+    ben().game()->resign();
+    pass();
+    checkKept(*app, folder, 2);
+    const QTime began = QTime::fromString(QString::fromUtf8(app->session()->game().header("Time")), "HH:mm:ss");
+    QVERIFY(began.isValid() && began != QTime(1, 2, 3));
+}
+
+void TestFriendSaving::crashBeforeTheFirstMove_data()
+{
+    QTest::addColumn<bool>("sameRoom");
+    QTest::newRow("same room") << true;
+    QTest::newRow("another room") << false;
+}
+
+// The stored seat already knows which game it is about.
+void TestFriendSaving::crashBeforeTheFirstMove()
+{
+    QFETCH(bool, sameRoom);
+    keepGames(true);
+    friends_->begin();
+    for (int number = 1; number <= 3; ++number) {
+        restart(friends_->ben, friends_->bensFolder);
+        QCOMPARE(ben().game()->state(), FriendGame::Returning);
+        ben().game()->enter(friends_->rooms.newestCode());
+        pass(10s);
+        friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+        // This test is so fast that they could begin in the same second.
+        if (number > 1)
+            friends_->play({{number == 2 ? "g1" : "b1", number == 2 ? "f3" : "c3"}});
+        ben().game()->resign();
+        pass();
+        checkKept(ben(), friends_->bensFolder, number);
+        QVERIFY(ben().game()->keptAs().startsWith(QDate::currentDate().toString("yyyy-MM-dd ")));
+        if (sameRoom) {
+            anna().game()->agreeToRematch();
+            ben().game()->agreeToRematch();
+            pass();
+        } else {
+            for (FriendWindow *window : {&ben(), &anna()}) {
+                window->game()->leave();
+                QTRY_VERIFY(!window->game()->isClosing());
+            }
+            friends_->begin();
+        }
+        QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    }
+}
+
+// After a crash in between, the app has to come back to the game.
+void TestFriendSaving::seatIsForgottenAfterTheFile()
+{
+    keepGames(true);
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    int kept = 0;
+    connect(ben().game(), &FriendGame::gameKept, this, [&](const QUrl &file) {
+        ++kept;
+        QVERIFY(QFile::exists(file.toLocalFile()));
+        QVERIFY(QFile::exists(friends_->bensFolder.seatFile()));
+    });
+    ben().game()->resign();
+    pass();
+    QCOMPARE(kept, 1);
+    QVERIFY(!QFile::exists(friends_->bensFolder.seatFile()));
+}
+
+void TestFriendSaving::openedAgainAfterAnotherGame_data()
+{
+    QTest::addColumn<QString>("saved");
+    QTest::newRow("by the app") << "kept";
+    QTest::newRow("by the user") << "whole";
+    QTest::newRow("only a part") << "part";
+    QTest::newRow("not at all") << "nothing";
+}
+
+// Whether it counts as saved depends on whether a file really contains all of it.
+void TestFriendSaving::openedAgainAfterAnotherGame()
+{
+    QFETCH(QString, saved);
+    keepGames(saved == "kept");
+    const QTemporaryDir folder;
+    const QUrl file = QUrl::fromLocalFile(folder.filePath("a.pgn"));
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    if (saved == "part")
+        QCOMPARE(ben().singleton<GameSaver>("GameSaver")->save(file), "");
+    ben().game()->resign();
+    pass();
+    if (saved == "whole")
+        QCOMPARE(ben().singleton<GameSaver>("GameSaver")->save(file), "");
+    const bool isSaved = saved == "kept" || saved == "whole";
+    ben().load("1. c4 *");
+    if (!isSaved) {
+        QTRY_VERIFY(ben().shows("Verwerfen"));
+        ben().press("Verwerfen");
+    }
+    QTRY_COMPARE(ben().moves(), 1);
+    // Own moves in it wait below again.
+    ben().session()->goToEnd();
+    ben().drag("c7", "c5");
+    ben().window()->setProperty("view", "friend");
+    ben().press("Partie analysieren");
+    QTRY_VERIFY(ben().shows("Deine ausprobierten Züge sind noch nicht gespeichert und gehen sonst verloren."));
+    ben().press("Verwerfen");
+    QTRY_COMPARE(ben().moves(), 2);
+    QCOMPARE(ben().session()->isModified(), !isSaved);
+    QCOMPARE(ben().session()->isOnlyHere(), !isSaved);
+    QCOMPARE(ben().session()->fileName(), saved == "kept" ? ben().game()->keptAs() : saved == "whole" ? "a.pgn" : "");
+}
+
+// The user wanted to keep it, so it does not disappear like without saving.
+void TestFriendSaving::failedSavingSurvivesTheRematch()
+{
+    keepGames(true);
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    QFile obstacle(friends_->bensFolder.path() + "/SchachAnalyse/SchachAnalyse/friend-games");
+    QVERIFY(obstacle.open(QIODevice::WriteOnly));
+    ben().game()->resign();
+    pass();
+    QVERIFY(!ben().game()->keepProblem().isEmpty());
+    QVERIFY(obstacle.remove());
+    anna().game()->agreeToRematch();
+    ben().game()->agreeToRematch();
+    pass();
+    friends_->play({{"d2", "d4"}, {"d7", "d5"}, {"c2", "c4"}});
+    ben().game()->resign();
+    pass();
+    checkKept(ben(), friends_->bensFolder, 1);
+    ben().window()->close();
+    QTRY_VERIFY(ben().shows("Deine Partie gegen einen Freund ist noch nicht gespeichert und geht sonst verloren."));
+    QCOMPARE(ben().moves(), 2);
+    ben().press("Verwerfen");
+    QTRY_VERIFY(!ben().window()->isVisible());
 }
 
 void TestFriendSaving::rematchDoesNotAsk()

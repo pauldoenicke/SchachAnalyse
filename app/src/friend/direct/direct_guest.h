@@ -24,7 +24,6 @@ public:
     QString notice() const override { return notice_; }
     bool expectsText() const override { return !isConnected(); }
     QString enter(const QString &text) override;
-    void renew() override { }
     bool isConnected() const override { return isConnected_; }
     std::unique_ptr<room::Connection> dial() override;
 

@@ -56,26 +56,16 @@ ApplicationWindow {
     readonly property bool focusIsHidden: activeFocusItem !== null && !activeFocusItem.visible
     onFocusIsHiddenChanged: if (focusIsHidden) Qt.callLater(contentItem.forceActiveFocus)
 
-    // Unsaved moves are only at risk when leaving if the user has not decided about them yet.
-    property bool leaving: false
-    property bool mayLeave: false
     // The window closes as soon as the friend knows that the room is closed.
     property bool sayingGoodbye: false
-    // Leaves the room once the user has decided about the finished game.
-    property bool leavingRoom: false
 
-    // Continues with what the question about unsaved moves interrupted.
+    // The game on the board is saved or given up, so what the question has interrupted goes on.
     function proceed() {
-        question.close();
-        if (leavingRoom) {
-            leavingRoom = false;
-            FriendGame.leave();
-        } else if (leaving) {
-            mayLeave = true;
-            close();
-        } else {
+        pause.restart();
+        if (GameSession.replacementPending)
             GameLoader.confirmReplacement();
-        }
+        else
+            GameSession.settle();
     }
 
     // Closes the topmost of the things that cover the board or change its behavior.
@@ -170,17 +160,12 @@ ApplicationWindow {
             close.accepted = false;
             return;
         }
-        // A game that goes on at another place is saved there.
-        if (GameSession.modified && !mayLeave && !FriendGame.takenOver) {
-            leaving = true;
-            question.open();
+        // Every game that would be lost comes on the board with a question. One that goes on at another place is not.
+        if (!GameSession.mayQuit(FriendGame.takenOver)) {
             close.accepted = false;
             return;
         }
-        if ((!FriendGame.takenOver && (GameSession.coversMoves || FriendGame.roomOpen)) || FriendGame.closing) {
-            // An earlier game with unsaved moves comes back, and the user has not decided about that one.
-            if (GameSession.coversMoves)
-                mayLeave = false;
+        if ((FriendGame.roomOpen && !FriendGame.takenOver) || FriendGame.closing) {
             sayingGoodbye = true;
             FriendGame.leave();
             close.accepted = false;
@@ -201,7 +186,7 @@ ApplicationWindow {
 
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave && !blocked
-        blocked: question.visible || overwriteQuestion.visible || friendQuestion.visible || FriendGame.decisionNeeded || dialogs.choosing || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
+        blocked: GameSession.asks || overwriteQuestion.visible || friendQuestion.visible || FriendGame.decisionNeeded || dialogs.choosing || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
         desktop: root.desktop
         bottomSide: board.flipped ? 1 : 0
         listening: root.shortcutsApply && !root.typing
@@ -214,10 +199,7 @@ ApplicationWindow {
         }
         onFriendRequested: root.view = "friend"
         onFriendSettingsRequested: root.view = "friendSettings"
-        onLeavingRequested: {
-            root.leavingRoom = true;
-            question.open();
-        }
+        onLeavingRequested: GameSession.intend(GameSession.LeaveRoom)
         onGivingUpRequested: what => friendQuestion.ask(what)
         onResultsRequested: root.showResults()
         onFilterRequested: {
@@ -277,11 +259,19 @@ ApplicationWindow {
             else
                 root.wantsOverview = false;
         }
-        function onReplacementPendingChanged() {
-            if (GameSession.replacementPending)
+        function onAsked() {
+            if (!pause.running)
                 question.open();
-            else if (!root.leaving && !root.leavingRoom)
+        }
+        function onAsksChanged() {
+            if (!GameSession.asks)
                 question.close();
+        }
+        function onSettled(intention) {
+            if (intention === GameSession.LeaveRoom)
+                FriendGame.leave();
+            else if (intention === GameSession.Quit)
+                root.close();
         }
     }
 
@@ -297,11 +287,7 @@ ApplicationWindow {
         target: FriendGame
 
         function onGameBegun() {
-            // They would be about another game now.
-            root.leaving = false;
-            root.leavingRoom = false;
-            question.close();
-            overwriteQuestion.close();
+            overwriteQuestion.close(); // It would be about another game now.
             actions.draw.checked = false;
             root.view = "friend";
             root.turnBoardForGame();
@@ -315,7 +301,7 @@ ApplicationWindow {
         }
         function onOpenedInAnalysis() {
             root.view = "analysis";
-            if (!GameSession.replacementPending)
+            if (!GameSession.asks)
                 root.turnBoardForGame();
         }
         function onChanged() {
@@ -375,7 +361,7 @@ ApplicationWindow {
         id: question
 
         canSave: dialogs.canSave
-        leaving: root.leaving
+        leaving: GameSession.quitting
         // Stays open behind the file dialog, in case that is cancelled.
         onSaveChosen: {
             if (canSave) {
@@ -386,12 +372,14 @@ ApplicationWindow {
             }
         }
         onDiscardChosen: root.proceed()
-        onCancelChosen: {
-            close();
-            root.leaving = false;
-            root.leavingRoom = false;
-            GameSession.cancelReplacement();
-        }
+        onCancelChosen: GameSession.stay()
+    }
+    // Two questions can follow each other. A double click must not answer both.
+    Timer {
+        id: pause
+
+        interval: Application.styleHints.mouseDoubleClickInterval
+        onTriggered: if (GameSession.asks) question.open()
     }
 
     FriendQuestion {
@@ -403,6 +391,7 @@ ApplicationWindow {
             else if (about === "leave")
                 FriendGame.leave();
             else {
+                pause.restart();
                 FriendGame.leave();
                 root.close();
             }

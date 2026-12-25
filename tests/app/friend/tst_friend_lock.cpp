@@ -81,6 +81,8 @@ private slots:
     void hostCannotComeBackAfterARestart();
     void otherWindowTakesOverAfterACrash();
     void windowWithAFinishedGameTakesOver();
+    void takingOverKeepsTheFinishedGame();
+    void ownMovesBelowAGameOpenedElsewhere();
     void otherFriendAfterTakingOver();
     void invitationDuringALostGame();
     void unwritableFolder_data();
@@ -529,6 +531,88 @@ void TestFriendLock::damagedSeatLocksNothing()
     QVERIFY(!ben().analysis()->isLocked());
     QCOMPARE(ben().game()->state(), FriendGame::Lobby);
     QVERIFY(!file.exists()); // Nobody could ever use it.
+}
+
+// Another window has crashed during the next game, and this one still shows the last one.
+void TestFriendLock::takingOverKeepsTheFinishedGame()
+{
+    ben().load("1. d4 d5 *");
+    ben().session()->goToEnd();
+    ben().drag("c2", "c4");
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}, {"g1", "f3"}});
+    ben().game()->resign();
+    pass();
+    anna().game()->leave();
+    QTRY_VERIFY(!anna().game()->isClosing());
+    pass();
+    auto second = FriendWindow::create(friends_->bensFolder, friends_->rooms.ways(), engines_->provider());
+    QVERIFY(second->open());
+    friends_->createRoom();
+    second->game()->setName("Ben");
+    second->game()->enter(anna().game()->outgoing());
+    pass();
+    second->game()->join();
+    pass();
+    QCOMPARE(second->game()->state(), FriendGame::Playing);
+    second.reset();
+    QTRY_COMPARE(ben().game()->state(), FriendGame::Returning);
+    QCOMPARE(ben().moves(), 0);
+    ben().game()->enter(friends_->rooms.newestCode());
+    pass(10s);
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    // Closing asks about each of them.
+    ben().window()->close();
+    QTRY_VERIFY(ben().shows("Partie beenden und schließen"));
+    ben().press("Partie beenden und schließen");
+    QTRY_VERIFY(ben().shows("Deine Partie gegen einen Freund ist noch nicht gespeichert und geht sonst verloren."));
+    QCOMPARE(ben().moves(), 3);
+    ben().press("Verwerfen");
+    QTRY_VERIFY(ben().shows("Deine ausprobierten Züge sind noch nicht gespeichert und gehen sonst verloren."));
+    ben().press("Verwerfen");
+    QTRY_VERIFY(!ben().window()->isVisible());
+}
+
+// The game against the friend is not lost by closing this window, but the moves below it would be.
+void TestFriendLock::ownMovesBelowAGameOpenedElsewhere()
+{
+    ben().load("1. d4 d5 *");
+    ben().session()->goToEnd();
+    ben().drag("c2", "c4");
+    friends_->begin();
+    friends_->play({{"e2", "e4"}});
+    const DataFolder other;
+    QVERIFY(QDir().mkpath(QFileInfo(other.seatFile()).path()));
+    QVERIFY(QFile::copy(friends_->bensFolder.seatFile(), other.seatFile()));
+    const auto copy = FriendWindow::create(other, friends_->rooms.ways(), engines_->provider());
+    QVERIFY(copy->open());
+    copy->game()->enter(friends_->rooms.newestCode());
+    pass(10s);
+    QVERIFY(ben().game()->isTakenOver());
+
+    ben().window()->close();
+    QTRY_VERIFY(ben().shows("Deine ausprobierten Züge sind noch nicht gespeichert und gehen sonst verloren."));
+    QVERIFY(ben().analysis()->isLocked());
+    ben().press("Abbrechen");
+    QTRY_VERIFY(!ben().shows("Verwerfen"));
+    // Everything is as before, and the game can come back here.
+    QCOMPARE(ben().view(), "friend");
+    QCOMPARE(ben().moves(), 1);
+    checkLocked(ben());
+    ben().press("Hierher zurückholen");
+    pass(1s);
+    friends_->play({{"e7", "e5"}});
+    copy->press("Hierher zurückholen");
+    pass(1s);
+    QVERIFY(ben().game()->isTakenOver());
+
+    ben().window()->close();
+    QTRY_VERIFY(ben().shows("Verwerfen"));
+    ben().press("Verwerfen");
+    QTRY_VERIFY(!ben().window()->isVisible());
+    pass();
+    QCOMPARE(anna().game()->state(), FriendGame::Playing);
+    QCOMPARE(copy->errors(), QStringList());
 }
 
 // Two games with different friends, one after the other in two windows

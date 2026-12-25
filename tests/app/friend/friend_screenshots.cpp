@@ -187,18 +187,6 @@ void saveFriend(const QString &folder)
     album.pass(2s);
     album.save(anna, QStringLiteral("20-friend-away"));
     album.save(*album.ben, QStringLiteral("21-interrupted"));
-    album.ben->game()->resign();
-    album.save(*album.ben, QStringLiteral("21-resigned-while-interrupted"));
-    album.restartBen(); // The game has to go on for the other pictures.
-    album.ben->game()->enter(anna.game()->outgoing());
-    album.until([&] { return !album.ben->game()->outgoing().isEmpty(); });
-    anna.game()->enter(album.ben->game()->outgoing());
-    album.network.hasWay = true;
-    album.network.connectAll();
-    album.until([&] { return album.ben->game()->state() == FriendGame::Playing; });
-    album.network.hasWay = false;
-    album.network.cut();
-    album.pass(1s);
     anna.press(QStringLiteral("Neu verbinden …"));
     album.save(anna, QStringLiteral("22-inviting-again"), false);
     album.ben->press(QStringLiteral("Neu verbinden …"));
@@ -237,11 +225,22 @@ void saveFriend(const QString &folder)
     album.ben->game()->join();
     album.until([&] { return anna.game()->state() == FriendGame::Playing; });
     album.play({{"e2", "e4"}, {"e7", "e5"}});
-    anna.game()->resign();
-    album.pass();
-    album.save(anna, QStringLiteral("31-not-saved"), false);
+    album.network.hasWay = false;
+    album.network.cut();
+    album.pass(1s);
+    album.ben->game()->resign();
+    album.save(*album.ben, QStringLiteral("31-resigned-while-interrupted"));
+    album.restartBen();
+    album.save(*album.ben, QStringLiteral("32-returning-after-resigning"), false);
+    album.ben->game()->enter(anna.game()->outgoing());
+    album.until([&] { return !album.ben->game()->outgoing().isEmpty(); });
+    anna.game()->enter(album.ben->game()->outgoing());
+    album.network.hasWay = true;
+    album.network.connectAll();
+    album.until([&] { return anna.game()->state() == FriendGame::Over; });
+    album.save(anna, QStringLiteral("33-not-saved"), false);
     anna.window()->close();
     QTest::qWait(250);
-    album.save(anna, QStringLiteral("32-question-about-unsaved-game"));
+    album.save(anna, QStringLiteral("34-question-about-unsaved-game"));
     qWarning().noquote() << (anna.errors() + album.ben->errors()).join(u'\n');
 }
