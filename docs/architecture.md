@@ -58,6 +58,7 @@ flowchart LR
 | `GameSession` | The game on the board: position, navigation, moves tried out, drawings |
 | `GameLoader`, `GameSaver` | Games from text, file, clipboard and Chess.com, and back to PGN |
 | `FriendGame`, `FriendGameArchive`, `StunSetting` | A game against a friend from the invitation to the end, the files of finished ones, and the setting for the direct connection |
+| `SessionKeeper` | Stores games, place and view on phones and brings them back at the next start |
 | `RecentGames` | Files and games from Chess.com that were opened last. Only used on the desktop |
 | `PlayerSearch` | Search for the games of a player: results, progress, messages, filter |
 | `GameAnalysis`, `AnalysisSettings` | Analysis of the game and of the position on the board, and its settings |
@@ -87,7 +88,7 @@ flowchart LR
 - **Search:** `PlayerSearch` turns the state of `GameSearch` into texts, and `SearchResults` makes the texts of a row only when it is shown. The page of the results stays alive in the background, so the list keeps its position while a game is analyzed. The most common filters are always in view and take effect at once, the name of the opponent after a short pause in typing. The sheet with all filters shows the same state, but only applies it with its button. With little space, the filters scroll away with the list.
 - **Waiting for a game:** While a linked game or a result of the search is fetched, `LoadingNotice` in the panel offers to stop, in every view. A new game, or the question before it, ends the request.
 - **Side of the board:** A game from the search, or a link with a given username, turns the board to the side of that player. Every other game keeps the side the user has chosen.
-- **Going back** from a game that was opened from the search leads to the list once, then to the input and to the board. Otherwise the back gesture of Android could never leave the app.
+- **Going back** from a game that was opened from the search leads to the list once, then to the input and to the board. Otherwise the back gesture of Android could never leave the app. All ways back end in `goBack()` of `Main.qml`, see [Phones](#phones).
 - **Names searched last** are stored with `QSettings`, at most five, and only if the player exists.
 - **Game against a friend:** `GameSession::beginLive()` puts it on the same board. Then `isLive()` is true, and a move goes to `FriendGame` instead of becoming a move that was tried out. See [Playing against a friend](#playing-against-a-friend).
 - **Unsaved moves:** `GameSession` knows whether the user tried out moves that are not saved. In that case `setGame()` keeps the new game waiting, and the window asks. `confirmReplacement()` or `cancelReplacement()` ends the wait. Closing the window asks as well. Whoever hears that the wait is over already sees the game that stays on the board, after settling as well as after cancelling.
@@ -102,8 +103,8 @@ flowchart LR
 |---|---|
 | macOS | Menu at the top of the screen. The entries for settings and quitting are in the menu of the app |
 | Linux, Windows | Menu in the window, also in the narrowest one |
-| Android, iOS | No menu, own pieces are chosen as twelve files instead of a folder |
-| iOS | No dialog for saving, the PGN can be copied. Closing the app does not ask about unsaved moves |
+| Android, iOS | No menu, own pieces are chosen as twelve files instead of a folder. Games, place and view come back at every start, so closing the app does not ask about unsaved moves, see [Phones](#phones) |
+| iOS | No dialog for saving, the PGN can be copied. A swipe from the left edge goes back |
 | Browser | Saving is a download, own pieces are chosen as twelve files. Closing the tab does not ask about unsaved moves |
 
 ### Desktop integration
@@ -141,6 +142,53 @@ flowchart LR
 | Linux | `MimeType` in the `.desktop` file. The type `application/vnd.chess-pgn` itself is part of shared-mime-info |
 | Windows | `packaging/windows/file-types.iss` adds an entry for "Open with" and for the settings of the default apps. It never changes the default, and the uninstaller removes everything |
 | macOS | `CFBundleDocumentTypes` in `packaging/macos/Info.plist.in`, with the rank `Alternate`, so another default app stays |
+
+### Phones
+
+`loadWindow()` gets to know whether the app runs on a phone, so the tests on Linux can behave like one.
+
+```mermaid
+flowchart LR
+  other[another app] -- intent --> activity[OwlMateActivity, IncomingIntents] --> incoming[IncomingGames]
+  ios["QFileOpenEvent (iOS)"] --> listener[FileOpenListener]
+  incoming -- text --> loadText["GameLoader::loadText()"]
+  incoming -- file --> finishFile["awaitFile(), finishFile()"]
+  listener -- copy in the inbox --> loadContent["loadContent()"]
+  finishFile --> loadContent --> lock{game against a friend?} -- no --> source[GameSource]
+  loadText --> lock
+```
+
+#### Files and texts of other apps
+
+- **Android:** `packaging/android/AndroidManifest.xml` offers the app for "Open with" and "Share" and explains the choice of the types. Android itself calls a `.pgn` file `application/x-chess-pgn`. `OwlMateActivity` is derived from the activity of Qt. It passes every intent on once: not again when Android makes the activity anew or the user comes back with the list of recent apps. Qt only gets to see an empty one, because it reads extras, and those of a stranger can crash it.
+- **One instance:** The launch mode `singleTask` leads every intent to the running app. With the one of Qt's template, other apps would start the activity a second time, and Qt then restarts the whole process.
+- **Any app can send anything.** `IncomingGames` decides in C++, where the tests reach it: only addresses with `content://`, never of the provider of this app, everything else is refused with a reason. Java only takes the parts out of the intent and survives wrong types. It reads files in a thread of their own, so a slow provider only delays its own file, which `LoadingNotice` shows and can stop. Whatever is loaded meanwhile replaces it. The limit for the size is the one of every other file.
+- **iOS** hands over a copy in the folder `Documents/Inbox` of the app. `FileOpenListener` reads and deletes it. It exists before the window, because the file that starts the app may come while the window is being made.
+- **Name:** Both only lend a file. `GameFile::name` holds the name that the other app states, cleaned by `receivedFileName()`. It is shown and suggested when saving, but there is nothing to write back to.
+- **Lock and questions:** Everything goes through `GameLoader`, so during a game against a friend nothing is loaded, and not even read. Texts from a friend are recognized as always.
+
+#### Going back
+
+`topLayer` in `Main.qml` names the one thing that a way back closes now: preview board, question, filter, choice of a piece, choice of a game, page, overview, drawing mode. `goBack()` closes exactly that. The gesture of Android, the swipe on the iPhone, Escape and the buttons of the pages all use it. A new layer needs a name there, its place in the order, a case in `goBack()` and a row in `tst_back`.
+
+- **Android:** Apps for Android 16 and newer no longer get the back key. With `enableOnBackInvokedCallback` in the manifest, Qt registers a callback for the gesture and turns it into the key again. It closes the keyboard first. If nobody uses the key, Qt puts the app into the background without closing it. So with nothing left, the gesture leaves the app and nothing ends. During a game against a friend, the app asks first.
+- **iPhone:** `EdgeSwipe` watches the touches of the window. A finger that begins at the left edge and clearly moves to the right belongs to it from then on, and everything else is cancelled, so no button is clicked. Drags that begin on an item with the property `ownsSideDrags`, the board and the graph, never count, unless a question lies over them. Every page, sheet and question has a button for going back as well.
+
+#### Background and return
+
+- **Analysis:** It pauses as soon as the app is not active any more, also behind a notification or the question for a permission, and continues afterwards. That has to be so early: from this moment on, Qt on Android delivers no timers and no data of other processes, and soon stops its event loop.
+- **Presentation:** pauses only when the app is really gone from the screen, because the other player would see every short interruption.
+- **The app stays alive:** Nothing changes. `FriendGame` wakes up the timers and the connection, see [Rooms](#rooms).
+- **The app is closed:** `SessionKeeper` stores the games with moves, variations, place, file name and whether they are saved, those that wait below, the view and the side of the board. That happens half a second after a change and at once when the app stops being active. At every start, everything comes back. An analysis does not begin by itself.
+- **File:** `last-session.json` in the data folder, written at once with `QSaveFile`, readable only by the app, at most 16 MiB, with a checksum. Anything else counts as nothing.
+- **Crashes:** `last-session.starts` counts starts that have not lasted five seconds. After two of them, the file is put aside. Leaving the app counts as success.
+- **Game against a friend:** `SeatStore` keeps the running game and comes first. Then the stored games are only put below it, so the lock is on from the first moment, and nothing of them is visible. When such a game ends, `SessionKeeper` stores it before its seat is deleted.
+- **Quitting** asks about unsaved moves only if storing fails.
+- **Lock files of windows** are deleted at the start on a phone, because no other window can exist. Their process numbers could belong to another app by now, and the app would stay locked.
+
+#### Permission for the local network
+
+Android 17 and iOS ask the user before an app may reach devices in the same network. Without it, a direct connection to a friend at home fails. On Android, `askForLocalNetwork()` asks when a room is opened or joined, on iOS the system does it with the text in `packaging/ios/Info.plist.in`.
 
 ### Playing against a friend
 
@@ -231,6 +279,8 @@ One thing still assumes that the host runs in the app of the creator: after a re
 | Crash or restart of the guest | `SeatStore` keeps the access to the seat, the color and the moves during the game. The app is locked at once and waits for another invitation to the same room. After 5:15 minutes the participant gives up, or the player leaves |
 | Crash or restart of the host | The room is gone, so there is no way back. The app is locked until the player ends the game |
 | Crash while another window is open | That window takes over the seat |
+| Phone closes the app | Like a restart. Other stored games come back only below, see [Phones](#phones) |
+| "Open with", "Share" | `GameLoader` refuses it like every other way |
 | Same seat on another device | `OpenedElsewhere`: the lock stays, the seat can only be brought back |
 
 - **Order:** The lock file comes before the stored access and goes after it. So a stored access without a lock file always means a crash, and nothing becomes free in between. A damaged one is deleted.
@@ -338,7 +388,7 @@ The pixels are multiplied by the text size. The evaluation bar stands beside the
 - **Arrow for the best move:** `BestMove` decides what it means. After a move of the game that is rated good or worse, it shows the first choice of the engine in the position before, "Besser war …". After an excellent or best move, theory, a brilliant or great move, in open games and in lines of the user, it shows the best way to go on, "Am besten ist …". `core::hadBetterMove()` draws this line for the arrow, its text, the button "Besseren Zug zeigen" and the sentences of the coach. While the class of a move is still being calculated, there is no arrow, because its meaning is unknown. The first kind is white with a colored frame, the second one is filled with color. The text next to the board says which one it is, also where only moves and controls fit. If there is no space for the text either, the board leaves out the first kind. Arrows of the user have no frame. The arrow is shown by default, and the choice is stored.
 - **Small board:** `MovePreview` holds the position after the move under the mouse, the keyboard focus or a resting finger, `PreviewBoard.qml` draws it. It opens after 300 ms, but at once if it is already open, and closes 150 ms after the mouse has left. It lies above the move, otherwise below it, otherwise beside it. A finger that rests keeps the list from scrolling and chooses among all moves in view, which `MovePreview` finds by their property `path`. A second finger ends that without playing anything. In a text, the nearest move counts for a finger. While the engine improves a line, its moves stay the same items and only the end grows or shrinks, so whoever is on a move stays there. Any change of the position, a new game and the lock close it.
 - **Next key move:** `Commands.keyMove` leads to the next brilliant, great or weak move and begins again after the last one. With the setting "Nur eigene Fehler", only the weak moves of the side at the bottom of the board count, so turning the board changes the side. In a variation, the move of the game that it replaces counts as the current one, so after "Besseren Zug zeigen" it does not lead back to the same mistake. `MoveEvaluationModel::next()` searches what is already evaluated, so it works during the analysis as well. Without such a move, the button is disabled and `problem` says why: as a tooltip for the mouse, on the button itself for a finger. In a small panel, this button and "Besserer Zug" stay in view below the text of the coach, which scrolls. Open games, plain positions and the lock have neither button nor shortcut.
-- **In the background** a phone pauses the analysis and continues it afterwards.
+- **In the background** a phone pauses the analysis and continues it afterwards, see [Phones](#background-and-return).
 
 ### Coach
 
@@ -432,7 +482,7 @@ The app only knows the interface `Engine`. Positions are passed as FEN plus move
 | iOS | Part of the app, the network is a file in the bundle |
 | Browser | `stockfish/lite/` and `stockfish/full/` |
 
-The official Android program is aligned to 4 KB memory pages. It is not expected to start on devices with 16 KB pages.
+The official Android program is aligned to 4 KB memory pages, all other libraries in the package to 16 KB. Devices with 16 KB pages are expected to refuse it. `fitsMemoryPages()` recognizes that, the error is `NotForThisDevice`, and `GameAnalysis::possible` is false from then on: the app says so once per game, does not try again and does not offer it. Everything else works.
 
 #### Versions of Stockfish
 
@@ -557,7 +607,10 @@ How two apps find each other and what an invitation looks like is not part of `r
 | Back within 5 minutes | Same seat by a token, complete state. A connection that is older than the last one of the player cannot take the seat |
 | Away for 5 minutes | The game is lost, as with time. If both are away, it ends without a result |
 | Host cannot be reached for 5:15 minutes | The participant gives up its seat for good. The game stays without a result, because nobody knows it |
+| The device of a participant was asleep | It tries to come back at once, not after the usual pause. There are at least 30 seconds for that, even if the time was over |
 | The device of the host was asleep | The time of the game stood still, because nobody could move. A player who does not come back afterwards does not lose, the game ends without a result. After 5 minutes of sleep it does so at once, because the other player has given up by then |
+
+Sleep means that nothing runs: phones stop an app in the background, and computers can be closed. The time goes on nevertheless (`SystemTime`), and an alarm that comes late tells that there was a sleep. Timers of the system stand still as well, so the app calls `TimeSource::wakeUp()` once it is in front again. If the sleep was longer than the 60 seconds after which every connection is given up, the host drops all connections by itself: the others are gone by then, but nothing says so.
 
 The limit of 5 minutes is long enough for a restart of a router or an app, or for a new exchange of invitation texts, and also ends games without a clock.
 
@@ -648,6 +701,8 @@ flowchart LR
 
 - An interruption of up to about 25 seconds is bridged. The messages arrive afterwards.
 - After that, the connection is lost, and `Participant` calls `dial()` again. Two things then happen at the same time. Both apps try the data that they already have, because certificate, password and port stay the same during a pairing. And the host hands a new offer to the exchange, in case that its address has changed. Both wait for at most 15 minutes, longer than any game can.
+- **After sleep,** `wakeUp()` begins the search again, because iOS may have closed the sockets without a word. Two minutes in the background on either side then cost about a second, without a new exchange (`tst_sleep` with `SLEEP_SECONDS=120`).
+- **The room gives up a connection** with `discard()` after 60 seconds of silence. The pairing notices that by the destroyed object and makes a new one.
 - **One room only:** After the first invitation, a `GuestPairing` ignores those of other rooms, and `TextProblem::OtherRoom` says so. Otherwise a guest who pastes the wrong text during an interruption would lose the seat and send its token to a stranger. For another room, the app creates a new pairing. After a restart, it passes the secret of the stored `Access` to `start()`.
 
 | Situation, measured with simulated routers | What happens |
