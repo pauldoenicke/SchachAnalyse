@@ -99,19 +99,6 @@ jobs:
           # With Makefiles, --parallel without a number starts all compilers at once. The machine then runs out of
           # memory and is shut down.
           CMAKE_BUILD_PARALLEL_LEVEL: 4
-      - name: Collect fonts for the tests
-        if: matrix.name == 'windows'
-        shell: pwsh
-        run: |
-          # The tests run without a screen, and Qt then does not find the fonts of Windows by itself.
-          New-Item -ItemType Directory "$env:RUNNER_TEMP\fonts" | Out-Null
-          foreach ($font in 'arial', 'arialbd', 'segoeui', 'segoeuib') {
-            Copy-Item "$env:SystemRoot\Fonts\$font.ttf" "$env:RUNNER_TEMP\fonts"
-          }
-      - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
-        env:
-          QT_QPA_FONTDIR: ${{ matrix.name == 'windows' && format('{0}\fonts', runner.temp) || '' }}
       - name: Package
         run: cpack --config build/CPackConfig.cmake -C Release -B dist
       - name: Check the AppImage
@@ -240,6 +227,21 @@ jobs:
             dist/*.exe
           if-no-files-found: error
           retention-days: 3
+      # After the upload, so that people can try a package although a test fails. The job still fails, and release.yml
+      # then publishes nothing.
+      - name: Collect fonts for the tests
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          # The tests run without a screen, and Qt then does not find the fonts of Windows by itself.
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\fonts" | Out-Null
+          foreach ($font in 'arial', 'arialbd', 'segoeui', 'segoeuib') {
+            Copy-Item "$env:SystemRoot\Fonts\$font.ttf" "$env:RUNNER_TEMP\fonts"
+          }
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+        env:
+          QT_QPA_FONTDIR: ${{ matrix.name == 'windows' && format('{0}\fonts', runner.temp) || '' }}
 
   web:
     if: github.ref == 'refs/heads/main' && contains(fromJSON('["all", "web"]'), inputs.platform)
