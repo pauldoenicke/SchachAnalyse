@@ -1,0 +1,100 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Template of Qt 6.12, which fills in everything in %%. Compare it when Qt is updated. Our own parts are the backup,
+     the activity with its launch mode, and what other apps can hand over. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:installLocation="auto"
+    android:versionCode="-- %%INSERT_VERSION_CODE%% --"
+    android:versionName="-- %%INSERT_VERSION_NAME%% --">
+    <!-- %%INSERT_PERMISSIONS -->
+    <!-- %%INSERT_FEATURES -->
+    <!-- Direct connections to a friend in the same network, needed since Android 17 -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <supports-screens
+        android:anyDensity="true"
+        android:largeScreens="true"
+        android:normalScreens="true"
+        android:smallScreens="true" />
+    <!-- No backup: the data contain the access to the seat in a running game, which must not leave the device.
+         enableOnBackInvokedCallback: apps for Android 16 and newer no longer get the back key. Qt registers a callback
+         for the gesture instead, but only with this. -->
+    <application
+        android:name="org.qtproject.qt.android.bindings.QtApplication"
+        android:hardwareAccelerated="true"
+        android:label="-- %%INSERT_APP_NAME%% --"
+        android:icon="-- %%INSERT_APP_ICON%% --"
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true">
+        <!-- singleTask: other apps would otherwise start the activity a second time in their own task. Qt cannot do that
+             and restarts the whole app, which would end a game against a friend.
+             configChanges: the same happens after every change that is missing here. -->
+        <activity
+            android:name=".OwlMateActivity"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|fontWeightAdjustment|grammaticalGender|colorMode|keyboard|keyboardHidden|navigation|touchscreen|mcc|mnc|density"
+            android:label="-- %%INSERT_APP_NAME%% --"
+            android:launchMode="singleTask"
+            android:screenOrientation="unspecified"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- "Open with". Only content://, because file:// would let other apps choose files that only this app may
+                 read. The first type is the registered one, the second one is what Android itself, Lichess and most
+                 servers use. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/vnd.chess-pgn" />
+                <data android:mimeType="application/x-chess-pgn" />
+            </intent-filter>
+            <!-- Apps that do not know the type call a PGN text/plain or application/octet-stream. Accepting these would
+                 offer OwlMate for every text and every unknown file, so the name has to end in .pgn. A pattern stops at
+                 the first dot that fits, hence one for every number of dots. pathSuffix only exists since Android 12. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathSuffix=".pgn" />
+                <data android:pathSuffix=".PGN" />
+                <data android:pathPattern=".*\\.pgn" />
+                <data android:pathPattern=".*\\..*\\.pgn" />
+                <data android:pathPattern=".*\\..*\\..*\\.pgn" />
+                <data android:pathPattern=".*\\.PGN" />
+            </intent-filter>
+            <!-- "Share": files, and texts with PGN or a link, for example from the app of Chess.com. Here the name of the
+                 file is not part of the decision, so the two general types are the only way for files whose type
+                 nobody knows. The list for sharing is long anyway, and OwlMate says so if it finds no game. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.chess-pgn" />
+                <data android:mimeType="application/x-chess-pgn" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="-- %%INSERT_APP_LIB_NAME%% --" />
+
+            <meta-data
+                android:name="android.app.arguments"
+                android:value="-- %%INSERT_APP_ARGUMENTS%% --" />
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.qtprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/qtprovider_paths"/>
+        </provider>
+    </application>
+</manifest>

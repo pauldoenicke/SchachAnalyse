@@ -10,7 +10,11 @@ math(EXPR version_code
 
 # Qt copies this folder into the APK, where the license texts are in assets/licenses.
 set(android_package "${CMAKE_CURRENT_BINARY_DIR}/android-package")
-file(COPY "${CMAKE_CURRENT_LIST_DIR}/res" DESTINATION "${android_package}")
+file(COPY "${CMAKE_CURRENT_LIST_DIR}/res" "${CMAKE_CURRENT_LIST_DIR}/src" "${CMAKE_CURRENT_LIST_DIR}/AndroidManifest.xml"
+  DESTINATION "${android_package}")
+# Otherwise changes of these files would only arrive after configuring again by hand.
+file(GLOB_RECURSE android_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/src/*" "${CMAKE_CURRENT_LIST_DIR}/AndroidManifest.xml")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${android_sources})
 file(COPY ${LICENSE_TEXTS} "${PROJECT_SOURCE_DIR}/licenses/third-party-android.txt"
   DESTINATION "${android_package}/assets/licenses")
 # Android only starts programs from the folder for native libraries, hence name and place.
