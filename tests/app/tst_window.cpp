@@ -2,7 +2,9 @@
 #include "app_window.h"
 #include "settings/window_placement.h"
 
+#include <QDir>
 #include <QFile>
+#include <QScopeGuard>
 #include <QScreen>
 
 #include <algorithm>
@@ -231,7 +233,10 @@ int main(int argc, char **argv)
         screen.write(R"({"windowFrameMargins": true, "screens": [{"name": "large", "x": 0, "y": 0, "width": 3840, "height": 2160, "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]})");
     screen.close();
     std::string platform = "-platform";
-    std::string configuration = "offscreen:configfile=" + screen.fileName().toStdString();
+    // Without the folder, because Qt splits this at every colon, also at the one of a drive such as C:.
+    std::string configuration = "offscreen:configfile=screen.json";
+    const auto restore = qScopeGuard([before = QDir::currentPath()] { QDir::setCurrent(before); });
+    QDir::setCurrent(folder.path());
     std::vector<char *> arguments(argv, argv + argc);
     arguments.insert(arguments.begin() + 1, {platform.data(), configuration.data()});
     argc = static_cast<int>(arguments.size());
