@@ -397,6 +397,13 @@ void RoomHost::checkTimes()
     for (Link *link : dead)
         drop(link);
 
+    // A presentation waits for an absent player as long as a game would.
+    const bool isAbsent = std::ranges::any_of(m_seats, [this](const std::optional<Seat> &seat) {
+        return seat && seat->awaySince && m_now - *seat->awaySince >= kAbsenceLimit;
+    });
+    if (isAbsent && m_presentation.stop())
+        presentationChanged();
+
     if (!isPlaying())
         return;
     for (int seat = 0; seat < 2 && isPlaying(); ++seat) {
@@ -541,7 +548,7 @@ void RoomHost::schedule()
             continue;
         if (seat->link)
             consider(seat->link->heardAt + (seat->awaySince ? kDeadLimit : kSilenceLimit));
-        if (isPlaying() && seat->awaySince)
+        if ((isPlaying() || m_presentation.isActive()) && seat->awaySince)
             consider(*seat->awaySince + kAbsenceLimit);
         if (m_referee && !seat->awaySince)
             consider(m_referee->nextQuestionAt(colorOf(number)));

@@ -116,6 +116,7 @@ private slots:
     void leavingEndsIt();
     void presentationRoom();
     void presentationRoomStartsNoGame();
+    void absenceEndsIt();
     void lostRequestIsForgotten_data();
     void lostRequestIsForgotten();
     void newcomerGetsNothingOfTheLastGame();
@@ -521,6 +522,19 @@ void TestPresentation::presentationRoomStartsNoGame()
     QVERIFY(!black().game());
     QVERIFY(!white().isPlaying());
     QVERIFY(!white().move(*core::readUci(core::Position(), "e2e4")));
+}
+
+// The presentation waits as long as a seat is kept during a game, and not for ever.
+void TestPresentation::absenceEndsIt()
+{
+    present();
+    room().black.reachesHost = false;
+    room().black.line->cut();
+    room().time.advance(4min);
+    QCOMPARE(white().presentation().role(), Role::Leading);
+    room().time.advance(1min + 1s);
+    QCOMPARE(white().presentation().role(), Role::None);
+    QVERIFY(!white().presentation().endedByOther());
 }
 
 void TestPresentation::lostRequestIsForgotten_data()
