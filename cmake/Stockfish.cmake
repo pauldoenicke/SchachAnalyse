@@ -21,25 +21,14 @@ if(NOT BUNDLE_STOCKFISH)
   return()
 endif()
 
+include(DownloadPinned)
 include(StockfishVersion)
 
 # Downloads and extracts an archive. CMake aborts if the checksum is wrong.
 function(stockfish_fetch url sha256 out_dir)
   get_filename_component(name "${url}" NAME)
   set(archive "${STOCKFISH_DOWNLOADS}/${name}")
-  set(actual "")
-  if(EXISTS "${archive}")
-    file(SHA256 "${archive}" actual)
-  endif()
-  if(NOT actual STREQUAL sha256)
-    file(DOWNLOAD "${url}" "${archive}" TLS_VERIFY ON INACTIVITY_TIMEOUT 60 STATUS status)
-    file(SHA256 "${archive}" actual)
-  endif()
-  # EXPECTED_HASH would report a wrong checksum but continue with the script.
-  if(NOT actual STREQUAL sha256)
-    file(REMOVE "${archive}")
-    message(FATAL_ERROR "${name} has the wrong checksum ${actual}.\nStatus: ${status}\nSource: ${url}")
-  endif()
+  download_pinned("${url}" "${archive}" ${sha256})
 
   # Checksum in the name, so nothing old remains after a version change.
   string(SUBSTRING ${sha256} 0 12 short)

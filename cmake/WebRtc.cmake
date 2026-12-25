@@ -5,6 +5,8 @@
 #
 # When updating, change scripts/third_party_licenses.py as well and run that script. The commits of usrsctp, libjuice
 # and plog are those that libdatachannel names under deps/.
+include(DownloadPinned)
+
 set(LIBDATACHANNEL_VERSION 0.25.0)
 set(MBEDTLS_VERSION 4.1.2) # long-term support until March 2029
 
@@ -14,7 +16,7 @@ set(WEBRTC_DOWNLOADS "${PROJECT_BINARY_DIR}/downloads" CACHE PATH
 # Only used here, because the archives have to end up inside each other.
 function(webrtc_fetch url name sha256 folder)
   set(archive "${WEBRTC_DOWNLOADS}/${name}")
-  file(DOWNLOAD "${url}" "${archive}" EXPECTED_HASH SHA256=${sha256} TLS_VERIFY ON INACTIVITY_TIMEOUT 60)
+  download_pinned("${url}" "${archive}" ${sha256})
   # Every archive contains one folder, whose name we do not want to depend on.
   file(REMOVE_RECURSE "${folder}" "${folder}.tmp")
   file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${folder}.tmp" PATTERNS ${ARGN})

@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Finds, downloads and installs newer versions of Stockfish. Only part of the desktop app.
 
+include(DownloadPinned)
+
 # When updating, change the version in scripts/third_party_licenses.py as well and run that script.
 set(MINIZ_VERSION 3.1.2)
 set(MINIZ_DIR "${CMAKE_CURRENT_BINARY_DIR}/miniz-${MINIZ_VERSION}")
-file(DOWNLOAD
+download_pinned(
   "https://github.com/richgel999/miniz/releases/download/${MINIZ_VERSION}/miniz-${MINIZ_VERSION}.zip"
   "${MINIZ_DIR}.zip"
-  EXPECTED_HASH SHA256=f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a
+  f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a
 )
 if(NOT EXISTS "${MINIZ_DIR}/miniz.c")
   file(ARCHIVE_EXTRACT INPUT "${MINIZ_DIR}.zip" DESTINATION "${MINIZ_DIR}")
