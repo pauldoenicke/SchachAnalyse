@@ -69,6 +69,8 @@ jobs:
 
   release:
     needs: [prepare, build]
+    # Without this, a skipped Android job could also skip the release.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -87,8 +89,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.prepare.outputs.version }}
       - name: Remove the packages of this run from the artifact storage
-        # They are on the release now. GitHub Free stores only 500 MB of artifacts, also for
-        # public repositories, and the next package build would fail when that is full.
+        # They are on the release now. GitHub Free includes only 500 MB for artifacts, and the
+        # next package build would fail when that is full.
         run: |
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate \
             --jq '.artifacts[].id' | while read -r id; do

@@ -6,7 +6,7 @@ For a new session that does not know the previous chat. Rules are in [CLAUDE.md]
 
 - Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 9 and 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Work package 9 brought games against a friend: `room/` (rules, clock, fair play checks), `connections/` (WebRTC, invitation and answer as texts) and the views with the lock of the analysis. The app of the creator is the host, without a hoster or an account of our own. Short codes and the place of the host are work package 21, to be planned with the user at the end. Next: work package 10.
 - The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
-- **Going public** (order of the user on 2026-12-25): The history of `main` and of all pull request refs was scanned on 2026-12-25: only noreply addresses, no credentials, no local paths, no personal data. Visible after the switch: the description of the libdatachannel gap (see "Rooms" below), the folder `.claude/`, and the real name of the user as author name in two commits. The user knows this. The branch `chore/prepare-public` prepares the switch: `SECURITY.md`, a release without an APK while the Android key is missing, and cleaning up artifacts after a release. The switch itself and the repo settings need an explicit yes of the user.
+- **Going public** (order of the user on 2026-12-25): The history of `main` and of all pull request refs was scanned on 2026-12-25: only noreply addresses, no credentials, no local paths of the user, no real player names or game links. The logs of the CI runs and the texts of the pull requests were searched as well. Visible after the switch: the description of the libdatachannel gap (see "Rooms" below), the folder `.claude/`, and the real name of the user as author name in two commits. The user knows this. The branch `chore/prepare-public` prepares the switch: `SECURITY.md`, a release without an APK while the Android key is missing, and cleaning up artifacts after a release. The switch itself and the repo settings need an explicit yes of the user.
 - "Keep my email addresses private" is on, according to the user. The check at every merge is in CLAUDE.md.
 
 ## Open topics, in this order
@@ -130,7 +130,6 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 
 - **Presentation also for loaded games:** finished games from a PGN file, pasted PGN or Chess.com can be presented, not only right after a game in a room. Part of work package 10
 - **Release without Android key:** the release is published without an APK instead of aborting
-- **One chat per work package:** confirmed, see "Sessions"
 
 **Open**
 

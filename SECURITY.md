@@ -1,6 +1,6 @@
 # Security
 
-Please report security problems privately, not in a public issue: open the tab "Security" of this repository and choose "Report a vulnerability". You will get an answer there.
+Please report security problems privately, not in a public issue: open the tab "Security" of this repository and choose "Report a vulnerability".
 
 Areas where a report helps most:
 
