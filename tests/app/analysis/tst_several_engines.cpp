@@ -2,11 +2,11 @@
 // The analysis of a game with several engines at the same time, each of which can fail.
 #include "analysis_setup.h"
 #include "child_processes.h"
+#include "own_settings.h"
 
 #include <QElapsedTimer>
 #include <QSettings>
 #include <QSignalSpy>
-#include <QStandardPaths>
 #include <QThread>
 
 namespace {
@@ -26,8 +26,7 @@ class TestSeveralEngines : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
-    void init() { QSettings().clear(); }
+    void init() { OwnSettings::clear(); }
     void cleanup() { QVERIFY(childrenBecome(0)); }
 
     void followsThreadsAndMemory();
@@ -50,6 +49,9 @@ private slots:
     void quittingWaitsForAllTogether();
     void expectsTheTime();
     void announcesTheExpectedTime();
+
+private:
+    const OwnSettings settings_;
 };
 
 void TestSeveralEngines::followsThreadsAndMemory()

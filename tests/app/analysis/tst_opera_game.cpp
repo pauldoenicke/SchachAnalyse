@@ -2,9 +2,9 @@
 // The whole way from PGN to accuracy with the real Stockfish. The result is the same on every device, so it is
 // checked exactly. It changes with another version of Stockfish or another number of nodes.
 #include "analysis_setup.h"
+#include "own_settings.h"
 
 #include <QFile>
-#include <QStandardPaths>
 
 class TestOperaGame : public QObject
 {
@@ -15,12 +15,12 @@ private slots:
     void isTheSameEverywhere();
 
 private:
+    const OwnSettings settings_;
     std::unique_ptr<AnalysisSetup> setup_;
 };
 
 void TestOperaGame::analyzesOperaGame()
 {
-    QStandardPaths::setTestModeEnabled(true);
     QFile file(":/games/opera.pgn");
     QVERIFY(file.open(QIODevice::ReadOnly));
     setup_ = std::make_unique<AnalysisSetup>(STOCKFISH_PROGRAM);

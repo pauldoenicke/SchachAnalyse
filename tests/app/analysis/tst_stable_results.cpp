@@ -2,9 +2,8 @@
 // The same game always gets the same classes, scores and accuracy with the real Stockfish, no matter how many
 // engines search, in which order and how busy the device is.
 #include "analysis_setup.h"
+#include "own_settings.h"
 
-#include <QSettings>
-#include <QStandardPaths>
 #include <QThread>
 
 #include <atomic>
@@ -59,7 +58,7 @@ class TestStableResults : public QObject
 
 private slots:
     void initTestCase();
-    void init() { QSettings().clear(); }
+    void init() { OwnSettings::clear(); }
 
     void severalEnginesUnderLoad();
     void otherOrder();
@@ -74,12 +73,12 @@ private:
         setup.session.setGame(gameFromPgn(kGame));
     }
 
+    const OwnSettings settings_;
     QStringList expected_;
 };
 
 void TestStableResults::initTestCase()
 {
-    QStandardPaths::setTestModeEnabled(true);
     AnalysisSetup setup(STOCKFISH_PROGRAM);
     prepare(setup, 1);
     setup.analysis.start();

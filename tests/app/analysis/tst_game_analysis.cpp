@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "analysis_setup.h"
+#include "own_settings.h"
 
 #include "analysis/engine_result.h"
 #include "core/notation/fen.h"
@@ -10,7 +11,6 @@
 #include <QQmlEngine>
 #include <QSettings>
 #include <QSignalSpy>
-#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QThread>
 
@@ -60,8 +60,7 @@ class TestGameAnalysis : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase();
-    void init() { QSettings().clear(); }
+    void init() { OwnSettings::clear(); }
 
     void analyzesFinishedGame();
     void openGamesGetNoClasses();
@@ -97,12 +96,10 @@ private slots:
     void reusesResults();
     void remembersOnlyCompleteBoardSearches();
     void worksInQml();
-};
 
-void TestGameAnalysis::initTestCase()
-{
-    QStandardPaths::setTestModeEnabled(true);
-}
+private:
+    const OwnSettings settings_;
+};
 
 void TestGameAnalysis::analyzesFinishedGame()
 {
