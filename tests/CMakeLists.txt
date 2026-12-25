@@ -3,6 +3,13 @@ find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
 # Only for the test code itself. Optimizing it takes longer than running it.
 add_compile_options(-O0)
 
+if(WIN32)
+  # Without a console, QtTest writes to the debugger there, and CTest has nothing to show when a test fails. CTest
+  # includes this file before it starts the tests, which inherit the variable.
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/visible-output.cmake" "set(ENV{QT_FORCE_STDERR_LOGGING} 1)\n")
+  set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${CMAKE_CURRENT_BINARY_DIR}/visible-output.cmake")
+endif()
+
 # Tests that cannot run on every system are still built there, and CTest lists them as disabled.
 
 # For tests with two players on one computer, who need a folder each for the data of the app. They set XDG_DATA_HOME,
