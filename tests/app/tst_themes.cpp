@@ -43,7 +43,13 @@ class TestThemes : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { app_ = std::make_unique<AppWindow>(); QVERIFY(app_->open()); }
+    void initTestCase()
+    {
+        // Not the text size of an earlier test, where the settings are the same for all of them
+        QSettings().remove("appearance");
+        app_ = std::make_unique<AppWindow>();
+        QVERIFY(app_->open());
+    }
     void init() { app_->appearance()->reset(); }
     void cleanupTestCase() { app_.reset(); }
 

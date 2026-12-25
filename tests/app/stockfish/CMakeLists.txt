@@ -9,3 +9,4 @@ add_test(NAME app.stockfish.stockfish_versions COMMAND tst_stockfish_versions)
 # Software renderer, because the GitHub machines have no graphics card.
 set_tests_properties(app.stockfish.stockfish_versions PROPERTIES
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software" TIMEOUT 240)
+needs_own_data_folder(app.stockfish.stockfish_versions)

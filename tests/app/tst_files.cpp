@@ -830,9 +830,16 @@ void TestFiles::listTellsFilesApart()
     app_->loadFile(QUrl::fromLocalFile(folder_->path() + "/y/../x/runde/a.pgn"));
     QCOMPARE(recent()->names(), QStringList("a.pgn (runde)"));
     app_->loadFile(file("y/runde/a.pgn", "1. d4 *"));
-    app_->loadFile(file("b\nc.pgn", "1. e4 *"));
+#ifdef Q_OS_WIN
+    const QString twoLines = "b c.pgn"; // Names cannot contain line breaks there.
+#else
+    const QString twoLines = "b\nc.pgn";
+#endif
+    app_->loadFile(file(twoLines, "1. e4 *"));
     const QString path = QDir(folder_->path()).canonicalPath();
-    QCOMPARE(recent()->names(), QStringList({"b c.pgn (" + QFileInfo(path).fileName() + ")", "a.pgn (" + path + "/y/runde)", "a.pgn (" + path + "/x/runde)"}));
+    QCOMPARE(recent()->names(), QStringList({"b c.pgn (" + QFileInfo(path).fileName() + ")",
+                                             "a.pgn (" + QDir::toNativeSeparators(path + "/y/runde") + ")",
+                                             "a.pgn (" + QDir::toNativeSeparators(path + "/x/runde") + ")"}));
 #ifdef Q_OS_UNIX
     // A link to a folder is the same place, too.
     QVERIFY(QFile::link(folder_->filePath("x"), folder_->filePath("link")));

@@ -28,6 +28,8 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+Some tests run only on Linux: `engine.engine_updater`, `app.stockfish.stockfish_versions` and all `app.friend_*` except `app.friend_text`. They need data folders of their own and set them with `XDG_DATA_HOME`, which Qt ignores on Windows and macOS. There, they are built but listed as disabled, see `needs_own_data_folder()` in `tests/CMakeLists.txt`. The other tests of the user interface change the settings of the app for the current user on these two systems.
+
 If CMake does not find Qt, add `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<kit>`.
 
 | CMake option | Default | Meaning |
