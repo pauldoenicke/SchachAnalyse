@@ -4,6 +4,21 @@ A native chess analysis app built with Qt 6, C++20 and QML. One code base for Li
 
 **Status:** in development, no release yet. The user interface is in German, more languages will follow.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/analysis-dark.png">
+  <img src="docs/images/analysis-light.png" alt="Analysis on the desktop: board with the played mistake and an arrow for the better move, coach text, evaluation graph and move list with move classes">
+</picture>
+
+*The coach explains a mistake in Morphy's Opera Game of 1858 and shows the better move.*
+
+| Coach on the phone | Games of a Chess.com player | Game against a friend |
+|:---:|:---:|:---:|
+| <img src="docs/images/phone-coach.png" width="250" alt="Analysis on the phone: board above, coach text and controls below"> | <img src="docs/images/phone-search.png" width="250" alt="List of games with result, rating, time control and accuracy"> | <img src="docs/images/phone-friend.png" width="250" alt="Running game with clocks, move list and buttons for draw and resignation"> |
+
+![Four of the eight themes: ocean, wood, forest and berry](docs/images/themes.png)
+
+*Four of the eight themes, each in light and dark. Board, pieces and colors can also be combined freely. Names and games of the search are invented.*
+
 ## Features
 
 - Board with moves by click, drag and touch, variations, own marks and arrows
