@@ -65,9 +65,18 @@ room::Participant *Presentation::participant() const
 bool Presentation::canStart() const
 {
     const room::Participant *participant = this->participant();
-    return participant && participant->state() == room::Participant::State::Joined && !participant->isPresentationRoom()
-        && participant->presentationGame() && !participant->presentation().isActive() && friendGame_->state() == FriendGame::Over
-        && friendGame_->isFriendPresent() && friendGame_->counts() && !analysis_->isLocked();
+    return participant && participant->mayPresent() && !participant->isPresentationRoom()
+        && friendGame_->state() == FriendGame::Over && friendGame_->isFriendPresent() && friendGame_->counts()
+        && !analysis_->isLocked();
+}
+
+QString Presentation::notTogether() const
+{
+    const room::Participant *participant = this->participant();
+    if (!participant || !participant->presentationGame() || !participant->isStrangerToTheGame()
+        || friendGame_->state() != FriendGame::Over || !friendGame_->isFriendPresent())
+        return {};
+    return tr("Gemeinsam analysieren geht nur, wenn ihr beide die Partie in diesem Raum gespielt habt. Mit „Präsentieren …“ in einem neuen Raum geht es trotzdem.");
 }
 
 QString Presentation::status() const
@@ -279,7 +288,6 @@ void Presentation::begin()
     endedHere_ = false;
     hadGame_ = false;
     audience_ = -1;
-    sharedMoves_ = 0;
     waiting_.clear();
     // The guest of a room for a presentation gets the game from FriendGame, everybody else has it.
     awaitsGame_ = !friendGame_->isPresentationRoom() || friendGame_->isHost();
@@ -295,7 +303,9 @@ void Presentation::begin()
 void Presentation::finish(bool endedByOther)
 {
     const QString name = friendGame_->friendName();
-    if (endedHere_)
+    if (friendGame_->isPlaying())
+        note_.clear(); // A new game has begun, nothing is lost.
+    else if (endedHere_)
         note_ = ownNote_;
     else if (endedByOther && !friendGame_->isFriendPresent())
         note_ = tr("%1 hat den Raum verlassen, deshalb ist die Präsentation zu Ende. Deine Analyse bleibt.").arg(name);
@@ -343,6 +353,11 @@ void Presentation::showLeaderView()
     if (!view)
         return;
     shownView_ = view;
+    // The moves stay in the game, also for the next presentation of it.
+    if (const core::Game::Node *start = &session_->game().node(core::Game::kStart); start != countedStart_) {
+        countedStart_ = start;
+        sharedMoves_ = 0;
+    }
     sharedMoves_ += newMovesOf(session_->game(), *view);
     if (sharedMoves_ > kMostSharedMoves) {
         stop(tr("Von %1 kamen mehr ausprobierte Züge, als eine Präsentation braucht. Deshalb ist sie zu Ende. Deine Analyse bleibt.")
@@ -430,6 +445,11 @@ void Presentation::takeWaiting()
 {
     std::vector<room::SharedEvaluation> later;
     for (room::SharedEvaluation &evaluation : std::exchange(waiting_, {})) {
+        // Not even looked for while they wait, because the lines may be long and many
+        if (!evaluation.forGame && !steers_) {
+            later.push_back(std::move(evaluation));
+            continue;
+        }
         const std::optional<core::Game::NodeId> node = nodeAt(session_->game(), evaluation.ply, evaluation.line);
         if (node && (evaluation.forGame || steers_))
             analysis_->takeShared(*node, analysisOf(evaluation), evaluation.forGame);
@@ -438,4 +458,3 @@ void Presentation::takeWaiting()
     }
     waiting_ = std::move(later);
 }
-

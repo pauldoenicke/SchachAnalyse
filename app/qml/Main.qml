@@ -465,7 +465,8 @@ ApplicationWindow {
         // With little space, controls and one move are enough, so that the board stays usable.
         readonly property real panelSmallest: root.view === "analysis" ? Theme.px(40) + 72 + presentationSpace
             : !root.showsGame ? panelMinimum
-            : FriendGame.state === FriendGame.Playing ? friendPage.smallestHeight + 2 * panel.inset + 2 * gap : Math.max(140, height * 0.28)
+            : FriendGame.state === FriendGame.Playing ? friendPage.smallestHeight + 2 * panel.inset + 2 * gap + presentationSpace
+            : Math.max(140, height * 0.28) + presentationSpace
         readonly property real boardUsable: Math.min(280, width - 2 * gap)
         readonly property bool dense: height - (root.stacked ? panelSmallest : gap) - 2 * Theme.px(root.lyingPhone ? 36 : 44) < boardUsable
 

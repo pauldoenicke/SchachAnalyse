@@ -32,6 +32,8 @@ class Presentation : public QObject
     Q_PROPERTY(bool active READ isActive NOTIFY changed FINAL)
     // After a game against a friend who is still in the room: „Gemeinsam analysieren“
     Q_PROPERTY(bool canStart READ canStart NOTIFY changed FINAL)
+    // Why not, if the friend in the room has not played the last game here. Empty otherwise.
+    Q_PROPERTY(QString notTogether READ notTogether NOTIFY changed FINAL)
     // For example „Du präsentierst. Ben sieht dein Brett.“
     Q_PROPERTY(QString status READ status NOTIFY changed FINAL)
     // What else there is to know, also after the end. Empty if there is nothing
@@ -55,6 +57,7 @@ public:
     Role role() const { return role_; }
     bool isActive() const { return role_ != None; }
     bool canStart() const;
+    QString notTogether() const;
     QString status() const;
     QString note() const;
     bool isConnected() const;
@@ -110,6 +113,7 @@ private:
     bool awaitsGame_ = false; // This app puts the game on the board, which has not happened yet.
     bool showsLater_ = false; // The leader's view will be shown in the next turn of the event loop.
     int sharedMoves_ = 0; // moves that views of the leader have added to the game
+    const core::Game::Node *countedStart_ = nullptr; // of the game that sharedMoves_ is about
     bool inBackground_ = false;
     bool updating_ = false;
     bool updatesAgain_ = false;

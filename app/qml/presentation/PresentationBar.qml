@@ -9,7 +9,8 @@ Rectangle {
     id: root
 
     required property Commands commands
-    readonly property bool needed: Presentation.active || Presentation.note !== ""
+    // Never during a game against a friend
+    readonly property bool needed: (Presentation.active || Presentation.note !== "") && !FriendGame.playing
     // Leaves enough of the window to the rest. Depends on nothing that depends on the bar.
     readonly property real largestHeight: Math.max(2 * Theme.touchSize + 40, (Window.height > 0 ? Window.height : 800) * 0.25)
     readonly property real padding: 8

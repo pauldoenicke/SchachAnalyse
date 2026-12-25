@@ -5,6 +5,7 @@
 #include "presentation/shared_board.h"
 
 #include <QElapsedTimer>
+#include <QHash>
 #include <algorithm>
 #include <QFontMetricsF>
 #include <QScopeGuard>
@@ -50,6 +51,20 @@ QList<QQuickItem *> visibleItems(QQuickItem *root)
     }
     return found;
 }
+
+// A legal line of this length from the start that begins with this move, as a changed app might send it
+std::vector<std::string> longLine(const std::string &first, std::size_t length = room::kLongestSharedLine)
+{
+    const char *shuffle[] = {"b1c3", "b8c6", "c3b1", "c6b8"};
+    std::vector<std::string> line{first, "a7a6"};
+    while (line.size() < length)
+        line.push_back(shuffle[(line.size() - 2) % 4]);
+    line.resize(length);
+    return line;
+}
+// First moves after which longLine() stays legal
+const std::vector<std::string> kFirsts{"a2a3", "b2b3", "c2c3", "d2d3", "e2e3", "h2h3", "a2a4", "b2b4", "c2c4", "d2d4",
+                                       "e2e4", "h2h4", "g2g4", "g1h3", "g1f3", "g2g3"};
 
 // Whether the item is on a part of the bar that scrolls
 bool scrolls(QQuickItem *item, QQuickItem *bar)
@@ -114,6 +129,9 @@ private slots:
     void presentedGameWithoutResult();
     void receivedGameIsUnsaved();
     void followerCannotNavigate();
+    void afterARestartOfTheGuest();
+    void limitStaysWithTheGame();
+    void floodWhileLookingAround();
 
 private:
     FriendWindow &anna() { return *friends_->anna; }
@@ -162,6 +180,26 @@ private:
         QCOMPARE(anna().game()->state(), FriendGame::Inviting);
         friends_->invite();
         QCOMPARE(ben().game()->state(), FriendGame::Invited);
+    }
+    // The page of the view keeps some height next to the bar, on small windows with large text.
+    void checkPages(FriendWindow &app, const char *what)
+    {
+        const QString view = app.window()->property("view").toString();
+        static const QHash<QString, QString> pages{{"analysis", "AnalysisPage"}, {"friend", "FriendPage"}, {"load", "LoadPage"},
+            {"appearance", "AppearancePage"}, {"analysisSettings", "AnalysisSettingsPage"}, {"friendSettings", "FriendSettingsPage"}};
+        for (const QSize size : {QSize(360, 800), QSize(360, 640), QSize(800, 360)}) {
+            for (const int textSize : {100, 200}) {
+                app.appearance()->setTextSize(textSize);
+                app.resize(size);
+                app.window()->grabWindow();
+                QQuickItem *page = app.item(pages.value(view));
+                const QByteArray where = QStringLiteral("%1, %2, %3x%4, %5 %").arg(QLatin1StringView(what), view).arg(size.width())
+                                             .arg(size.height()).arg(textSize).toUtf8();
+                QVERIFY2(page && page->height() >= 44, where);
+            }
+        }
+        app.appearance()->setTextSize(100);
+        app.resize({1360, 860});
     }
     // Both apps have an engine.
     void withEngines()
@@ -598,6 +636,7 @@ void TestPresentation::barFitsEverywhere()
         app.window()->setProperty("view", view);
         app.window()->grabWindow();
         QVERIFY2(app.item("PresentationBar"), view);
+        checkPages(app, qPrintable(role));
         const QList<QQuickItem *> shown = visibleItems(app.window()->contentItem());
         QCOMPARE(std::ranges::count_if(shown, [](QQuickItem *item) {
                      return QString::fromLatin1(item->metaObject()->className()).startsWith(u"PresentationBar_QML");
@@ -660,6 +699,13 @@ void TestPresentation::rematchLeavesAWorkingAnalysis()
     pass();
     QCOMPARE(ben().game()->state(), FriendGame::Playing);
     QCOMPARE(presentation(ben())->role(), Presentation::None);
+    // A new game, so nothing was lost.
+    for (FriendWindow *app : {&anna(), &ben()}) {
+        QCOMPARE(presentation(*app)->note(), QString());
+        QVERIFY(!app->item("PresentationBar"));
+        app->window()->setProperty("view", "friend");
+        checkPages(*app, "playing");
+    }
     friends_->play({{"f2", "f3"}, {"e7", "e5"}, {"g2", "g4"}, {"d8", "h4"}});
     QCOMPARE(ben().game()->state(), FriendGame::Over);
     for (FriendWindow *app : {&anna(), &ben()}) {
@@ -939,9 +985,97 @@ void TestPresentation::followerCannotNavigate()
         QVERIFY2(!ben().itemWithText(command), command);
 }
 
+// Ben's app was restarted after the game, so the room no longer counts him as a player of the last game.
+void TestPresentation::afterARestartOfTheGuest()
+{
+    finishGame();
+    friends_->ben.reset();
+    friends_->ben = FriendWindow::create(friends_->bensFolder, friends_->rooms.ways());
+    QVERIFY(ben().open());
+    for (int turn = 0; turn < 10; ++turn)
+        pass(1s);
+    QVERIFY(!anna().game()->isFriendPresent());
+    // Anna invites him again.
+    pass(5min);
+    pass(1s);
+    ben().game()->setName(QStringLiteral("Ben"));
+    ben().game()->enter(anna().game()->outgoing());
+    pass();
+    ben().game()->join();
+    for (int turn = 0; turn < 5; ++turn)
+        pass();
+    QVERIFY(anna().game()->isFriendPresent());
+    QCOMPARE(anna().game()->state(), FriendGame::Over);
+    // Nothing is offered that the room would refuse, and the way that works is named.
+    QVERIFY(!presentation(anna())->canStart());
+    QVERIFY(!anna().shows("Gemeinsam analysieren"));
+    QVERIFY(anna().shows("Gemeinsam analysieren geht nur, wenn ihr beide die Partie in diesem Raum gespielt habt. Mit „Präsentieren …“ in einem neuen Raum geht es trotzdem."));
+
+}
+
+// A new presentation of the same game does not begin the count of moves again, because they all stay in the game.
+void TestPresentation::limitStaysWithTheGame()
+{
+    present();
+    for (int index = 0; index < 12; ++index) {
+        anna().game()->participant()->present({0, longLine(kFirsts[static_cast<std::size_t>(index)]), {}, {}});
+        pass();
+        pass();
+    }
+    QCOMPARE(presentation(ben())->role(), Presentation::Following);
+    anna().press("Beenden");
+    pass();
+    presentation(anna())->start();
+    pass();
+    QCOMPARE(presentation(ben())->role(), Presentation::Following);
+    for (int index = 0; index < 8; ++index) {
+        anna().game()->participant()->present({2, longLine(kFirsts[static_cast<std::size_t>(index)]), {}, {}});
+        pass();
+        pass();
+    }
+    QCOMPARE(presentation(ben())->role(), Presentation::None);
+    QVERIFY(ben().shows("Von Anna kamen mehr ausprobierte Züge, als eine Präsentation braucht. Deshalb ist sie zu Ende. Deine Analyse bleibt."));
+}
+
+// Evaluations for many long lines arrive while Ben looks around. They wait without making his app slow.
+void TestPresentation::floodWhileLookingAround()
+{
+    present();
+    // The lines are in the game already, so looking for them is the most work.
+    for (const std::string &first : kFirsts) {
+        anna().game()->participant()->present({0, longLine(first), {}, {}});
+        pass();
+        pass();
+    }
+    QCOMPARE(place(ben())->line, longLine(kFirsts.back()));
+    ben().press("Umsehen");
+    pass();
+    QElapsedTimer timer;
+    timer.start();
+    for (int message = 0; message < 64; ++message) {
+        std::vector<room::SharedEvaluation> evaluations;
+        for (const std::string &first : kFirsts) {
+            evaluations.push_back({0, longLine(first, room::kLongestSharedLine - 2 * static_cast<std::size_t>(message)), false, 20,
+                                   {{{false, 30}, {first[0] == 'h' ? "a2a3" : "h2h3"}}}});
+        }
+        // As if the room had passed them on, which it does more slowly
+        emit ben().game()->participant()->evaluationsReceived(evaluations);
+    }
+    for (int turn = 0; turn < 20; ++turn)
+        pass();
+    QVERIFY2(timer.elapsed() < 1000, qPrintable(QString::number(timer.elapsed())));
+    QCOMPARE(presentation(ben())->role(), Presentation::LookingAround);
+    // They are there when he follows again and the leader shows one of the lines.
+    ben().press("Folgen");
+    anna().game()->participant()->present({0, longLine(kFirsts.back(), room::kLongestSharedLine - 2), {}, {}});
+    for (int turn = 0; turn < 4; ++turn)
+        pass();
+    QCOMPARE(place(ben())->line.size(), std::size_t(room::kLongestSharedLine - 2));
+    QVERIFY(ben().analysis()->position().valid);
+}
+
 int main(int argc, char **argv)
 {
     return runAppTest<TestPresentation>(argc, argv);
 }
 #include "tst_presentation.moc"
-
