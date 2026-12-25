@@ -50,6 +50,8 @@ cmake --build build --target screenshots
 QT_QUICK_BACKEND=software build/tests/app/screenshots <folder>
 ```
 
+The pictures of the README in `docs/images/` come from there as well, reduced to 256 colors. Renew them when the views they show change.
+
 ## Android, iOS and browser
 
 These targets are cross-compiled. Use the `qt-cmake` of the target kit and pass the Qt of the build machine as `QT_HOST_PATH`.
