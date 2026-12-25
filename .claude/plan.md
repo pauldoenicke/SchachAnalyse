@@ -88,7 +88,7 @@ The phone versions are the same Qt app with the same QML. The layout follows L3 
 - **Open, devices with 16 KB memory pages:** The official Stockfish is aligned to 4 KB pages and presumably does not start there. A remedy would be a build of our own from the source code. Decide before work package 13.
 - **Economical:** fewer threads and less hash than on the desktop. In the background, the analysis pauses.
 - **Files:** PGN through "Open with" and "Share", links from Chess.com likewise through "Share".
-- **Signing:** The key lives only in GitHub Secrets and as a backup with the user, never in the repo. All releases use the same one, otherwise updates cannot be installed. If it is missing, `release.yml` publishes no APK and aborts.
+- **Signing:** The key lives only in GitHub Secrets and as a backup with the user, never in the repo. All releases use the same one, otherwise updates cannot be installed. If it is missing, `release.yml` publishes the release without an APK and warns (decision of the user on 2026-12-25).
 - **Developer verification:** In 2027, Google extends it worldwide to all apps on certified devices. For private use, according to Google, three ways remain without an ID check: installation by ADB, the extended installation route that has to be unlocked once, or an account with limited distribution for up to 50 devices ([overview](https://developer.android.com/developer-verification/guides)).
 
 **iPhone and iPad**
@@ -311,7 +311,6 @@ Todo, implementation after the decisions:
 
 ## Open
 
-- **Access for friends:** With a private repo, only whoever has read access to the repo sees the releases. This belongs to the decision whether it becomes public.
 - **Android developer verification:** Before the first Android release, the user chooses one of the three ways under "Phone".
 - **Location of the browser version:** GitHub Pages needs a public repo with GitHub Free. Until then, it lies as a ZIP on the release.
 
@@ -322,6 +321,6 @@ Todo, implementation after the decisions:
 - For the packages, according to the image lists, NSIS (Windows, Inno Setup is present) and `appimagetool` (Linux) are missing on the GitHub machines. Work package 1 fixes the tool and installs it in `build.yml`.
 - Work package 1 adds a job for Android in `build.yml`. For the release, the APK is signed with the user's key, otherwise only with a debug signature. `release.yml` must pass the secrets on to `build.yml` explicitly. On the runners, NDK 27 and JDK 17 are preset, so choose r30 and 21 deliberately.
 - Work package 1 also adds a job for iOS on `macos-latest`, which builds an unsigned `.ipa`. `install-qt-action@v4` cannot yet load Qt 6.12 for iOS, because the archives have been split anew. Until aqtinstall has a new release, choose `arch: ios_device` and pin `aqtsource` to the commit `8e4ea78` of `miurahr/aqtinstall`.
-- **Costs with a private repo** (as of 2026-12-22): macOS costs $0.062 per minute, Linux $0.006. GitHub Free includes $12 a month, which is about 190 macOS minutes. Every package build runs two macOS jobs (desktop and iOS), which is why it starts only by hand. With public repos, the standard runners are free.
+- **Costs** (as of 2026-12-25): In a public repo, the standard runners are free, macOS included, larger runners are not. With a private repo, macOS costs $0.062 per minute and GitHub Free includes $12 a month, about 190 macOS minutes. Artifact storage is limited to 500 MB on GitHub Free, also for public repos, so `release.yml` deletes the artifacts of its run after publishing and test packages expire after three days. Package builds still start only by hand.
 - App identifier on all systems: `io.github.pauldoenicke.schachanalyse`. Do not change it after the first release.
 - With the app packages, `build.yml` expects: test cases in CTest, `CPACK_GENERATOR` for DMG, AppImage and EXE, and an install rule for the browser.

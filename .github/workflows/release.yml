@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      android: ${{ steps.android.outputs.signed }}
     steps:
       - name: Only from main
         if: github.ref != 'refs/heads/main'
@@ -23,14 +24,19 @@ jobs:
           echo "::error::Releases are only built from main. Please start the workflow with the branch main."
           exit 1
       - name: Is the key for Android available?
+        id: android
         run: |
           missing=()
           [ "$KEYSTORE" = true ] || missing+=(ANDROID_KEYSTORE_BASE64)
           [ "$PASSWORD" = true ] || missing+=(ANDROID_KEYSTORE_PASSWORD)
           [ "$ALIAS" = true ] || missing+=(ANDROID_KEY_ALIAS)
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::No release without a signature. Missing repository secrets: ${missing[*]}"
-            exit 1
+            # An APK with a debug signature could not be updated later by a signed one, so the
+            # release leaves Android out instead.
+            echo "::warning::This release has no APK. Missing repository secrets: ${missing[*]}"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
@@ -55,6 +61,7 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.version }}
       sign: true
+      skip_android: ${{ needs.prepare.outputs.android != 'true' }}
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -65,6 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -78,3 +86,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.prepare.outputs.version }}
+      - name: Remove the packages of this run from the artifact storage
+        # They are on the release now. GitHub Free stores only 500 MB of artifacts, also for
+        # public repositories, and the next package build would fail when that is full.
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate \
+            --jq '.artifacts[].id' | while read -r id; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}

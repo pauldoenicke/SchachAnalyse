@@ -6,7 +6,7 @@ For a new session that does not know the previous chat. Rules are in [CLAUDE.md]
 
 - Planning and mockup are done. The user approved the implementation on 2026-12-22. **Work packages 1 to 9 and 11 are implemented.** Work package 7 brought the coach, the arrow for the better move, preview boards and the button for the next key move. Work package 8 lets the desktop app download, check and choose Stockfish versions. Work package 9 brought games against a friend: `room/` (rules, clock, fair play checks), `connections/` (WebRTC, invitation and answer as texts) and the views with the lock of the analysis. The app of the creator is the host, without a hoster or an account of our own. Short codes and the place of the host are work package 21, to be planned with the user at the end. Next: work package 10.
 - The repo was created anew with a clean history on 2026-12-22. The references (#1) to (#3) in the first commits mean pull requests of the predecessor, new numbers start at 1 again.
-- The repo is still private. The user will make it public themselves later. Until then, we work as if it already were.
+- **Going public** (order of the user on 2026-12-25): The history of `main` and of all pull request refs was scanned on 2026-12-25: only noreply addresses, no credentials, no local paths, no personal data. Visible after the switch: the description of the libdatachannel gap (see "Rooms" below), the folder `.claude/`, and the real name of the user as author name in two commits. The user knows this. The branch `chore/prepare-public` prepares the switch: `SECURITY.md`, a release without an APK while the Android key is missing, and cleaning up artifacts after a release. The switch itself and the repo settings need an explicit yes of the user.
 - "Keep my email addresses private" is on, according to the user. The check at every merge is in CLAUDE.md.
 
 ## Open topics, in this order
@@ -14,7 +14,8 @@ For a new session that does not know the previous chat. Rules are in [CLAUDE.md]
 1. **Set up (per clone):** `git config core.hooksPath .githooks` and set the noreply address as `git config user.email`.
 2. **App:** work packages from the plan, the next one is 10 (presentation mode), one agent per work package to implement and a second one without prior knowledge to review. Ask the user before every merge.
 3. **Package build:** starts only on the user's order and only from `main`.
-4. **When switching to public:** checklist under "Licenses" in the plan, turn on secret scanning and push protection, import `.github/rulesets/main.json`. Before that, GitHub refuses the ruleset with 403 without Pro.
+4. **When switching to public** (ordered by the user on 2026-12-25, still needs the final yes): merge `chore/prepare-public`, change the visibility, turn on secret scanning, push protection and private vulnerability reporting, import `.github/rulesets/main.json`. Before the switch, GitHub refuses the ruleset with 403 without Pro.
+5. **First release** (ordered by the user on 2026-12-25): once the repo is public, so that the runners are free. Without the Android key, the release has no APK.
 
 Done: CI for pull requests, repo settings (squash merge only, commit text from the PR title, delete branches after the merge).
 
@@ -123,7 +124,13 @@ Open `.claude/design/index.html` in the browser, no build is needed. `chess.js` 
 - **Rooms:** two apps connect directly, the creator is the host. No hoster and no account of our own. The structure stays replaceable. Fair play checks run over the same data channel. Long texts for now, the short code is work package 21
 - **Saving games against a friend:** a question before the first room and a switch in the settings
 - **No report** to the developers of libdatachannel about the missing check of the certificate
-- **Going public:** the user said to wait. Do not raise it unasked, never change the visibility without an explicit yes. Before the switch, scan the whole history again, and tell the user that this file, `docs/architecture.md` and `native_link.cpp` describe the hole in libdatachannel, which everybody can read then
+- **Going public:** ordered on 2026-12-25 after the history scan. Never change the visibility without an explicit yes in the chat.
+
+**Made on 2026-12-25**
+
+- **Presentation also for loaded games:** finished games from a PGN file, pasted PGN or Chess.com can be presented, not only right after a game in a room. Part of work package 10
+- **Release without Android key:** the release is published without an APK instead of aborting
+- **One chat per work package:** confirmed, see "Sessions"
 
 **Open**
 
