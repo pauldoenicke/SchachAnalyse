@@ -583,11 +583,15 @@ void TestPresentation::newcomerGetsNothingOfTheLastGame()
     room().black.reachesHost = false;
     room().black.line->cut();
     room().time.advance(1s);
+    QVERIFY(!white().isStrangerToTheGame());
     RawPlayer clara(room().time, *room().host);
     clara.send(Join{room().secret, "Clara"});
     room().settle();
     QVERIFY(clara.last<Joined>());
     QCOMPARE(white().presentation().role(), Role::None);
+    // The other one knows that it would be refused.
+    QVERIFY(white().isStrangerToTheGame());
+    QVERIFY(!white().mayPresent());
     const std::optional<PresentationState> state = clara.last<PresentationState>();
     QVERIFY(!state || !state->active);
     white().present(viewAt(3));

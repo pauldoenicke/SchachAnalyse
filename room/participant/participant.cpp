@@ -267,9 +267,21 @@ const core::Game *Participant::presentationGame() const
     return m_game && m_game->end() && !isPlaying() ? &m_game->game() : nullptr;
 }
 
+bool Participant::isStrangerToTheGame() const
+{
+    return !isPresentationRoom() && std::ranges::any_of(m_players, [](const std::optional<PlayerState> &player) {
+        return player && !player->hasPlayed;
+    });
+}
+
+bool Participant::mayPresent() const
+{
+    return state() == State::Joined && presentationGame() && !m_presentation.isActive() && !isStrangerToTheGame();
+}
+
 void Participant::startPresentation()
 {
-    if (state() == State::Joined && presentationGame() && !m_presentation.isActive())
+    if (mayPresent())
         send(StartPresentation{});
 }
 

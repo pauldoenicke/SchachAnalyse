@@ -497,7 +497,7 @@ void RoomHost::sendState(int receiver)
     RoomState state;
     for (int number = 0; number < 2; ++number) {
         if (const std::optional<Seat> &seat = m_seats[number]) {
-            state.players[number] = PlayerState{seat->name, std::nullopt, seat->wantsRematch};
+            state.players[number] = PlayerState{seat->name, std::nullopt, seat->wantsRematch, seat->hasPlayed};
             if (seat->awaySince)
                 state.players[number]->away = m_now - *seat->awaySince;
         }

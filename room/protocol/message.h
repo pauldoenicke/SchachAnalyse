@@ -157,6 +157,7 @@ struct PlayerState
     QString name;
     std::optional<milliseconds> away = std::nullopt; // for how long already
     bool wantsRematch = false;
+    bool hasPlayed = false; // the last game of the room, so a presentation of it is possible
 };
 
 struct GameState

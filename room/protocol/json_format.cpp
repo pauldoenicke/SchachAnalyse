@@ -135,7 +135,7 @@ QJsonValue toJson(const std::optional<PlayerState> &player)
 {
     if (!player)
         return QJsonValue::Null;
-    QJsonObject object{{"name", player->name}, {"rematch", player->wantsRematch}};
+    QJsonObject object{{"name", player->name}, {"rematch", player->wantsRematch}, {"played", player->hasPlayed}};
     if (player->away)
         object[u"away"] = qint64(player->away->count());
     return object;
@@ -156,6 +156,8 @@ std::array<std::optional<PlayerState>, 2> readPlayers(Fields &fields, QStringVie
         Fields part(entry);
         PlayerState player{part.text(u"name")};
         player.wantsRematch = part.flag(u"rematch");
+        if (part.has(u"played"))
+            player.hasPlayed = part.flag(u"played");
         if (part.has(u"away"))
             player.away = readTime(part, u"away");
         if (!part.isComplete() || !isNickname(player.name))

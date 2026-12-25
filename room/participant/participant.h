@@ -83,6 +83,10 @@ public:
     // The game that can be presented right now: the presented one, or the last game once it has ended. Null otherwise.
     const core::Game *presentationGame() const;
     const FollowedPresentation &presentation() const { return m_presentation; }
+    // startPresentation() would begin one. After a game only if both players have played it.
+    bool mayPresent() const;
+    // Somebody in the room has not played its last game, so only a room for a presentation can show it.
+    bool isStrangerToTheGame() const;
     // All of these do nothing unless the state is Joined. Whoever starts leads, and both see the own analysis.
     void startPresentation();
     void takeControl();
