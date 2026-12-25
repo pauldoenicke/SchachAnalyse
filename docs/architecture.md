@@ -230,7 +230,7 @@ One thing still assumes that the host runs in the app of the creator: after a re
 - **Game:** `Game` is a tree of moves. The main line holds the played moves, all other moves are analysis. `Game::isFinished()` only considers the result and the played moves. A game without a result is finished as well if its header `Termination` is `abandoned`.
 - **Errors:** Reading functions report errors as enums, never as exceptions or texts. PGN issues also contain the game, line and column.
 - **PGN from strangers:** `readPgn()` needs linear time and no recursion. It accepts at most 32 MiB and 500,000 games, moves, headers and issues combined.
-- **chess-library:** Move generation comes from [chess-library](https://github.com/Disservin/chess-library). CMake downloads the header of a fixed commit and verifies its SHA-256 checksum, so the first configuration needs a network connection. Only `core/rules/position.cpp` includes it.
+- **chess-library:** Move generation comes from [chess-library](https://github.com/Disservin/chess-library). CMake downloads the header of a fixed commit and verifies its SHA-256 checksum (`cmake/DownloadPinned.cmake`), so the first configuration needs a network connection. Only `core/rules/position.cpp` includes it.
 
 Limits:
 

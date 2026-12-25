@@ -12,3 +12,6 @@ foreach(name IN ITEMS friend_connection friend_game friend_lock friend_questions
     TIMEOUT 300
   )
 endforeach()
+# friend_text only reads and writes settings.
+needs_own_data_folder(app.friend_connection app.friend_game app.friend_lock app.friend_questions app.friend_saving
+  app.friend_view)

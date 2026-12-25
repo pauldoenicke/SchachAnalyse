@@ -15,6 +15,9 @@ namespace core {
 // One entry per position of the main line, empty until the engine has evaluated it.
 using Evaluations = std::span<const std::optional<Evaluation>>;
 
+// Whether every position is evaluated.
+bool isComplete(Evaluations evaluations);
+
 struct MoveReview
 {
     MoveClass moveClass;

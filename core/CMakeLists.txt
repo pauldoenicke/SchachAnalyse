@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Chess logic without Qt, because the room server uses it too.
 
+include(DownloadPinned)
+
 # When updating, change the commit in scripts/third_party_licenses.py as well and run that script.
 set(CHESS_LIBRARY_COMMIT 19b1ba5988df79135383892bd9c5131a7d2ce7b8) # 0.9.13
 set(CHESS_LIBRARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/chess-library")
-file(DOWNLOAD
+download_pinned(
   "https://raw.githubusercontent.com/Disservin/chess-library/${CHESS_LIBRARY_COMMIT}/include/chess.hpp"
   "${CHESS_LIBRARY_DIR}/chess.hpp"
-  EXPECTED_HASH SHA256=8fe32a50b9a4ceab155ed357230679067d9331867dc433b126631f3360b20a26
+  8fe32a50b9a4ceab155ed357230679067d9331867dc433b126631f3360b20a26
 )
 
 # Names of openings. When updating, change the commit in scripts/third_party_licenses.py as well.
@@ -19,9 +21,9 @@ set(OPENINGS_SHA256_d 1cf4057a8aece94f27bb3f278ad410ee2844831a642364eeceaafa091d
 set(OPENINGS_SHA256_e 48c6f6645b031a5937c8386839debab0e2e48837251687ba1afb6369677f8546)
 foreach(volume IN ITEMS a b c d e)
   set(file "${CMAKE_CURRENT_BINARY_DIR}/openings/${volume}.tsv")
-  file(DOWNLOAD
+  download_pinned(
     "https://raw.githubusercontent.com/lichess-org/chess-openings/${OPENINGS_COMMIT}/${volume}.tsv" "${file}"
-    EXPECTED_HASH SHA256=${OPENINGS_SHA256_${volume}}
+    ${OPENINGS_SHA256_${volume}}
   )
   file(READ "${file}" OPENINGS_${volume})
 endforeach()

@@ -428,6 +428,7 @@ After a loss, `invitationReady` comes again with a new text. It is only needed i
 | `BundleQt.cmake` | Installs the required parts of Qt next to the app |
 | `Installer.cmake` | Settings shared by all CPack packages |
 | `AppleBundle.cmake` | App bundle for macOS and iOS |
+| `DownloadPinned.cmake` | Downloads a file, tries again after a failure and compares the SHA-256 checksum. Used for everything that is loaded when configuring |
 | `StockfishVersion.cmake` | Version and checksums of Stockfish, the only place to change them |
 | `Stockfish.cmake` | Downloads and verifies Stockfish |
 | `AndroidOpenSsl.cmake` | Builds OpenSSL for Android |
@@ -509,6 +510,7 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `connections/webrtc/browser_link_test.mjs` | `browser_link.js` with an invented WebRTC in Node.js. Left out if Node.js is missing |
 | `connections/webrtc/tst_room.cpp` | A whole game with `RoomHost`, two participants and texts, a game that goes on after a loss, and an invitation of a stranger in between |
 | `connections/webrtc/tst_session_description.cpp`, `connections/local/` | Session descriptions, choice of the addresses, connection within the app |
+| `cmake/tst_download_pinned.cmake` | Pinned downloads: success after failures, permanent failure, wrong checksum, a file that is already there |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 
 The tests of the user interface use `app/app_window.h`. It loads the real window, but keeps settings, windows and dialogs away from the desktop of the person who runs them. Requests to Chess.com fail at once, unless a test uses `app/fake_chesscom.h`, the local server with invented games.

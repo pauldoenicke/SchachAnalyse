@@ -133,7 +133,8 @@ void TestMenu::shortcutsAreUnique()
     for (int i = 0; i < 4; ++i) {
         QQuickItem *bar = app_->item("AppMenuBar");
         const QString title = QQmlExpression(qmlContext(bar), bar, QStringLiteral("menuAt(%1).title").arg(i)).evaluate().toString();
-        QVERIFY2(claim(QKeySequence::mnemonic(title), title), qPrintable(title));
+        const QKeySequence keys = QKeySequence::mnemonic(title);
+        QVERIFY2(keys.isEmpty() || claim(keys, title), qPrintable(title)); // macOS has none.
     }
 }
 
@@ -239,6 +240,8 @@ void TestMenu::typingTriggersNothing()
 
 void TestMenu::keyboardReachesEveryEntry()
 {
+    if (QKeySequence::mnemonic("&Datei").isEmpty())
+        QSKIP("On macOS, no key opens a menu of the app.");
     app_->startOver();
     QTest::keyClick(app_->window(), Qt::Key_D, Qt::AltModifier);
     QTRY_VERIFY(app_->itemWithText("Neue Partie"));
@@ -284,8 +287,8 @@ void TestMenu::namesAreComplete()
     app_->appearance()->setTextSize(200);
     for (const QSize size : {QSize(480, 640), QSize(1360, 860)}) {
         app_->resize(size);
-        for (const Qt::Key key : {Qt::Key_D, Qt::Key_P, Qt::Key_N, Qt::Key_A}) {
-            QTest::keyClick(app_->window(), key, Qt::AltModifier);
+        for (const char *title : {"&Datei", "&Partie", "A&nalyse", "&Ansicht"}) {
+            app_->openMenu(title);
             QTRY_VERIFY(app_->item("AppMenuItem"));
             app_->window()->grabWindow();
             int names = 0;

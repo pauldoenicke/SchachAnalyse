@@ -3,6 +3,24 @@ find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
 # Only for the test code itself. Optimizing it takes longer than running it.
 add_compile_options(-O0)
 
+# Tests that cannot run on every system are still built there, and CTest lists them as disabled.
+
+# For tests with two players on one computer, who need a folder each for the data of the app. They set XDG_DATA_HOME,
+# which Qt ignores on Windows and macOS, so both would share one folder.
+function(needs_own_data_folder)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set_tests_properties(${ARGN} PROPERTIES DISABLED TRUE)
+  endif()
+endfunction()
+
+# For tests whose versions of Stockfish are shell scripts
+function(needs_shell_scripts)
+  if(WIN32)
+    set_tests_properties(${ARGN} PROPERTIES DISABLED TRUE)
+  endif()
+endfunction()
+
+add_subdirectory(cmake)
 add_subdirectory(core)
 add_subdirectory(app)
 add_subdirectory(engine)

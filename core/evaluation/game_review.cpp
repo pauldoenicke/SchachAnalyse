@@ -58,10 +58,15 @@ std::optional<MoveReview> reviewMove(const Game &game, std::size_t ply, Evaluati
                       moveAccuracy(chances(played.before.score), chances(played.after.score))};
 }
 
+bool isComplete(Evaluations evaluations)
+{
+    // Not &std::optional<Evaluation>::has_value, which not every standard library accepts here.
+    return std::ranges::all_of(evaluations, [](const std::optional<Evaluation> &evaluation) { return evaluation.has_value(); });
+}
+
 GameAccuracy reviewAccuracy(const Game &game, Evaluations evaluations)
 {
-    if (evaluations.size() != game.mainLine().size()
-        || !std::ranges::all_of(evaluations, &std::optional<Evaluation>::has_value) || !game.isFinished())
+    if (evaluations.size() != game.mainLine().size() || !isComplete(evaluations) || !game.isFinished())
         return {};
     std::vector<double> chances;
     chances.reserve(evaluations.size());

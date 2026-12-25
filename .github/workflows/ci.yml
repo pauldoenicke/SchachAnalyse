@@ -61,7 +61,7 @@ jobs:
           fi
           # Building Stockfish as a library for iOS and testing the browser variant take much time.
           # scripts/check.sh always does both on a developer machine.
-          engine='^(engine|tests/engine|packaging/ios|packaging/web)/|^cmake/(Stockfish|Compiler)|^\.github/(workflows/ci\.yml|actions/)|^scripts/check\.sh$'
+          engine='^(engine|tests/engine|packaging/ios|packaging/web)/|^cmake/(Stockfish|Compiler|DownloadPinned)|^\.github/(workflows/ci\.yml|actions/)|^scripts/check\.sh$'
           # These two concern everything, except for lines that only add a module or a part of Qt.
           # Whatever is not listed here counts as a change of the engine.
           harmless='^.[[:space:]]*(#.*)?$|^.add_subdirectory\((app|connections|core|room|sources)\)$|^.target_link_libraries\(SchachAnalyse [A-Za-z ]+\)$|^.find_package\(Qt6 6\.12 REQUIRED COMPONENTS [A-Za-z0-9 ]+\)$'

@@ -85,15 +85,31 @@ jobs:
           options=()
           case $RUNNER_OS in
             Linux) options+=("-DCPACK_APPIMAGE_RUNTIME_FILE=$RUNNER_TEMP/appimage/runtime") ;;
-            macOS) options+=("-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64") ;;
+            # Without the oldest version that Qt supports, only the version of the build machine or newer works.
+            macOS) options+=("-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4) ;;
             # Fixed path, because the machine has another MinGW installed.
             Windows) options+=(-G Ninja "-DCMAKE_CXX_COMPILER=${IQTA_TOOLS//\\//}/mingw1510_64/bin/g++.exe") ;;
           esac
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAPP_VERSION="$APP_VERSION" "${options[@]}"
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release
+        env:
+          # With Makefiles, --parallel without a number starts all compilers at once. The machine then runs out of
+          # memory and is shut down.
+          CMAKE_BUILD_PARALLEL_LEVEL: 4
+      - name: Collect fonts for the tests
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          # The tests run without a screen, and Qt then does not find the fonts of Windows by itself.
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\fonts" | Out-Null
+          foreach ($font in 'arial', 'arialbd', 'segoeui', 'segoeuib') {
+            Copy-Item "$env:SystemRoot\Fonts\$font.ttf" "$env:RUNNER_TEMP\fonts"
+          }
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+        env:
+          QT_QPA_FONTDIR: ${{ matrix.name == 'windows' && format('{0}\fonts', runner.temp) || '' }}
       - name: Package
         run: cpack --config build/CPackConfig.cmake -C Release -B dist
       - name: Check the AppImage

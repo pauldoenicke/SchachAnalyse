@@ -97,8 +97,7 @@ std::optional<GameSummary::KeyMoment> decision(Evaluations evaluations, Color wi
 std::optional<GameSummary> summarize(const Game &game, Evaluations evaluations)
 {
     const std::vector<Game::NodeId> &line = game.mainLine();
-    if (!game.isFinished() || evaluations.size() != line.size()
-        || !std::ranges::all_of(evaluations, &std::optional<Evaluation>::has_value))
+    if (!game.isFinished() || evaluations.size() != line.size() || !isComplete(evaluations))
         return std::nullopt;
 
     GameSummary summary;

@@ -116,8 +116,15 @@ private:
 void TestEngineUpdater::init()
 {
     home_ = std::make_unique<QTemporaryDir>();
+#ifdef Q_OS_LINUX
     qputenv("XDG_DATA_HOME", home_->path().toUtf8());
     QVERIFY(installedEnginesFolder().startsWith(home_->path()));
+#else
+    // Never the folder of the user
+    QStandardPaths::setTestModeEnabled(true);
+    QVERIFY(installedEnginesFolder().contains("qttest"));
+    QVERIFY(QDir(installedEnginesFolder()).removeRecursively());
+#endif
     github_ = std::make_unique<FakeGitHub>();
 }
 
