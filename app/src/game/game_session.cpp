@@ -89,25 +89,27 @@ void GameSession::stay()
         return;
     intention_ = NoIntention;
     asks_ = false;
+    const bool wasPending = std::exchange(pending_, std::nullopt).has_value();
+    givenUp_ = false;
+    // The game from before comes back first, so that nobody sees the one below as the result, see goOn().
+    if (!aside_.empty()) {
+        covered_.push_back(take());
+        while (aside_.size() > 1) {
+            covered_.push_back(std::move(aside_.back()));
+            aside_.pop_back();
+        }
+        for (Shown &below : covered_)
+            below.isGivenUp = false;
+        Shown first = std::move(aside_.front());
+        aside_.clear();
+        first.isGivenUp = false;
+        switchTo(std::move(first));
+    }
     emit asksChanged();
-    if (std::exchange(pending_, std::nullopt)) {
+    if (wasPending) {
         emit replacementPendingChanged();
         emit replacementCancelled();
     }
-    givenUp_ = false;
-    if (aside_.empty())
-        return;
-    covered_.push_back(take());
-    while (aside_.size() > 1) {
-        covered_.push_back(std::move(aside_.back()));
-        aside_.pop_back();
-    }
-    for (Shown &below : covered_)
-        below.isGivenUp = false;
-    Shown first = std::move(aside_.front());
-    aside_.clear();
-    first.isGivenUp = false;
-    switchTo(std::move(first));
 }
 
 bool GameSession::ask()
