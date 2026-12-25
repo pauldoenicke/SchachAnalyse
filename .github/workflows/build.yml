@@ -91,7 +91,11 @@ jobs:
           esac
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAPP_VERSION="$APP_VERSION" "${options[@]}"
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release
+        env:
+          # With Makefiles, --parallel without a number starts all compilers at once. The machine then runs out of
+          # memory and is shut down.
+          CMAKE_BUILD_PARALLEL_LEVEL: 4
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
       - name: Package
