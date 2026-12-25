@@ -148,8 +148,8 @@ void TestJsonFormat::refusesHostMessages_data()
         << state(R"({"number":1,"white":0,"from":0,"moves":[],"drawOffer":"green"})");
     QTest::newRow("unknown refusal") << QByteArray(R"({"type":"refused","reason":"mood"})");
     QTest::newRow("impossible time control")
-        << QByteArray(R"({"type":"greeting","version":1,"checks":true,"timeControl":{"initial":0,"increment":0}})");
-    QTest::newRow("incomplete greeting") << QByteArray(R"({"type":"greeting","version":1})");
+        << QByteArray(R"({"type":"greeting","version":2,"checks":true,"timeControl":{"initial":0,"increment":0}})");
+    QTest::newRow("incomplete greeting") << QByteArray(R"({"type":"greeting","version":2})");
     QTest::newRow("incomplete report") << QByteArray(R"({"type":"report","white":{},"black":{}})");
 }
 

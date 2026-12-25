@@ -40,6 +40,8 @@ class BoardDrawing : public QObject
     Q_PROPERTY(QList<DrawnShape> squares READ squares NOTIFY changed FINAL)
     Q_PROPERTY(QList<DrawnShape> arrows READ arrows NOTIFY changed FINAL)
     Q_PROPERTY(bool empty READ isEmpty NOTIFY changed FINAL)
+    // The drawing belongs to someone else right now, as in a presentation. The user cannot change it.
+    Q_PROPERTY(bool frozen READ isFrozen NOTIFY frozenChanged FINAL)
 
 public:
     using QObject::QObject;
@@ -47,6 +49,10 @@ public:
     const QList<DrawnShape> &squares() const { return squares_; }
     const QList<DrawnShape> &arrows() const { return arrows_; }
     bool isEmpty() const { return squares_.isEmpty() && arrows_.isEmpty(); }
+    bool isFrozen() const { return frozen_; }
+    void setFrozen(bool frozen);
+    // Also while frozen
+    void replace(const QList<DrawnShape> &squares, const QList<DrawnShape> &arrows);
 
     // Marks a square or draws an arrow. The same shape in the same color removes it again.
     Q_INVOKABLE void toggle(int from, int to, int color);
@@ -56,8 +62,10 @@ public:
 
 signals:
     void changed();
+    void frozenChanged();
 
 private:
     QList<DrawnShape> squares_;
     QList<DrawnShape> arrows_;
+    bool frozen_ = false;
 };

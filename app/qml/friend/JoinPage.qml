@@ -8,19 +8,44 @@ ScrollPage {
 
     signal leaveRequested
 
-    title: qsTr("Raum gefunden")
+    readonly property bool presentation: FriendGame.presentationRoom
+
+    title: presentation ? qsTr("Präsentation gefunden") : qsTr("Raum gefunden")
 
     AppText {
         Layout.fillWidth: true
-        text: qsTr("Ihr seid verbunden. So will dein Freund spielen:")
+        text: root.presentation ? qsTr("Ihr seid verbunden. Dein Freund möchte dir diese Partie präsentieren:")
+                                : qsTr("Ihr seid verbunden. So will dein Freund spielen:")
     }
-    SectionHeading { text: qsTr("Bedenkzeit") }
     AppText {
         Layout.fillWidth: true
+        visible: root.presentation
+        text: FriendGame.presentedPlayers
+        font.pixelSize: Theme.px(17)
+        font.weight: Font.Bold
+    }
+    AppText {
+        Layout.fillWidth: true
+        visible: root.presentation
+        text: FriendGame.presentedDetails
+    }
+    SectionHeading {
+        visible: !root.presentation
+        text: qsTr("Bedenkzeit")
+    }
+    AppText {
+        Layout.fillWidth: true
+        visible: !root.presentation
         text: FriendGame.timeControl
     }
-    SectionHeading { text: qsTr("Fair-Play-Prüfungen") }
-    HintText { text: FriendGame.fairPlayChecks ? texts.checks : texts.noChecks }
+    SectionHeading {
+        visible: !root.presentation
+        text: qsTr("Fair-Play-Prüfungen")
+    }
+    HintText {
+        visible: !root.presentation
+        text: FriendGame.fairPlayChecks ? texts.checks : texts.noChecks
+    }
     NameField {
         id: name
 
@@ -36,7 +61,10 @@ ScrollPage {
                 FriendGame.join();
         }
     }
-    HintText { text: qsTr("Die Partie beginnt sofort. Bis zu ihrem Ende sind Analyse, Coach und andere Partien in allen Fenstern gesperrt.") }
+    HintText {
+        text: root.presentation ? qsTr("Die Partie kommt danach auf dein Brett, mit der Analyse deines Freundes. Niemand spielt, und nichts wird gesperrt.")
+                                : qsTr("Die Partie beginnt sofort. Bis zu ihrem Ende sind Analyse, Coach und andere Partien in allen Fenstern gesperrt.")
+    }
     AppButton {
         Layout.fillWidth: true
         text: qsTr("Nicht beitreten")

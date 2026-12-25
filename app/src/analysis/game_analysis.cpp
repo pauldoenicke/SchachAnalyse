@@ -104,6 +104,15 @@ void GameAnalysis::setLevel(Level level)
 void GameAnalysis::adoptChoice()
 {
     resetIfReplaced();
+    if (sharedGame_) {
+        // The results come from elsewhere. Only the own searches of the board change.
+        cancelSearches();
+        analyzers_->discardEngines();
+        runningEngine_ = settings_->engine();
+        searchNext();
+        emit outdatedChanged();
+        return;
+    }
     if (state_ == Idle || state_ == Running) {
         const bool wasRunning = state_ == Running;
         reset();
@@ -117,7 +126,7 @@ void GameAnalysis::adoptChoice()
 // complete ones stay, and only the board gets the new engine. All others begin again.
 void GameAnalysis::abandonEngine()
 {
-    if (state_ == Finished) {
+    if (state_ == Finished || sharedGame_) {
         cancelSearches();
         analyzers_->discardEngines();
         runningEngine_ = settings_->engine();
@@ -161,6 +170,11 @@ void GameAnalysis::start()
     resetIfReplaced();
     if (isLocked() || state_ == Running || (state_ == Finished && !isOutdated()))
         return;
+    if (sharedGame_) {
+        setState(Running);
+        searchNext();
+        return;
+    }
     if (isOutdated()) {
         reset();
         // Somebody may have reacted to its signals.
@@ -201,6 +215,62 @@ int GameAnalysis::expectedSeconds(Level level) const
     const SearchSettings settings = gameSearch(static_cast<AnalysisLevel>(level));
     const double rounds = std::ceil(static_cast<double>(positionCount()) / settings_->gameEngines());
     return static_cast<int>(std::ceil(rounds * static_cast<double>(*settings.limit.nodes) / nodesPerSecond_));
+}
+
+void GameAnalysis::setShared(bool game, bool board)
+{
+    resetIfReplaced();
+    if (game == sharedGame_ && board == sharedBoard_)
+        return;
+    const bool gameChanges = game != sharedGame_;
+    sharedGame_ = game;
+    sharedBoard_ = board;
+    if (gameChanges)
+        emit sharedChanged();
+    // During a game against a friend nothing searches. Afterwards the own analysis has to work again.
+    if (isLocked())
+        return;
+    if (game && gameChanges) {
+        // Both apps show the same, so nothing of the own analysis stays.
+        reset();
+        setState(Running);
+    } else if (gameChanges && (!knowsWholeGame() || isOutdated())) {
+        reset();
+        start();
+    }
+    emit outdatedChanged();
+    updatePosition();
+    emit positionChanged();
+    searchNext();
+}
+
+void GameAnalysis::takeShared(core::Game::NodeId node, const Analysis &analysis, bool forGame)
+{
+    resetIfReplaced();
+    if (isLocked() || analysis.variations.isEmpty() || (forGame ? !sharedGame_ : !sharedBoard_))
+        return;
+    const std::vector<NodeId> &line = session_->game().mainLine();
+    if (forGame && std::ranges::find(line, node) == line.end())
+        return;
+    storeResult({node, static_cast<int>(analysis.variations.size()), forGame}, analysis, false);
+    searchNext();
+}
+
+std::optional<Analysis> GameAnalysis::gameResult(core::Game::NodeId node) const
+{
+    const auto result = results_.constFind(node);
+    return result == results_.cend() ? std::nullopt : std::optional(*result);
+}
+
+std::optional<Analysis> GameAnalysis::details(core::Game::NodeId node) const
+{
+    const auto details = details_.constFind(node);
+    return details == details_.cend() ? std::nullopt : std::optional(details->second);
+}
+
+bool GameAnalysis::knowsWholeGame() const
+{
+    return std::ranges::all_of(session_->game().mainLine(), [this](NodeId id) { return results_.contains(id); });
 }
 
 void GameAnalysis::setLocked(bool locked)
@@ -274,8 +344,9 @@ void GameAnalysis::searchNext()
         if (moreRemembered_)
             engines = std::clamp(static_cast<int>(searched_.size()), 1, engines);
         const std::vector<Search> next = nextSearches(engines);
-        if (next.empty() && state_ == Running) {
-            measureSpeed();
+        if (next.empty() && state_ == Running && (!sharedGame_ || knowsWholeGame())) {
+            if (!sharedGame_)
+                measureSpeed(); // The results of another device say nothing about this one.
             setState(Finished);
             emit expectedSecondsChanged();
             continue;
@@ -374,7 +445,7 @@ std::vector<GameAnalysis::Search> GameAnalysis::nextSearches(int count) const
         searches.push_back(*board);
     const std::vector<NodeId> &line = session_->game().mainLine();
     // Backwards, so that the end of the game, where most is decided, comes first.
-    for (auto id = line.rbegin(); state_ == Running && id != line.rend() && std::ssize(searches) < count; ++id) {
+    for (auto id = line.rbegin(); state_ == Running && !sharedGame_ && id != line.rend() && std::ssize(searches) < count; ++id) {
         const Search search{*id, kGameVariations, true};
         if (!results_.contains(*id) && std::ranges::find(searches, search) == searches.end())
             searches.push_back(search);
@@ -391,7 +462,9 @@ std::optional<GameAnalysis::Search> GameAnalysis::nextBoardSearch() const
     // A position without a game has no classes that have to be the same everywhere.
     const bool inGame = std::ranges::find(line, shown) != line.end() && (line.size() > 1 || state_ == Running);
     if (inGame && !results_.contains(shown))
-        return Search{shown, kGameVariations, true};
+        return sharedGame_ ? std::nullopt : std::optional(Search{shown, kGameVariations, true});
+    if (sharedBoard_)
+        return std::nullopt;
 
     const int wanted = followsBoard_ ? qMax(settings_->lineCount(), kGameVariations) : kGameVariations;
     const auto details = details_.constFind(shown);
@@ -410,7 +483,7 @@ const Analysis *GameAnalysis::known(NodeId id) const
     return result == results_.cend() ? nullptr : &*result;
 }
 
-void GameAnalysis::storeResult(const Search &search, const Analysis &analysis)
+void GameAnalysis::storeResult(const Search &search, const Analysis &analysis, bool own)
 {
     const bool shown = search.node == static_cast<NodeId>(session_->currentNode());
     if (search.forGame)
@@ -429,6 +502,8 @@ void GameAnalysis::storeResult(const Search &search, const Analysis &analysis)
     }
     if (shown)
         emit positionChanged();
+    if (own)
+        emit resultFound(search.node, search.forGame);
 }
 
 void GameAnalysis::finishProgress()
@@ -529,7 +604,8 @@ void GameAnalysis::handleFailure(const EngineError &error, int engine)
     const bool downloaded = std::exchange(download_, -1) >= 0;
     failed_ = search ? std::optional(search->node) : std::nullopt;
     cancelSearches();
-    setState(state_ == Running ? Failed : state_, engineErrorText(error.code));
+    // In a presentation, the results of the game come from the other app anyway.
+    setState(state_ == Running && !sharedGame_ ? Failed : state_, engineErrorText(error.code));
     if (downloaded)
         emit downloadChanged();
 }

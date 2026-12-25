@@ -51,6 +51,13 @@ void TestFriendText::everyRoomProblem()
         }
     }
     QCOMPARE(texts.size(), 16); // Two say the same, three have a second form during a game.
+
+    // In a room for a presentation nobody plays.
+    const QString presented = roomProblemText(ImpossibleGame, false, true);
+    QVERIFY(isSentence(presented));
+    QVERIFY(presented.contains(u"Präsentation"));
+    QVERIFY(!presented.contains(u"Spielstand"));
+    QCOMPARE(roomProblemText(RoomClosed, false, true), roomProblemText(RoomClosed, false));
 }
 
 void TestFriendText::everyPairingProblem()

@@ -221,6 +221,7 @@ private slots:
     void closingAgainKeepsTheQuestion();
     void takenOverGameIsNotAskedAbout();
     void movingAfterTheDecisionAsksAgain();
+    void cancellingPutsTheGameBackFirst();
 
 private:
     static void check(const std::vector<int> &steps)
@@ -345,6 +346,28 @@ void TestUnsavedGames::movingAfterTheDecisionAsksAgain()
     QVERIFY(session.mayQuit());
     session.follow({0, {"h2h3"}, 1});
     QVERIFY(!session.mayQuit());
+}
+
+// Whoever hears that the question is over sees the game from before again, not the one below that was asked about.
+void TestUnsavedGames::cancellingPutsTheGameBackFirst()
+{
+    CheckedSession checked;
+    GameSession &session = checked.session;
+    QVERIFY(checked.take(CheckedSession::Move));
+    QVERIFY(checked.take(CheckedSession::BeginFriendGame));
+    QVERIFY(checked.take(CheckedSession::EndFriendGame));
+    QVERIFY(checked.take(CheckedSession::Save));
+    const int shown = checked.onBoard();
+    session.setGame(core::Game());
+    QVERIFY(session.isAsking());
+    QVERIFY(checked.onBoard() != shown); // The one below is asked about.
+    std::vector<int> seen;
+    const auto note = [&] { seen.push_back(checked.onBoard()); };
+    QObject::connect(&session, &GameSession::asksChanged, note);
+    QObject::connect(&session, &GameSession::replacementPendingChanged, note);
+    QObject::connect(&session, &GameSession::replacementCancelled, note);
+    session.stay();
+    QCOMPARE(seen, (std::vector<int>{shown, shown, shown}));
 }
 
 QTEST_GUILESS_MAIN(TestUnsavedGames)

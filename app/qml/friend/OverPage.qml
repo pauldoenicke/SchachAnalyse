@@ -33,9 +33,25 @@ ScrollColumn {
     AppButton {
         Layout.fillWidth: true
         visible: FriendGame.hasMoves
-        primary: true
+        primary: !together.visible
         text: qsTr("Partie analysieren")
         onClicked: FriendGame.openInAnalysis()
+    }
+    AppButton {
+        id: together
+
+        Layout.fillWidth: true
+        visible: Presentation.canStart
+        primary: true
+        action: root.commands.presentTogether
+    }
+    HintText {
+        visible: text !== ""
+        text: Presentation.notTogether
+    }
+    HintText {
+        visible: together.visible
+        text: qsTr("%1 ist noch im Raum. Schaut euch das Spiel zusammen an: Eine Person führt, die andere sieht dasselbe Brett.").arg(FriendGame.friendName)
     }
     HintText {
         visible: FriendGame.friendWantsRematch && !FriendGame.wantsRematch

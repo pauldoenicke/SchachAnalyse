@@ -30,7 +30,7 @@ ctest --test-dir build --output-on-failure
 
 Some tests do not run on every system. They are built everywhere, but listed as disabled where they cannot work, see `tests/CMakeLists.txt`:
 
-- All `app.friend_*` except `app.friend_text` run only on Linux. Each of the two players needs a data folder, set with `XDG_DATA_HOME`, which Qt ignores on Windows and macOS.
+- `app.presentation` and all `app.friend_*` except `app.friend_text` run only on Linux. Each of the two players needs a data folder, set with `XDG_DATA_HOME`, which Qt ignores on Windows and macOS.
 - `engine.engine_updater` and `app.stockfish.stockfish_versions` do not run on Windows, because their versions of Stockfish are shell scripts.
 
 The tests of the user interface never touch the settings and data of the user. On Windows and macOS, their data is in the folder that Qt keeps for tests (`qttest`).
@@ -54,7 +54,7 @@ Except for the browser, it also downloads the source code of libdatachannel, lib
 
 A failed download is tried again up to four times within about a minute, because servers sometimes refuse requests for a moment. After that, configuring stops and names the address and the reason. A wrong checksum stops it at once. Files that are already there with the right checksum are not loaded again.
 
-Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search`, `analysis`, `coach`, `desktop`, `stockfish` or `friend` as a second argument, only that part is included. Analysis and coach use the real Stockfish and need about a minute each:
+Pictures of the user interface in all important window sizes, in light and dark, without opening a window. With `search`, `analysis`, `coach`, `desktop`, `stockfish`, `friend` or `presentation` as a second argument, only that part is included. Analysis and coach use the real Stockfish and need about a minute each:
 
 ```bash
 cmake --build build --target screenshots

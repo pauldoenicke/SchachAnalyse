@@ -207,6 +207,10 @@ ApplicationWindow {
             loadPage.focusInput();
         }
         onFriendRequested: root.view = "friend"
+        onPresentRequested: {
+            friendPage.presenting = true;
+            root.view = "friend";
+        }
         onFriendSettingsRequested: root.view = "friendSettings"
         onLeavingRequested: GameSession.intend(GameSession.LeaveRoom)
         onGivingUpRequested: what => friendQuestion.ask(what)
@@ -319,6 +323,15 @@ ApplicationWindow {
             root.sayingGoodbye = false;
             // This may come from within onClosing.
             Qt.callLater(root.quit);
+        }
+    }
+    Connections {
+        target: Presentation
+
+        function onBegun() {
+            actions.draw.checked = false;
+            root.view = "analysis";
+            root.alert(0);
         }
     }
     Connections {
@@ -444,18 +457,21 @@ ApplicationWindow {
         id: content
 
         readonly property real gap: root.stacked || root.lyingPhone ? 8 : 16
+        // A running presentation shows its bar at the top of the panel, in addition to the page.
+        readonly property real presentationSpace: root.stacked ? panel.barSpace : 0
         // The rest of the height belongs to the board.
-        readonly property real panelMinimum: root.showsGame ? Math.max(Theme.px(110) + 80, height * (FriendGame.state === FriendGame.Over && root.view === "friend" ? 0.4 : 0.33))
-                                                            : height * 0.5
+        readonly property real panelMinimum: presentationSpace + (root.showsGame ? Math.max(Theme.px(110) + 80, height * (FriendGame.state === FriendGame.Over && root.view === "friend" ? 0.4 : 0.33))
+                                                                                 : height * 0.5)
         // With little space, controls and one move are enough, so that the board stays usable.
-        readonly property real panelSmallest: root.view === "analysis" ? Theme.px(40) + 72
+        readonly property real panelSmallest: root.view === "analysis" ? Theme.px(40) + 72 + presentationSpace
             : !root.showsGame ? panelMinimum
-            : FriendGame.state === FriendGame.Playing ? friendPage.smallestHeight + 2 * panel.inset + 2 * gap : Math.max(140, height * 0.28)
+            : FriendGame.state === FriendGame.Playing ? friendPage.smallestHeight + 2 * panel.inset + 2 * gap + presentationSpace
+            : Math.max(140, height * 0.28) + presentationSpace
         readonly property real boardUsable: Math.min(280, width - 2 * gap)
         readonly property bool dense: height - (root.stacked ? panelSmallest : gap) - 2 * Theme.px(root.lyingPhone ? 36 : 44) < boardUsable
 
         // Height of the space for moves and results while the board is visible
-        readonly property real besideBoard: height - 2 * gap - (root.stacked ? board.height : 0) - 2 * panel.inset - panel.reserved
+        readonly property real besideBoard: height - 2 * gap - (root.stacked ? board.height : 0) - 2 * panel.inset - panel.reserved - panel.barSpace
         readonly property bool tight: besideBoard < Theme.px(230)
 
         x: root.stacked ? 0 : navigation.width
@@ -494,6 +510,8 @@ ApplicationWindow {
             readonly property real below: board.visible ? board.height + content.gap : content.gap
             // Space for the notice below the pages. A small panel is covered instead, the board never.
             readonly property real reserved: loading.visible && height >= Theme.px(230) ? loading.height + 8 : 0
+            // Space for the presentation above the pages, in every view
+            readonly property real barSpace: presentationBar.visible ? presentationBar.implicitHeight + inset : 0
 
             x: root.stacked || !board.visible ? content.gap : board.x + board.width + content.gap
             y: root.stacked ? below : content.gap
@@ -505,7 +523,7 @@ ApplicationWindow {
             AnalysisPage {
                 id: analysisPage
 
-                anchors { fill: parent; margins: panel.inset; bottomMargin: anchors.margins + panel.reserved }
+                anchors { fill: parent; margins: panel.inset; topMargin: panel.inset + panel.barSpace; bottomMargin: anchors.margins + panel.reserved }
                 visible: root.view === "analysis"
                 commands: actions
                 controlsAtBottom: root.stacked || root.lyingPhone
@@ -526,7 +544,7 @@ ApplicationWindow {
             LoadPage {
                 id: loadPage
 
-                anchors { fill: parent; bottomMargin: panel.reserved }
+                anchors { fill: parent; topMargin: panel.barSpace; bottomMargin: panel.reserved }
                 visible: root.view === "load"
                 commands: actions
                 canSave: dialogs.canSave
@@ -539,7 +557,7 @@ ApplicationWindow {
             FriendPage {
                 id: friendPage
 
-                anchors { fill: parent; bottomMargin: panel.reserved }
+                anchors { fill: parent; topMargin: panel.barSpace; bottomMargin: panel.reserved }
                 visible: root.view === "friend"
                 commands: actions
                 canGoBack: root.stacked || root.lyingPhone
@@ -550,7 +568,7 @@ ApplicationWindow {
                 onLeaveRequested: actions.leaveRoom.trigger()
             }
             FriendSettingsPage {
-                anchors { fill: parent; bottomMargin: panel.reserved }
+                anchors { fill: parent; topMargin: panel.barSpace; bottomMargin: panel.reserved }
                 visible: root.view === "friendSettings"
                 canGoBack: true
                 backText: qsTr("Zurück zu „Mit Freund“")
@@ -559,7 +577,7 @@ ApplicationWindow {
             AppearancePage {
                 id: appearancePage
 
-                anchors { fill: parent; bottomMargin: panel.reserved }
+                anchors { fill: parent; topMargin: panel.barSpace; bottomMargin: panel.reserved }
                 visible: root.view === "appearance"
                 canGoBack: root.stacked || root.lyingPhone
                 canChooseFolder: dialogs.canChooseFolder
@@ -574,7 +592,7 @@ ApplicationWindow {
                 }
             }
             AnalysisSettingsPage {
-                anchors { fill: parent; bottomMargin: panel.reserved }
+                anchors { fill: parent; topMargin: panel.barSpace; bottomMargin: panel.reserved }
                 visible: root.view === "analysisSettings"
                 canGoBack: true
                 backText: qsTr("Zurück zur Analyse")
@@ -585,7 +603,7 @@ ApplicationWindow {
             Loader {
                 id: stockfishPage
 
-                anchors { fill: parent; bottomMargin: panel.reserved }
+                anchors { fill: parent; topMargin: panel.barSpace; bottomMargin: panel.reserved }
                 active: root.view === "stockfish"
                 onActiveChanged: if (active) setSource("stockfish/StockfishPage.qml", { commands: actions })
             }
@@ -595,6 +613,16 @@ ApplicationWindow {
                 function onBack() {
                     root.goBack();
                 }
+            }
+            // Who leads a presentation is always in view.
+            PresentationBar {
+                id: presentationBar
+
+                x: panel.inset
+                y: panel.inset
+                width: parent.width - 2 * panel.inset
+                height: implicitHeight
+                commands: actions
             }
             LoadingNotice {
                 id: loading

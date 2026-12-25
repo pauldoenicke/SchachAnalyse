@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Implementation approved on 2026-12-22. Work packages 1 to 9 and 11 are implemented, next is work package 10. Everything else about the status is in the [handover](handover.md).
+**Status:** Implementation approved on 2026-12-22. Work packages 1 to 11 are implemented, next are the new name OwlMate and the first release, then work package 13. Everything else about the status is in the [handover](handover.md).
 
 ## Goal
 
@@ -197,7 +197,7 @@ One subagent and one feature branch per work package.
 | 7 | Coach, arrow for the best move, preview board for variations | 6 | One test position per motif | implemented, open on devices |
 | 8 | Stockfish update | 3 | Wrong hash, offline, fallback | implemented, open on Windows and macOS |
 | 9 | `room/`: room and game, direct connection | 2, 4 | Two instances, disconnection, invalid moves, analysis locked until the end, fair play checks | implemented, open on devices and between two networks |
-| 10 | Presentation mode | 6, 9 | Desktop, phone and browser in the same room | open |
+| 10 | Presentation mode, also for loaded finished games | 6, 9 | Desktop, phone and browser in the same room | implemented, open on devices and between two networks |
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | implemented, open on Windows and macOS |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
 | 13 | Phone integration: share and open, back gesture, background, restore, instructions for installing the `.ipa` | 4, 5, 6, 9 | UI rules H1 to H7 on an Android phone and an iPhone | open |
@@ -209,8 +209,9 @@ One subagent and one feature branch per work package.
 | 18 | Current design artifacts for easier changes of the user interface | 1–17 | Every view of the app is shown, comparison with screenshots of the app, a new session finds and uses them on its own | open |
 | 19 | Check of the analysis against Chess.com, adjustments only after confirmation by the user | 1–18 | Accuracy on several hundred games, move classes on games that the user reviewed on Chess.com, report with deviations and proposals | open |
 | 21 | Short code for rooms and place of the host: plan together with the user first, then build | 9, 10 | Decisions of the user are written down, two apps in different networks find each other by the code, wrong and expired codes, no way to the other side | open, to be planned |
+| 22 | Updates of the app: look for a newer version on GitHub, download, check and install it | 8, 12, first release | From an older to a newer version on every system, wrong checksum, abort, offline, no space, no write permission, never during a game against a friend | open |
 
-After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 20, 16, 14, 15, 17, 18, 19 and 21 follow in this order.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. Work package 13 comes before work package 12, then work packages 22, 20, 16, 14, 15, 17, 18, 19 and 21 follow in this order.
 
 **Profile pictures (work package 20)**
 
@@ -220,6 +221,27 @@ After work package 1, work packages 2 and 3 can run in parallel, after work pack
 - **Safe:** Only https and only the hosts of Chess.com (`chesscomfiles.com` for images), limits for file size and dimensions, only bitmap formats. A picture that cannot be read counts as missing.
 - **Setting:** Profile pictures can be switched off. Pictures are never part of the repo, of packages or of saved PGN files.
 - **Check first (state 2026-12-23):** The address is in the PubAPI, but the image server `images.chesscomfiles.com` answered a plain request with 403 and a bot check. Test with the app itself on desktop, phone and in the browser. If the server refuses, the check is not bypassed (no faked browser identity): then the app shows its own symbol, and the user may choose own pictures for names.
+
+**Updates of the app (work package 22)**
+
+- **Source:** the releases of this repo on GitHub. Drafts and previews do not count. Only versions that are newer than the running one are offered, never older ones.
+- **When:** when the user asks for it in the settings or the menu, or at most once a day if the user has agreed, with the same question and the same switch as for Stockfish. Without an answer, the app never contacts GitHub on its own.
+- **Flow:** show the version, what is new and the size, ask, download with progress and a way to stop, check the SHA-256 checksum, install, restart. Nothing is installed without a click.
+- **Per system:**
+
+| System | Installing |
+|---|---|
+| Linux | The AppImage replaces its own file and keeps the old one until the new one has started. Without write permission or outside an AppImage: message and link |
+| Windows | Starts the new installer and closes the app |
+| macOS | Replaces the app from the `.dmg`. Unsigned apps may be blocked by the system, so try first what is possible, otherwise open the `.dmg` and explain the steps |
+| Android | Hands the `.apk` to the installer of the system, which asks the user. Needs a permission and the same signing key as before |
+| iPhone | Apps cannot update themselves there. Only a message with a link to the release |
+| Browser | Nothing to install, the page is always the published version |
+
+- **Safe:** Only https and only the hosts of GitHub, limits for size and time, no installation with a wrong or missing checksum. File and checksum both come from GitHub, so a taken over account would not be noticed. A signature with a key of our own would close that gap, see the decision below.
+- **Nothing gets lost:** never during a game against a friend or a presentation, unsaved games are asked about first, settings and games stay. If the new version does not start, the old one can be used again.
+- **Reuse:** list of releases, download and checksum from `engine/update/`, made general instead of copied.
+- [ ] Decision of the user: sign releases with a key of our own that only the user keeps?
 
 **App languages (work package 16)**
 

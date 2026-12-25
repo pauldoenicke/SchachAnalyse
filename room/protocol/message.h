@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "room/presentation/presentation_state.h"
+#include "room/presentation/presented_game.h"
+#include "room/presentation/shared_evaluation.h"
+#include "room/presentation/shared_view.h"
 #include "room/rules/chess_clock.h"
 #include "room/rules/game_end.h"
 #include "room/rules/time_control.h"
@@ -18,7 +22,7 @@
 // change, even an additional field, needs a new kProtocolVersion.
 namespace room {
 
-inline constexpr int kProtocolVersion = 1;
+inline constexpr int kProtocolVersion = 2;
 
 // Both sides: "I am still there".
 struct Alive { };
@@ -65,6 +69,27 @@ struct FairPlayReport
     bool operator==(const FairPlayReport &) const = default;
 };
 
+// ---- Presentation after a game, or of a game that the creator of the room shows, see room/presentation/
+
+// Both sides. Only the leader sends it, the host passes it on to the other player.
+struct ShowView
+{
+    SharedView view;
+};
+
+// Both sides. Results of the game come from the app that has started the presentation (source), those of other
+// positions from the leader. The host passes them on to the other player.
+struct ShareEvaluations
+{
+    std::vector<SharedEvaluation> evaluations; // at most kMostEvaluationsPerMessage
+};
+
+// Both sides: the app is in the background, so its analysis pauses. The host passes it on.
+struct SetPaused
+{
+    bool paused = false;
+};
+
 // ---- From a participant to the host
 
 // First message of every connection, apart from Alive.
@@ -88,8 +113,22 @@ struct ClaimDraw { };
 struct AgreeToRematch { }; // The game begins once both agree.
 struct Leave { }; // gives up the seat and with it a running game
 
+// Only after the end of a game or in a room for a presentation. Whoever asks leads and shares the analysis.
+struct StartPresentation { };
+// Both only count if epoch is that of the newest PresentationState, so of two at the same time only the first one does.
+struct TakeControl
+{
+    int epoch = 0;
+};
+struct HandOver
+{
+    int epoch = 0;
+};
+struct EndPresentation { };
+
 using PlayerMessage = std::variant<Alive, CheckAnswer, Join, MakeMove, Resign, AgreeToDraw, DeclineDraw, ClaimDraw,
-                                   AgreeToRematch, Leave>;
+                                   AgreeToRematch, Leave, StartPresentation, TakeControl, HandOver, EndPresentation,
+                                   ShowView, ShareEvaluations, SetPaused>;
 
 // ---- From the host to a participant
 
@@ -100,6 +139,8 @@ struct Greeting
     int version = kProtocolVersion;
     std::optional<TimeControl> timeControl = std::nullopt;
     bool fairPlayChecks = false;
+    // Only in a room for a presentation, where nobody plays.
+    std::optional<PresentationInfo> presentation = std::nullopt;
 
     bool operator==(const Greeting &) const = default;
 };
@@ -116,6 +157,7 @@ struct PlayerState
     QString name;
     std::optional<milliseconds> away = std::nullopt; // for how long already
     bool wantsRematch = false;
+    bool hasPlayed = false; // the last game of the room, so a presentation of it is possible
 };
 
 struct GameState
@@ -161,7 +203,13 @@ struct Refused
     Refusal reason;
 };
 
+// In a room for a presentation, right after Joined
+struct PresentedGame
+{
+    QString pgn; // see readPresentedGame()
+};
+
 using HostMessage = std::variant<Alive, CheckQuestion, FairPlayReport, Greeting, Joined, RoomState, MoveRejected,
-                                 Refused>;
+                                 Refused, PresentationState, PresentedGame, ShowView, ShareEvaluations, SetPaused>;
 
 } // namespace room

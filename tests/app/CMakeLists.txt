@@ -41,6 +41,7 @@ target_compile_definitions(tst_window PRIVATE EXPECTED_VERSION="${APP_VERSION}")
 qt_add_executable(screenshots EXCLUDE_FROM_ALL screenshots.cpp analysis_screenshots.cpp analysis_screenshots.h
   coach_screenshots.cpp coach_screenshots.h desktop_screenshots.cpp desktop_screenshots.h dropped.h search_screenshots.cpp search_screenshots.h
   stockfish_screenshots.cpp stockfish_screenshots.h friend/friend_screenshots.cpp friend/friend_screenshots.h
+  friend/presentation_screenshots.cpp friend/presentation_screenshots.h
   album.h app_window.h engine_program.h fake_chesscom.h)
 target_link_libraries(screenshots PRIVATE SchachAnalyseUi SchachAnalyseUiplugin Qt6::Test)
 target_compile_definitions(screenshots PRIVATE TEST_ENGINE="$<TARGET_FILE:test_engine>")

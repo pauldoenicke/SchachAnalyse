@@ -13,16 +13,26 @@ GameSession::GameSession(QObject *parent) : QObject(parent)
     moves_.show(game_);
 }
 
-void GameSession::setGame(core::Game game, GameFile file)
+void GameSession::setGame(core::Game game, GameFile file, bool isSaved)
+{
+    load({std::move(game), std::move(file), isSaved});
+}
+
+void GameSession::receiveGame(core::Game game)
+{
+    load({.game = std::move(game), .file = {}, .isSaved = false, .isReceived = true});
+}
+
+void GameSession::load(Replacement replacement)
 {
     if (locked_ && (live_ || std::ranges::any_of(aside_, &Shown::isLive)))
         return; // Nothing takes the place of a running game against a friend.
     stay();
     if (!modified_ && covered_.empty()) {
-        replace({std::move(game), std::move(file)});
+        replace(std::move(replacement));
         return;
     }
-    pending_ = {std::move(game), std::move(file)};
+    pending_ = std::move(replacement);
     intention_ = Load;
     emit replacementPendingChanged();
     goOn();
@@ -79,25 +89,27 @@ void GameSession::stay()
         return;
     intention_ = NoIntention;
     asks_ = false;
+    const bool wasPending = std::exchange(pending_, std::nullopt).has_value();
+    givenUp_ = false;
+    // The game from before comes back first, so that nobody sees the one below as the result, see goOn().
+    if (!aside_.empty()) {
+        covered_.push_back(take());
+        while (aside_.size() > 1) {
+            covered_.push_back(std::move(aside_.back()));
+            aside_.pop_back();
+        }
+        for (Shown &below : covered_)
+            below.isGivenUp = false;
+        Shown first = std::move(aside_.front());
+        aside_.clear();
+        first.isGivenUp = false;
+        switchTo(std::move(first));
+    }
     emit asksChanged();
-    if (std::exchange(pending_, std::nullopt)) {
+    if (wasPending) {
         emit replacementPendingChanged();
         emit replacementCancelled();
     }
-    givenUp_ = false;
-    if (aside_.empty())
-        return;
-    covered_.push_back(take());
-    while (aside_.size() > 1) {
-        covered_.push_back(std::move(aside_.back()));
-        aside_.pop_back();
-    }
-    for (Shown &below : covered_)
-        below.isGivenUp = false;
-    Shown first = std::move(aside_.front());
-    aside_.clear();
-    first.isGivenUp = false;
-    switchTo(std::move(first));
 }
 
 bool GameSession::ask()
@@ -124,8 +136,9 @@ void GameSession::goOn()
     if (intention == Load) {
         aside_.clear();
         Replacement replacement = *std::exchange(pending_, std::nullopt);
-        emit replacementPendingChanged();
+        // Only with the new game on the board, so that nobody sees a moment without either
         replace(std::move(replacement));
+        emit replacementPendingChanged();
     } else if (intention == Analyze) {
         if (!aside_.empty()) {
             Shown first = std::move(aside_.front());
@@ -210,8 +223,35 @@ void GameSession::setLocked(bool locked)
     }
 }
 
+void GameSession::setSteered(bool steered)
+{
+    if (steered == steered_)
+        return;
+    steered_ = steered;
+    drawing_.setFrozen(steered);
+    board_.setMovable(isMovable());
+    if (steered) {
+        cancelPromotion();
+        board_.select(-1);
+    }
+    emit steeredChanged();
+}
+
+bool GameSession::showShared(const MovePath &path, const QList<DrawnShape> &squares, const QList<DrawnShape> &arrows)
+{
+    if (locked_ || live_ || !path.leadsThrough(game_))
+        return false;
+    // The board stays steered all the while, so that nothing offers to move away in between.
+    walk(path);
+    board_.setMovable(isMovable());
+    drawing_.replace(squares, arrows);
+    return true;
+}
+
 bool GameSession::isMovable() const
 {
+    if (steered_)
+        return false;
     if (!live_)
         return !locked_;
     return atEnd() && liveSide_ == game_.node(current_).position.sideToMove();
@@ -244,7 +284,8 @@ void GameSession::markSavedTo(const GameFile &file)
 
 GameSession::Shown GameSession::take()
 {
-    return {std::exchange(game_, core::Game()), std::exchange(file_, {}), current_, lastPlayed_, modified_, givenUp_, isFriendGame_, live_};
+    return {std::exchange(game_, core::Game()), std::exchange(file_, {}), current_, lastPlayed_, modified_, givenUp_, isFriendGame_, live_,
+            isReceived_};
 }
 
 void GameSession::put(Shown shown)
@@ -256,6 +297,7 @@ void GameSession::put(Shown shown)
     modified_ = shown.isModified;
     givenUp_ = shown.isGivenUp;
     isFriendGame_ = shown.isFriendGame;
+    isReceived_ = shown.isReceived;
     const bool wasLive = std::exchange(live_, shown.isLive);
     moves_.show(game_);
     emit fileChanged();
@@ -276,7 +318,8 @@ void GameSession::switchTo(Shown shown)
 
 void GameSession::replace(Replacement replacement)
 {
-    put({.game = std::move(replacement.game), .file = std::move(replacement.file)});
+    put({.game = std::move(replacement.game), .file = std::move(replacement.file), .isModified = !replacement.isSaved,
+         .isReceived = replacement.isReceived});
 }
 
 QString GameSession::lastMove() const
@@ -300,28 +343,38 @@ void GameSession::newGame()
 
 void GameSession::goTo(int node)
 {
+    if (steered_)
+        return;
     show(static_cast<core::Game::NodeId>(node));
 }
 
 void GameSession::goToStart()
 {
+    if (steered_)
+        return;
     show(core::Game::kStart);
 }
 
 void GameSession::goBack()
 {
+    if (steered_)
+        return;
     if (!atStart())
         show(game_.node(current_).parent);
 }
 
 void GameSession::goForward()
 {
+    if (steered_)
+        return;
     if (!atEnd())
         show(game_.node(current_).children.front());
 }
 
 void GameSession::goToEnd()
 {
+    if (steered_)
+        return;
     auto last = current_;
     while (!game_.node(last).children.empty())
         last = game_.node(last).children.front();
@@ -362,8 +415,13 @@ void GameSession::cancelPromotion()
 
 void GameSession::follow(const MovePath &path)
 {
-    if (locked_ || live_ || !path.leadsThrough(game_))
+    if (locked_ || steered_ || live_ || !path.leadsThrough(game_))
         return;
+    walk(path);
+}
+
+void GameSession::walk(const MovePath &path)
+{
     const std::vector<core::Move> line = path.movesIn(game_);
     const auto origin = lastPlayed_;
     // First where the line begins, so that its first move can be followed with the eyes.
@@ -405,7 +463,7 @@ void GameSession::show(core::Game::NodeId id)
     if (id == core::Game::kStart || game_.node(id).played)
         lastPlayed_ = id;
     cancelPromotion();
-    drawing_.clear();
+    drawing_.replace({}, {});
     board_.setMovable(isMovable());
     board_.show(game_.node(id).position, game_.node(id).move);
     if (id != before)

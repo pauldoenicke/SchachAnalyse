@@ -112,7 +112,7 @@ void TestPlaying::takesBackRefusedMove()
                             time);
     participant.join("Anna");
     line->open(0, [&] {
-        host->send(R"({"type":"greeting","version":1,"checks":false})");
+        host->send(R"({"type":"greeting","version":2,"checks":false})");
         host->send("{\"type\":\"joined\",\"seat\":0,\"token\":\"" + createSecret() + "\"}");
         host->send(R"({"type":"state","players":[{"name":"Anna","rematch":false},{"name":"Ben","rematch":false}],)"
                    R"("game":{"number":1,"white":0,"from":0,"moves":[],"names":["Anna","Ben"]}})");

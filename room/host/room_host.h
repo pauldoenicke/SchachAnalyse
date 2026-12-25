@@ -4,6 +4,7 @@
 #include "room/connection/connection.h"
 #include "room/fairplay/referee.h"
 #include "room/host/room_terms.h"
+#include "room/presentation/presentation_rules.h"
 #include "room/protocol/message.h"
 #include "room/rules/live_game.h"
 #include "room/time/time_source.h"
@@ -24,6 +25,8 @@ namespace room {
 // - The first game begins once both seats are taken, every further one once both agree to a rematch.
 // - During a game a seat belongs to its player, who comes back to it with a token. Otherwise somebody with the
 //   invitation can take the seat of a player who is away.
+// - After a game, or in a room for presenting a game, the players can look at it together. The host passes on what the
+//   leader shows, but never during a game.
 // - The clock never stops for somebody who is away. After kAbsenceLimit the game is lost.
 // - Whoever takes a free seat after a game sees nothing of that game. The next one begins once both want a rematch.
 class RoomHost : public QObject
@@ -62,6 +65,7 @@ private:
         int movesSent = 0;
         bool stateIsOld = true;
         bool reportSent = false;
+        bool presentationIsOld = false;
     };
 
     void readTime();
@@ -78,6 +82,13 @@ private:
     void handle(Link *link, const AgreeToRematch &);
     void handle(Link *link, const Leave &);
     void handle(Link *, const Alive &) { }
+    void handle(Link *link, const StartPresentation &);
+    void handle(Link *link, const TakeControl &take);
+    void handle(Link *link, const HandOver &handOver);
+    void handle(Link *link, const EndPresentation &);
+    void handle(Link *link, const ShowView &show);
+    void handle(Link *link, const ShareEvaluations &share);
+    void handle(Link *link, const SetPaused &paused);
 
     std::variant<int, Refusal> seatFor(const Join &join);
     void sitDown(Link *link, int seat);
@@ -94,6 +105,12 @@ private:
     void schedule();
 
     bool isPlaying() const { return m_game && !m_game->end(); }
+    // The game that can be presented now, if any
+    const core::Game *presentedGame() const;
+    bool mayPresent() const;
+    void presentationChanged(std::optional<int> onlyFor = std::nullopt);
+    // To the other player, if there is a connection
+    void relay(Link *from, const HostMessage &message);
     core::Color colorOf(int seat) const;
     void stateChanged();
 
@@ -118,6 +135,10 @@ private:
     std::array<QString, 2> m_names; // of the players of this game, by color
     std::optional<FairPlayReferee> m_referee; // during a game with checks
     std::optional<FairPlayReport> m_report; // of the last game
+
+    std::optional<core::Game> m_presented; // in a room for a presentation
+    bool m_isBroken = false; // The presented game could not be read, so nobody can join.
+    PresentationRules m_presentation;
 };
 
 } // namespace room

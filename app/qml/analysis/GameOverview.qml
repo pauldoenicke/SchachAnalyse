@@ -76,8 +76,8 @@ ScrollColumn {
     }
     Hint {
         visible: !GameAnalysis.rated
-        text: root.single ? qsTr("Genauigkeit und Zugklassen gibt es nur für beendete Partien. Das hier ist eine einzelne Stellung.")
-                          : qsTr("Genauigkeit und Zugklassen gibt es nur für beendete Partien. Diese Partie ist noch offen.")
+        text: root.single ? qsTr("Genauigkeit, Zugklassen und Präsentieren gibt es nur für beendete Partien. Das hier ist eine einzelne Stellung.")
+                          : qsTr("Genauigkeit, Zugklassen und Präsentieren gibt es nur für beendete Partien. Diese Partie ist noch offen.")
     }
     LevelChoice {
         Layout.fillWidth: true
@@ -165,5 +165,16 @@ ScrollColumn {
     Hint {
         visible: GameAnalysis.openingName
         text: qsTr("Eröffnung: %1 (%2)").arg(GameAnalysis.openingName).arg(GameAnalysis.openingCode)
+    }
+    // Only finished games, never open ones or single positions
+    AppButton {
+        Layout.fillWidth: true
+        Layout.topMargin: 6
+        visible: GameAnalysis.rated && !GameAnalysis.locked && !Presentation.active && !FriendGame.roomOpen
+        action: root.commands.present
+    }
+    Hint {
+        visible: GameAnalysis.rated && !GameAnalysis.locked && !Presentation.active && !FriendGame.roomOpen
+        text: qsTr("Dein Freund sieht in seiner App dein Brett und dieselbe Analyse.")
     }
 }

@@ -247,6 +247,7 @@ GridLayout {
         Layout.row: 12
         Layout.fillWidth: true
         visible: root.tab === "moves" && !root.controlsAtBottom && !root.drawingMode && !Theme.touchLayout && root.height >= Theme.px(740)
+            && !GameSession.drawing.frozen
         text: qsTr("Rechtsklick markiert ein Feld, Rechtsklick und Ziehen zeichnet einen Pfeil. Umschalt, Alt oder Strg ändern die Farbe, ein Linksklick löscht alles.")
         color: Theme.dim
         font.pixelSize: Theme.px(14)

@@ -3,6 +3,7 @@
 
 #include "room/protocol/json_format.h"
 #include "room/protocol/timing.h"
+#include "room/presentation/presented_game.h"
 
 #include <algorithm>
 #include <utility>
@@ -190,6 +191,8 @@ std::optional<RoomProblem> Participant::handle(const Joined &joined)
         return RoomProblem::InvalidMessage;
     m_access.token = joined.token;
     m_seat = joined.seat;
+    m_presentation.setSeat(m_seat);
+    m_presentation.dropRequest();
     m_phase = Phase::Seated;
     m_retryDelay = kFirstRetry;
     m_sendsMoveAgain = true;
@@ -198,7 +201,8 @@ std::optional<RoomProblem> Participant::handle(const Joined &joined)
 
 std::optional<RoomProblem> Participant::handle(const RoomState &state)
 {
-    if (m_phase != Phase::Seated || !state.players[m_seat] || (m_game && !state.game))
+    // Nobody plays in a room for a presentation. A game would lock the app.
+    if (m_phase != Phase::Seated || !state.players[m_seat] || (m_game && !state.game) || (isPresentationRoom() && state.game))
         return RoomProblem::InvalidMessage;
     m_players = state.players;
     m_playersAt = m_time.now();
@@ -221,6 +225,8 @@ bool Participant::follow(const GameState &state)
         m_game.emplace(state.number, color, state.names, m_greeting->timeControl, m_isResuming);
         m_report.reset();
         m_witness.beginGame();
+        // The host ends a presentation when the next game begins, but only it says so.
+        m_presentation.forget();
     }
     return color == m_game->ownColor() && m_game->follow(state, m_time.now());
 }
@@ -252,6 +258,151 @@ std::optional<RoomProblem> Participant::handle(const FairPlayReport &report)
 std::optional<RoomProblem> Participant::handle(const Refused &refused)
 {
     return problemOf(refused.reason);
+}
+
+const core::Game *Participant::presentationGame() const
+{
+    if (isPresentationRoom())
+        return m_presentedGame ? &*m_presentedGame : nullptr;
+    return m_game && m_game->end() && !isPlaying() ? &m_game->game() : nullptr;
+}
+
+bool Participant::isStrangerToTheGame() const
+{
+    return !isPresentationRoom() && std::ranges::any_of(m_players, [](const std::optional<PlayerState> &player) {
+        return player && !player->hasPlayed;
+    });
+}
+
+bool Participant::mayPresent() const
+{
+    return state() == State::Joined && presentationGame() && !m_presentation.isActive() && !isStrangerToTheGame();
+}
+
+void Participant::startPresentation()
+{
+    if (mayPresent())
+        send(StartPresentation{});
+}
+
+void Participant::takeControl()
+{
+    if (state() != State::Joined)
+        return;
+    if (const std::optional<int> epoch = m_presentation.takeControl()) {
+        send(TakeControl{*epoch});
+        emit changed();
+    }
+}
+
+void Participant::handOver()
+{
+    if (state() != State::Joined)
+        return;
+    if (const std::optional<int> epoch = m_presentation.handOver()) {
+        send(HandOver{*epoch});
+        emit changed();
+    }
+}
+
+void Participant::endPresentation()
+{
+    if (m_presentation.isActive())
+        sendIfJoined(EndPresentation{});
+}
+
+void Participant::lookAround()
+{
+    m_presentation.lookAround();
+    emit changed();
+}
+
+void Participant::followAgain()
+{
+    m_presentation.followAgain();
+    emit changed();
+}
+
+void Participant::present(const SharedView &view)
+{
+    if (m_presentation.role() == FollowedPresentation::Role::Leading && presentationGame() && fits(*presentationGame(), view))
+        sendIfJoined(ShowView{view});
+}
+
+void Participant::share(const std::vector<SharedEvaluation> &evaluations)
+{
+    if (state() != State::Joined || !m_presentation.isActive())
+        return;
+    for (std::size_t first = 0; first < evaluations.size(); first += kMostEvaluationsPerMessage) {
+        const auto begin = evaluations.begin() + static_cast<std::ptrdiff_t>(first);
+        const auto end = evaluations.begin() + static_cast<std::ptrdiff_t>(std::min(evaluations.size(), first + kMostEvaluationsPerMessage));
+        send(ShareEvaluations{{begin, end}});
+    }
+}
+
+void Participant::setPaused(bool paused)
+{
+    if (m_presentation.isActive())
+        sendIfJoined(SetPaused{paused});
+}
+
+std::optional<RoomProblem> Participant::handle(const PresentationState &state)
+{
+    // Never during a game, and never for a game that nobody knows here
+    if (m_phase != Phase::Seated || (state.active && (isPlaying() || !presentationGame())))
+        return RoomProblem::InvalidMessage;
+    m_presentation.follow(state);
+    return std::nullopt;
+}
+
+std::optional<RoomProblem> Participant::handle(const PresentedGame &game)
+{
+    if (m_phase != Phase::Seated || !isPresentationRoom() || (m_presentedGame && game.pgn != m_presentedPgn))
+        return RoomProblem::InvalidMessage;
+    std::optional<core::Game> presented = readPresentedGame(game.pgn);
+    if (!presented || presentationInfo(*presented) != *m_greeting->presentation)
+        return RoomProblem::ImpossibleGame;
+    m_presentedGame = std::move(presented);
+    m_presentedPgn = game.pgn;
+    return std::nullopt;
+}
+
+std::optional<RoomProblem> Participant::handle(const ShowView &show)
+{
+    // Never during a game, and so never for one
+    if (isPlaying())
+        return RoomProblem::InvalidMessage;
+    if (!m_presentation.isActive())
+        return std::nullopt; // It was on its way when the presentation ended.
+    const core::Game *game = presentationGame();
+    if (!game || m_presentation.isLeaderConfirmed() || !fits(*game, show.view))
+        return RoomProblem::InvalidMessage;
+    m_presentation.show(show.view);
+    return std::nullopt;
+}
+
+std::optional<RoomProblem> Participant::handle(const ShareEvaluations &share)
+{
+    if (isPlaying())
+        return RoomProblem::InvalidMessage;
+    if (!m_presentation.isActive())
+        return std::nullopt;
+    const PresentationState &state = m_presentation.state();
+    const core::Game *game = presentationGame();
+    const bool fit = game && !share.evaluations.empty() && std::ranges::all_of(share.evaluations, [&](const SharedEvaluation &evaluation) {
+        const int from = evaluation.forGame ? state.source : state.leader;
+        return from != m_seat && fits(*game, evaluation);
+    });
+    if (!fit)
+        return RoomProblem::InvalidMessage;
+    emit evaluationsReceived(share.evaluations);
+    return std::nullopt;
+}
+
+std::optional<RoomProblem> Participant::handle(const SetPaused &paused)
+{
+    m_presentation.setOtherPaused(paused.paused);
+    return std::nullopt;
 }
 
 void Participant::loseConnection()
@@ -290,6 +441,7 @@ void Participant::close(const std::optional<RoomProblem> &problem)
         m_access.token.clear();
     m_closed = true;
     m_problem = problem;
+    m_presentation.forget();
 }
 
 void Participant::checkTimes()

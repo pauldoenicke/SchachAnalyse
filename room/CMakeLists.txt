@@ -24,6 +24,17 @@ qt_add_library(SchachAnalyseRoom STATIC
   participant/participant.cpp
   participant/participant.h
   participant/room_problem.h
+  presentation/followed_presentation.cpp
+  presentation/followed_presentation.h
+  presentation/presentation_rules.cpp
+  presentation/presentation_rules.h
+  presentation/presentation_state.h
+  presentation/presented_game.cpp
+  presentation/presented_game.h
+  presentation/shared_evaluation.cpp
+  presentation/shared_evaluation.h
+  presentation/shared_view.cpp
+  presentation/shared_view.h
   protocol/fields.cpp
   protocol/fields.h
   protocol/json_format.cpp

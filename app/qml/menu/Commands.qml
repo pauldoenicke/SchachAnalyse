@@ -20,6 +20,8 @@ QtObject {
     signal saveAsRequested
     signal inputRequested
     signal friendRequested
+    // The finished game on the board shall be presented to a friend.
+    signal presentRequested
     signal friendSettingsRequested
     // The finished game would be lost, because an earlier one with unsaved moves comes back.
     signal leavingRequested
@@ -131,7 +133,7 @@ QtObject {
         icon.source: "qrc:/icons/navigation/first.svg"
         keys: "Home"
         listening: root.listening
-        enabled: !GameSession.atStart
+        enabled: !GameSession.atStart && !GameSession.steered
         onTriggered: GameSession.goToStart()
     }
     readonly property Command back: Command {
@@ -139,7 +141,7 @@ QtObject {
         icon.source: "qrc:/icons/navigation/previous.svg"
         keys: "Left"
         listening: root.listening
-        enabled: !GameSession.atStart
+        enabled: !GameSession.atStart && !GameSession.steered
         onTriggered: GameSession.goBack()
     }
     readonly property Command forward: Command {
@@ -147,7 +149,7 @@ QtObject {
         icon.source: "qrc:/icons/navigation/next.svg"
         keys: "Right"
         listening: root.listening
-        enabled: !GameSession.atEnd
+        enabled: !GameSession.atEnd && !GameSession.steered
         onTriggered: GameSession.goForward()
     }
     readonly property Command toEnd: Command {
@@ -155,14 +157,14 @@ QtObject {
         icon.source: "qrc:/icons/navigation/last.svg"
         keys: "End"
         listening: root.listening
-        enabled: !GameSession.atEnd
+        enabled: !GameSession.atEnd && !GameSession.steered
         onTriggered: GameSession.goToEnd()
     }
     readonly property Command backToGame: Command {
         text: qsTr("Zurück zur Partie")
         keys: "P"
         listening: root.listening
-        enabled: GameSession.currentNode !== GameSession.lastPlayedNode
+        enabled: GameSession.currentNode !== GameSession.lastPlayedNode && !GameSession.steered
         onTriggered: GameSession.returnToGame()
     }
 
@@ -244,6 +246,54 @@ QtObject {
         onTriggered: root.friendSettingsRequested()
     }
 
+    // Only finished games, and never during a game against a friend
+    readonly property Command present: Command {
+        text: qsTr("Präsentieren …")
+        keys: "Ctrl+Shift+P"
+        listening: !root.blocked
+        enabled: !FriendGame.presentProblem && !root.blocked
+        onTriggered: root.presentRequested()
+    }
+    // After a game, with the friend who is still in the room
+    readonly property Command presentTogether: Command {
+        text: qsTr("Gemeinsam analysieren")
+        keys: "Ctrl+Shift+T"
+        listening: !root.blocked
+        enabled: Presentation.canStart && !root.blocked
+        onTriggered: Presentation.start()
+    }
+    readonly property Command steer: Command {
+        text: Presentation.role === Presentation.Leading ? qsTr("Steuerung übergeben") : qsTr("Steuerung übernehmen")
+        keys: "Ctrl+Shift+U"
+        listening: !root.blocked
+        enabled: Presentation.active && Presentation.connected && !root.blocked
+        onTriggered: {
+            if (Presentation.role === Presentation.Leading)
+                Presentation.handOver();
+            else
+                Presentation.takeControl();
+        }
+    }
+    readonly property Command lookAround: Command {
+        text: Presentation.role === Presentation.LookingAround ? qsTr("Wieder folgen") : qsTr("Frei umsehen")
+        keys: "Ctrl+Shift+F"
+        listening: !root.blocked
+        enabled: [Presentation.Following, Presentation.LookingAround].includes(Presentation.role) && !root.blocked
+        onTriggered: {
+            if (Presentation.role === Presentation.LookingAround)
+                Presentation.followAgain();
+            else
+                Presentation.lookAround();
+        }
+    }
+    readonly property Command endPresentation: Command {
+        text: qsTr("Präsentation beenden")
+        keys: "Ctrl+Shift+X"
+        listening: !root.blocked
+        enabled: Presentation.active && !root.blocked
+        onTriggered: Presentation.end()
+    }
+
     // Nothing about the evaluation works while it is locked.
     readonly property bool canAnalyze: !GameAnalysis.locked
 
@@ -314,7 +364,7 @@ QtObject {
         listening: root.listening
         // Open games and plain positions have no classes.
         available: root.canAnalyze && GameAnalysis.rated
-        enabled: node >= 0 && node !== GameSession.currentNode
+        enabled: node >= 0 && node !== GameSession.currentNode && !GameSession.steered
         onTriggered: GameSession.goTo(node)
     }
     // Tries out what would have been better.
@@ -322,7 +372,7 @@ QtObject {
         text: qsTr("Besseren Zug zeigen")
         keys: "Shift+B"
         listening: root.listening
-        enabled: root.canAnalyze && !root.blocked && BestMove.kind === BestMove.Instead
+        enabled: root.canAnalyze && !root.blocked && BestMove.kind === BestMove.Instead && !GameSession.steered
         onTriggered: GameSession.follow(BestMove.path)
     }
     readonly property Command lines: Command {
@@ -397,12 +447,15 @@ QtObject {
         keys: "Z"
         listening: root.listening
         checkable: true
+        // While the board follows a presentation, the drawings are those of the leader.
+        enabled: !GameSession.drawing.frozen
+        onEnabledChanged: if (!enabled) checked = false
     }
     readonly property Command clearDrawing: Command {
         text: qsTr("Alle Markierungen löschen")
         keys: "Shift+Z"
         listening: root.listening
-        enabled: !GameSession.drawing.empty
+        enabled: !GameSession.drawing.empty && !GameSession.drawing.frozen
         onTriggered: GameSession.drawing.clear()
     }
     readonly property Command fullScreen: Command {

@@ -65,6 +65,7 @@ set(qml_files
   qml/friend/NumberField.qml
   qml/friend/OverPage.qml
   qml/friend/PassOnText.qml
+  qml/friend/PresentPage.qml
   qml/friend/PlayPage.qml
   qml/friend/RoomTerms.qml
   qml/friend/StepRow.qml
@@ -87,6 +88,7 @@ set(qml_files
   qml/menu/RecentGamesMenu.qml
   qml/navigation/NavigationBar.qml
   qml/navigation/NavigationButton.qml
+  qml/presentation/PresentationBar.qml
   qml/preview/MoveLink.qml
   qml/preview/PreviewBoard.qml
   qml/preview/PreviewButton.qml
@@ -259,6 +261,12 @@ qt_add_qml_module(SchachAnalyseUi
     src/pieces/piece_sets.h
     src/pieces/svg_check.cpp
     src/pieces/svg_check.h
+    src/presentation/presentation.cpp
+    src/presentation/presentation.h
+    src/presentation/shared_analysis.cpp
+    src/presentation/shared_analysis.h
+    src/presentation/shared_board.cpp
+    src/presentation/shared_board.h
     src/search/filter_draft.cpp
     src/search/filter_draft.h
     src/search/game_text.cpp
@@ -343,7 +351,7 @@ qt_add_resources(SchachAnalyseUi assets
 target_compile_definitions(SchachAnalyseUi PRIVATE APP_VERSION="${PROJECT_VERSION}" APP_ID="${APP_ID}")
 target_include_directories(SchachAnalyseUi PUBLIC src)
 # The code that Qt generates for the QML types includes their headers without the folder.
-foreach(folder IN ITEMS analysis board coach friend friend/direct game load menu pieces search settings)
+foreach(folder IN ITEMS analysis board coach friend friend/direct game load menu pieces presentation search settings)
   target_include_directories(SchachAnalyseUi PRIVATE src/${folder})
 endforeach()
 target_link_libraries(SchachAnalyseUi PUBLIC Qt6::Quick SchachAnalyseEngine SchachAnalyseSources

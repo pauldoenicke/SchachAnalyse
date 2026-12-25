@@ -20,7 +20,10 @@
 | `src/friend/stored_seat.*` | `SeatStore`: the way back into a running game, on disk during the game |
 | `src/friend/foreground_watch.*` | `ForegroundWatch`: how often and how long the app was not in front |
 | `src/friend/live_clock.*` | Running clock as the board shows it |
-| `src/friend/room_text.*` | Everything that `room/` reports in words: problems, ends of a game, fair play checks |
+| `src/friend/room_text.*` | Everything that `room/` reports in words: problems, ends of a game, fair play checks, players and result of a presented game |
+| `src/presentation/presentation.*` | `Presentation`: the presentation of a finished game for QML. Roles, status line, steering of the board, sharing of view and analysis, pause in the background |
+| `src/presentation/shared_board.*` | Converts between a node of the game and the place of `room/` (ply of the main line plus line), and the marks of the board. Counts the moves that a view would add |
+| `src/presentation/shared_analysis.*` | Converts results of the engine into `SharedEvaluation` and back, with limits and only legal moves |
 | `src/game/player.*` | `Player`: name, rating, clock and captured pieces at one position |
 | `src/analysis/game_analysis.*` | `GameAnalysis`: order of the searches, progress, lock, results for QML |
 | `src/analysis/move_evaluation_model.*` | `MoveEvaluationModel`: score, class, loss and best move for each position of the game |
@@ -340,6 +343,12 @@ A game that Chess.com aborted, for example at the end of a tournament, has no re
 | `participant/participant.*` | `Participant`: one player, reconnects, decides about the lock |
 | `participant/followed_game.*` | `FollowedGame`: the game as told by the host, checked move by move |
 | `participant/access.h`, `participant/room_problem.h` | Secret and token, reasons for the end of the participation |
+| `presentation/shared_view.*` | `SharedView`: place, marked squares and arrows of the leader, with limits |
+| `presentation/shared_evaluation.*` | `SharedEvaluation`: scores and lines of one position, with limits |
+| `presentation/presented_game.*` | The game of a presentation room: written as PGN, read and checked with `core/`, players, result and date for the invitation |
+| `presentation/presentation_rules.*` | Host side: who leads, the epoch of the leadership, who started, who has to hear everything again |
+| `presentation/followed_presentation.*` | Participant side: own role, requests that are not confirmed yet, view of the leader, pause and end |
+| `presentation/presentation_state.h` | `PresentationState`: what the host tells about the presentation, active, leader, source, epoch, audience, who ended it |
 
 Typical use:
 
@@ -454,9 +463,10 @@ After a loss, `invitationReady` comes again with a new text. It is only needed i
 | `app/friend/tst_friend_saving.cpp` | The question before the first room, one file for every end of a game, crashes in between, failures, and every question before an unsaved game would be lost |
 | `app/friend/tst_friend_connection.cpp` | The texts and the direct connection as the app uses them: a whole game over real WebRTC on 127.0.0.1, wrong and expired texts, no network, no way, coming back |
 | `app/friend/tst_friend_view.cpp` | Every page in every window size with normal, large and wide text, keyboard, settings of the connection |
+| `app/friend/tst_presentation.cpp` | Presentation between two real windows: after a game and of a loaded game, roles, hand over, take over, looking around, drawings, shared analysis, background, interruptions, refusals during a game, the bar in all views and window sizes, rematch, unsaved and other games, a flood of views, absence of the friend |
 | `app/friend/tst_friend_text.cpp` | A sentence for every problem and every end that `room/` and `connections/` can report |
 | `app/tst_layout.cpp` | Arrangement in all important window sizes, large text, rotation, safe areas |
-| `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp`, `app/coach_screenshots.cpp`, `app/friend/friend_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
+| `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp`, `app/coach_screenshots.cpp`, `app/friend/friend_screenshots.cpp`, `app/friend/presentation_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
 | `app/analysis/tst_game_analysis.cpp` | Course of the analysis with `engine/test_engine.cpp`: pause, crash, new game, lock, cache, use in QML |
 | `app/analysis/tst_analysis_view.cpp` | Bar, symbols, overview, graph, variations, errors, lock and settings in the real window, every window size |
 | `app/analysis/tst_analysis_cache.cpp` | Stored results, damaged and foreign files, size limit |
@@ -496,6 +506,8 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `room/host/tst_joining.cpp` | Greeting, wrong secrets, third player, other versions, nonsense, limits, free seats |
 | `room/tst_playing.cpp` | Two whole games between two apps, moves and time at the same moment, offers, rematch, leaving |
 | `room/tst_interruptions.cpp` | Lost and frozen connections in every state, restarts, sleep, absence, and the lock in all of them |
+| `room/presentation/tst_presentation.cpp` | Presentation between two participants: not during the game, roles, hand over, take over at the same moment, looking around, views in order, analysis only from its source, pause, interruptions, end, presentation rooms, dishonest hosts |
+| `room/presentation/tst_presentation_format.cpp` | Every new message, limits of views, evaluations and presented games, and refused ones |
 | `room/participant/tst_dishonest_host.cpp` | Everything a changed host could claim |
 | `room/fairplay/tst_fair_play.cpp` | No hints in honest games with delay, interruptions and sleep, one hint for every difference, same report on both sides, switched off |
 | `room/connection/tst_discarding.cpp` | Deleting both sides within a signal of their connection |

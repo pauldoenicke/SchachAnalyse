@@ -554,7 +554,7 @@ void TestAnalysisView::explainsOpenGames()
     QVERIFY(analysis()->followsBoard());
     QCOMPARE(all("ClassIcon").size(), 0);
     showTab("overview");
-    QVERIFY(app_->itemWithText("Genauigkeit und Zugklassen gibt es nur für beendete Partien. Diese Partie ist noch offen."));
+    QVERIFY(app_->itemWithText("Genauigkeit, Zugklassen und Präsentieren gibt es nur für beendete Partien. Diese Partie ist noch offen."));
     QVERIFY(!app_->itemWithText("Genauigkeit"));
     QCOMPARE(all("ClassRow").size(), 0);
 }
@@ -570,7 +570,7 @@ void TestAnalysisView::evaluatesSinglePositions()
     QVERIFY(!app_->itemWithText("Stellung bewerten"));
     QVERIFY(!app_->item("EvaluationGraph"));
     showTab("overview");
-    QVERIFY(app_->itemWithText("Genauigkeit und Zugklassen gibt es nur für beendete Partien. Das hier ist eine einzelne Stellung."));
+    QVERIFY(app_->itemWithText("Genauigkeit, Zugklassen und Präsentieren gibt es nur für beendete Partien. Das hier ist eine einzelne Stellung."));
 }
 
 void TestAnalysisView::lockHidesEverything()

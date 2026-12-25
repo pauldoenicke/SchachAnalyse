@@ -14,6 +14,7 @@ ScrollPage {
     signal leaveRequested
 
     title: returns ? (FriendGame.host ? qsTr("Neu verbinden") : qsTr("Zurück zur Partie"))
+        : FriendGame.host && FriendGame.presentationRoom ? qsTr("Deine Präsentation ist offen")
         : FriendGame.host ? qsTr("Dein Raum ist offen") : qsTr("Einladung angenommen")
 
     HintText {
@@ -74,7 +75,11 @@ ScrollPage {
     }
 
     HintText {
-        visible: !root.returns && FriendGame.host
+        visible: !root.returns && FriendGame.host && FriendGame.presentationRoom
+        text: qsTr("Du präsentierst %1 (%2). Niemand spielt, und nichts wird gesperrt.").arg(FriendGame.presentedPlayers).arg(FriendGame.presentedDetails)
+    }
+    HintText {
+        visible: !root.returns && FriendGame.host && !FriendGame.presentationRoom
         text: (FriendGame.fairPlayChecks ? qsTr("Bedenkzeit: %1. Mit Fair-Play-Prüfungen.") : qsTr("Bedenkzeit: %1. Ohne Fair-Play-Prüfungen."))
             .arg(FriendGame.timeControl)
     }

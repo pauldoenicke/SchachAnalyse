@@ -7,8 +7,9 @@
 // unknown makes the whole message invalid. Whether a message makes sense at the moment is not checked here.
 namespace room {
 
-// Largest messages in bytes. A room state contains at most the longest possible game.
-inline constexpr qsizetype kLargestPlayerMessage = 1024;
+// Largest messages in bytes. A room state contains at most the longest possible game, the largest message of a player
+// is one with evaluations for a presentation.
+inline constexpr qsizetype kLargestPlayerMessage = 96 * 1024;
 inline constexpr qsizetype kLargestHostMessage = 512 * 1024;
 
 QByteArray writePlayerMessage(const PlayerMessage &message);

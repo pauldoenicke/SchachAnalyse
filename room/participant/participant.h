@@ -6,6 +6,7 @@
 #include "room/participant/access.h"
 #include "room/participant/followed_game.h"
 #include "room/participant/room_problem.h"
+#include "room/presentation/followed_presentation.h"
 #include "room/protocol/message.h"
 #include "room/time/time_source.h"
 
@@ -75,6 +76,32 @@ public:
     void declineDraw();
     void claimDraw();
     void agreeToRematch();
+    // ---- Presentation, after a game or in a room for presenting a game. Nothing of it changes the lock.
+    bool isPresentationRoom() const { return m_greeting && m_greeting->presentation; }
+    // In a room for a presentation, once the host has sent it
+    const std::optional<core::Game> &presentedGame() const { return m_presentedGame; }
+    // The game that can be presented right now: the presented one, or the last game once it has ended. Null otherwise.
+    const core::Game *presentationGame() const;
+    const FollowedPresentation &presentation() const { return m_presentation; }
+    // startPresentation() would begin one. After a game only if both players have played it.
+    bool mayPresent() const;
+    // Somebody in the room has not played its last game, so only a room for a presentation can show it.
+    bool isStrangerToTheGame() const;
+    // All of these do nothing unless the state is Joined. Whoever starts leads, and both see the own analysis.
+    void startPresentation();
+    void takeControl();
+    void handOver();
+    void endPresentation();
+    // Only here, nothing is sent.
+    void lookAround();
+    void followAgain();
+    // Only as the leader
+    void present(const SharedView &view);
+    // Results of the game as the source, others as the leader. Sent in parts of kMostEvaluationsPerMessage.
+    void share(const std::vector<SharedEvaluation> &evaluations);
+    // The app has gone to the background or come back during a presentation.
+    void setPaused(bool paused);
+
     // Gives up the seat at once, in every state but Closed. A running game counts as resigned for the host, but its
     // result stays open here, because the host may have decided something else before.
     void leave();
@@ -82,6 +109,8 @@ public:
 signals:
     // Anything has changed, except for the running time. All values are final before.
     void changed();
+    // From the other app during a presentation, checked against the game. changed() follows.
+    void evaluationsReceived(const std::vector<room::SharedEvaluation> &evaluations);
 
 private:
     enum class Phase { Dialing, Opened, Greeted, Joining, Seated };
@@ -107,6 +136,11 @@ private:
     std::optional<RoomProblem> handle(const CheckQuestion &question);
     std::optional<RoomProblem> handle(const FairPlayReport &report);
     std::optional<RoomProblem> handle(const Refused &refused);
+    std::optional<RoomProblem> handle(const PresentationState &state);
+    std::optional<RoomProblem> handle(const PresentedGame &game);
+    std::optional<RoomProblem> handle(const ShowView &show);
+    std::optional<RoomProblem> handle(const ShareEvaluations &share);
+    std::optional<RoomProblem> handle(const SetPaused &paused);
     bool follow(const GameState &state);
 
     Dial m_dial;
@@ -136,6 +170,9 @@ private:
     bool m_sendsMoveAgain = false;
     FairPlayWitness m_witness;
     std::optional<FairPlayReport> m_report;
+    std::optional<core::Game> m_presentedGame;
+    QString m_presentedPgn;
+    FollowedPresentation m_presentation;
 };
 
 } // namespace room

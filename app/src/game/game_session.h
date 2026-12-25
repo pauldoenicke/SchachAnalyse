@@ -39,6 +39,8 @@ class GameSession : public QObject
     Q_PROPERTY(bool modified READ isModified NOTIFY modifiedChanged FINAL)
     // The game on the board was played against a friend with this app and is in no file.
     Q_PROPERTY(bool onlyHere READ isOnlyHere NOTIFY modifiedChanged FINAL)
+    // A game from the friend's app, see receiveGame(), that is in no file yet
+    Q_PROPERTY(bool received READ isReceived NOTIFY modifiedChanged FINAL)
     // The user has to decide about the game on the board, because it would be lost: settle() or stay().
     Q_PROPERTY(bool asks READ isAsking NOTIFY asksChanged FINAL)
     // That is because the app shall close.
@@ -53,6 +55,8 @@ class GameSession : public QObject
     Q_PROPERTY(bool live READ isLive NOTIFY liveChanged FINAL)
     // Others with unsaved moves wait below the game on the board.
     Q_PROPERTY(bool coversMoves READ coversMoves NOTIFY coveredChanged FINAL)
+    // In a presentation, the board follows the other app: the user can neither go through the game nor try out moves.
+    Q_PROPERTY(bool steered READ isSteered NOTIFY steeredChanged FINAL)
     Q_PROPERTY(BoardModel *board READ board CONSTANT FINAL)
     Q_PROPERTY(BoardDrawing *drawing READ drawing CONSTANT FINAL)
     Q_PROPERTY(MoveListModel *moves READ moves CONSTANT FINAL)
@@ -67,8 +71,11 @@ public:
     const core::Game &game() const { return game_; }
     // Replaces the game and shows its start. Every way to load a game ends here. The file belongs to the game: both
     // wait together, and both change together.
-    // If unsaved games would be lost, this waits for the decisions about them.
-    void setGame(core::Game game, GameFile file = {});
+    // If unsaved games would be lost, this waits for the decisions about them. A game that is saved nowhere, for
+    // example one that was received from a presentation, is unsaved from the beginning.
+    void setGame(core::Game game, GameFile file = {}, bool isSaved = true);
+    // From the app of a friend, so it is in no file. Unsaved moves on the board are asked about first.
+    void receiveGame(core::Game game);
 
     bool isLive() const { return live_; }
     bool coversMoves() const { return !covered_.empty(); }
@@ -83,10 +90,19 @@ public:
     // For games against a friend, also in another window: no moves can be tried out. Set by GameAnalysis::setLocked().
     void setLocked(bool locked);
 
+    bool isSteered() const { return steered_; }
+    void setSteered(bool steered);
+    // Shows where the path leads, with these shapes on the board, also while steered. Moves that are not in the game
+    // yet are added as moves tried out. Returns false if the path does not lead through the game.
+    bool showShared(const MovePath &path, const QList<DrawnShape> &squares, const QList<DrawnShape> &arrows);
+
     bool isModified() const { return modified_; }
     bool isOnlyHere() const { return modified_ && isFriendGame_ && file_.url.isEmpty(); }
+    bool isReceived() const { return modified_ && isReceived_ && file_.url.isEmpty(); }
     bool isAsking() const { return asks_; }
     bool isQuitting() const { return intention_ == Quit; }
+    // Until settled(): the board may still change.
+    bool isSettling() const { return intention_ != NoIntention; }
     bool isReplacementPending() const { return pending_.has_value(); }
     GameFile pendingFile() const { return pending_ ? pending_->file : GameFile(); }
 
@@ -144,7 +160,11 @@ public:
     // Adds the whole line in the same way and shows the position that the path leads to.
     Q_INVOKABLE void follow(const MovePath &path);
     // Leads from moves tried out to lastPlayedNode.
-    Q_INVOKABLE void returnToGame() { show(lastPlayed_); }
+    Q_INVOKABLE void returnToGame()
+    {
+        if (!steered_)
+            show(lastPlayed_);
+    }
 
 signals:
     void gameChanged();
@@ -159,11 +179,14 @@ signals:
     void liveChanged();
     void positionChanged();
     void promotionSquareChanged();
+    void steeredChanged();
 
 private:
     struct Replacement {
         core::Game game;
         GameFile file;
+        bool isSaved = true;
+        bool isReceived = false;
     };
 
     // Everything about a game that is on the board or comes back there
@@ -176,6 +199,7 @@ private:
         bool isGivenUp = false;
         bool isFriendGame = false;
         bool isLive = false;
+        bool isReceived = false;
     };
 
     Shown take();
@@ -187,6 +211,9 @@ private:
     void setAside();
     void switchTo(Shown shown);
     void replace(Replacement replacement);
+    // follow() without asking whether the user may
+    void walk(const MovePath &path);
+    void load(Replacement replacement);
     // The user has moved a piece on the board.
     void play(const core::Move &move);
     bool isMovable() const;
@@ -207,10 +234,12 @@ private:
     bool givenUp_ = false; // for the current intention
     GameFile file_;
     bool isFriendGame_ = false;
+    bool isReceived_ = false;
     core::Game::NodeId current_ = core::Game::kStart;
     core::Game::NodeId lastPlayed_ = core::Game::kStart;
     std::optional<core::Move> promotion_;
     bool locked_ = false;
+    bool steered_ = false;
     bool live_ = false;
     std::function<void(const core::Move &)> playLive_;
     std::optional<core::Color> liveSide_;

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-foreach(name IN ITEMS friend_connection friend_game friend_lock friend_questions friend_saving friend_text friend_view)
+foreach(name IN ITEMS friend_connection friend_game friend_lock friend_questions friend_saving friend_text friend_view presentation)
   set(test tst_${name})
   qt_add_executable(${test} ${test}.cpp friend_window.h link_network.h memory_rooms.h ../app_window.h)
   target_include_directories(${test} PRIVATE ..)
@@ -14,4 +14,4 @@ foreach(name IN ITEMS friend_connection friend_game friend_lock friend_questions
 endforeach()
 # friend_text only reads and writes settings.
 needs_own_data_folder(app.friend_connection app.friend_game app.friend_lock app.friend_questions app.friend_saving
-  app.friend_view)
+  app.friend_view app.presentation)

@@ -3,6 +3,8 @@
 
 #include "room/rules/time_control.h"
 
+#include <QString>
+
 #include <optional>
 
 namespace room {
@@ -16,6 +18,8 @@ struct RoomTerms
     ColorChoice firstColor = ColorChoice::Random;
     std::optional<TimeControl> timeControl = std::nullopt; // Without it, the game has no clock.
     bool fairPlayChecks = true;
+    // PGN from writePresentedGame(). Then the room is for presenting this game, and nobody plays in it.
+    QString presentedGame = {};
 };
 
 } // namespace room

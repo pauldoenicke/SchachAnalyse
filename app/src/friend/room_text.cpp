@@ -40,6 +40,12 @@ public:
         return {};
     }
 
+    // Nobody plays in a room for a presentation, so the game that comes there is the presented one.
+    static QString presentationProblem()
+    {
+        return tr("Von der App deines Freundes kam eine Partie, die nicht zu den Regeln passt. Deshalb ist die Präsentation zu Ende. Aktualisiert beide SchachAnalyse und beginnt mit einer neuen Einladung.");
+    }
+
     static QString timeControl(const std::optional<room::TimeControl> &control)
     {
         if (!control)
@@ -125,8 +131,10 @@ public:
 
 } // namespace
 
-QString roomProblemText(room::RoomProblem problem, bool hasGame)
+QString roomProblemText(room::RoomProblem problem, bool hasGame, bool isPresentation)
 {
+    if (isPresentation && problem == room::RoomProblem::ImpossibleGame)
+        return RoomText::presentationProblem();
     return RoomText::problem(problem, hasGame);
 }
 
@@ -148,4 +156,32 @@ QString gameEndText(const room::GameEnd &end, core::Result result, core::Color o
 QStringList fairPlayTexts(const room::FairPlayReport &report, core::Color ownColor, const QString &friendName)
 {
     return RoomText::fairPlay(report, ownColor, friendName);
+}
+
+QString presentedPlayersText(const room::PresentationInfo &info)
+{
+    const auto nameOf = [](const QString &name) {
+        return name.isEmpty() || name == u"?" ? QCoreApplication::translate("RoomText", "Unbekannt") : name;
+    };
+    return QCoreApplication::translate("RoomText", "%1 – %2").arg(nameOf(info.white), nameOf(info.black));
+}
+
+QString presentedDetailsText(const room::PresentationInfo &info)
+{
+    // PGN writes unknown parts of a date as question marks, for example 1858.??.??.
+    const QStringList parts = info.date.split(u'.');
+    QString date;
+    if (parts.size() == 3 && !parts[0].contains(u'?')) {
+        if (parts[1].contains(u'?'))
+            date = parts[0];
+        else if (parts[2].contains(u'?'))
+            date = QStringLiteral("%1.%2").arg(parts[1], parts[0]);
+        else
+            date = QStringLiteral("%1.%2.%3").arg(parts[2], parts[1], parts[0]);
+    }
+    // Broken off, so finished, but without a result
+    const QString result = info.result == u"1/2-1/2" ? QStringLiteral("½–½")
+        : info.result == u"*"                       ? QCoreApplication::translate("RoomText", "Ohne Ergebnis")
+                                                    : info.result;
+    return date.isEmpty() ? result : QCoreApplication::translate("RoomText", "%1 · %2").arg(result, date);
 }
