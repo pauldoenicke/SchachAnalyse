@@ -12,6 +12,8 @@
 
 using namespace core;
 
+Q_DECLARE_METATYPE(Motif)
+
 namespace {
 
 // Pieces as letters and squares, for example "wNe5 bQd7"
@@ -545,6 +547,5 @@ void TestMotifs::materialAlongTheLine()
     QCOMPARE(gain("4k3/8/4p3/3n4/8/1B6/8/3RK3 w - - 0 1", "b3d5 e6d5 d1d5 e8e7"), (Gain{.worth = 1, .pawns = 1}));
 }
 
-Q_DECLARE_METATYPE(Motif)
 QTEST_GUILESS_MAIN(TestMotifs)
 #include "tst_motifs.moc"
