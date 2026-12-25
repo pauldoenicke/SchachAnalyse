@@ -216,13 +216,19 @@ jobs:
           lipo "$app/Contents/MacOS/SchachAnalyse" -verify_arch x86_64 arm64
           codesign --verify --deep --strict "$app"
 
+          # This Intel machine cannot run the part for Apple chips. They start nothing without a valid signature, a
+          # local one is enough, so every program and library is checked for both.
+          find "$app" -type f -print0 | while IFS= read -r -d '' file; do
+            if [[ $(file -b "$file") == *Mach-O* ]]; then
+              lipo "$file" -verify_arch x86_64 arm64 || { echo "::error::Not for both chips: $file"; exit 1; }
+              codesign --verify --architecture arm64 "$file" || { echo "::error::Wrong signature: $file"; exit 1; }
+            fi
+          done
+
           # A changed signature would break the Intel slice, see packaging/macos/package.cmake.
           engine="$app/Contents/Resources/stockfish"
           cmp "$engine" build/libexec/schachanalyse/stockfish
-          sudo softwareupdate --install-rosetta --agree-to-license
-          for architecture in arm64 x86_64; do
-            arch "-$architecture" "$engine" go depth 5 | grep bestmove
-          done
+          "$engine" go depth 5 | grep bestmove
           hdiutil detach "$RUNNER_TEMP/dmg"
       - uses: actions/upload-artifact@v7
         with:
