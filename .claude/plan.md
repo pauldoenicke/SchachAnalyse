@@ -213,8 +213,10 @@ One subagent and one feature branch per work package.
 | 21 | Short code for rooms and place of the host: plan together with the user first, then build | 9, 10 | Decisions of the user are written down, two apps in different networks find each other by the code, wrong and expired codes, no way to the other side | open, to be planned |
 | 22 | Updates of the app: look for a newer version on GitHub, download, check and install it | 8, first release | From an older to a newer version on every system, wrong checksum, abort, offline, no space, no write permission, never during a game against a friend | open |
 | 23 | Puzzles with several modes: rated, against the clock, three mistakes, puzzle of the day, themes, duel against a friend | 2, 4, 7, duel also 9 | Every mode played through on desktop, phone and in the browser, rating against known values, wrong and alternative solutions, offline, damaged puzzle file, time running out | open |
+| 24 | Games against the computer: opponents of several strengths and styles | 3, 4, 6, 7 | Whole games on every strength on desktop, phone and in the browser, no illegal move, measured order of the strengths, restart during a game, analysis locked until the end unless the user asks for help | open |
+| 25 | Tactics trainer: teaches motifs step by step | 7, 23 | Every lesson played through on desktop, phone and in the browser, every example checked with the engine, wrong moves explained correctly, progress survives a restart | open |
 
-After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. The order from here on (decision of the user on 2026-12-25): work package 13, then 22 as the next one, then 12, 23, 20, 16, 14, 15, 17, 18, 19 and 21. The puzzles come before the languages and the documentation, so that both include them.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. The order from here on (decision of the user on 2026-12-25): work package 13, then 22 as the next one, then 12, 23, 20, 16, 14, 15, 17, 18, 19, 21, and at the end 24 and 25 (added by the user on 2026-12-26). The puzzles come before the languages and the documentation, so that both include them. Work packages 24 and 25 come after these, so each of them brings its own translations and its part of the documentation.
 
 **Profile pictures (work package 20)**
 
@@ -270,6 +272,41 @@ After work package 1, work packages 2 and 3 can run in parallel, after work pack
 - [ ] Decision of the user: how large may the shipped file be? Measure first, then propose.
 - [ ] Decision of the user: is the duel part of the first version, or does it follow later?
 
+**Games against the computer (work package 24)**
+
+- **Opponents:** about eight characters with names, pictures and short texts of our own, from beginner to full strength. Nothing from Chess.com.
+- **Strength:** Stockfish limits itself with `UCI_LimitStrength` and `UCI_Elo`, from 1320 to 3190 in version 19 (checked on 2026-12-26). Weaker opponents need a way of their own: choose among several good and bad moves of a short search (MultiPV), with mistakes that people of that strength make, instead of random moves.
+- **Style:** small differences such as openings, attack or exchange, taken from the same list of moves. The strength must stay as announced, so measure it with games of the opponents against each other.
+- **Game:** choice of color, with or without a clock, start from the current position, resign, offer a draw, rematch. The opponent thinks for a natural time and never blocks the user interface.
+- **Help,** switched on or off before the game: take back moves, a hint, warnings about blunders. A game with help is marked as such.
+- **Lock:** Without help, engine lines, evaluation bar and coach are hidden until the end, so that the user plays on their own. This is a separate lock from the one for games against a friend, which stays stricter and must not be weakened. During a game against a friend, games against the computer are locked.
+- **Afterwards:** analysis and coach as for every finished game, and the game can be saved as PGN.
+- **Restart:** a running game comes back, on phones also after the system has ended the app.
+- **Structure:** choice of moves, characters and rules without Qt Quick and tested on their own, with a fixed seed so that tests are repeatable. The views under `app/qml/bots/`. New top-level folder `bots/`.
+- [ ] Decision of the user: names, pictures and number of the characters, after a proposal.
+
+**Tactics trainer (work package 25)**
+
+- **Difference to the puzzles:** Work package 23 lets the user practice, this one teaches. Both share the puzzle file, the check of solutions and the statistics.
+- **Course:** one chapter per motif, from easy to hard: hanging piece, fork, pin, skewer, discovered attack, double check, removing the defender, deflection, overloaded piece, intermediate move, back rank, mating patterns, sacrifice, trapped piece.
+- **A lesson has four steps:**
+
+| Step | What happens |
+|---|---|
+| Understand | A short text and an example on the board with arrows and marks, played move by move |
+| Recognize | Tap the pieces or squares that matter, without solving anything yet |
+| Practice together | Easy puzzles with hints in stages: motif, piece, move |
+| Practice alone | Mixed puzzles without the name of the motif, because in a game nobody announces it |
+
+- **Wrong moves are explained:** what the answer of the opponent is and why the move does not work, with the rules of the coach. It only claims what was verified on the board, otherwise it only shows the refutation.
+- **Repetition:** motifs with mistakes come back after growing pauses. A daily session of about ten minutes mixes new and old ones.
+- **From own games:** missed tactics in games that were analyzed become exercises, only on the device.
+- **Progress:** per motif what is learned, shaky or new. No pressure by streaks or points that run out.
+- **Texts and examples:** written by us, positions from the puzzle database (CC0) or historical games. Every example is checked with the engine, so that there is only one solution.
+- **Fairness:** locked during a game against a friend, like puzzles.
+- **Structure:** lessons as data files and not as code, so that a new one needs no change of the program. The logic beside `puzzles/`, the views under `app/qml/trainer/`.
+- [ ] Decision of the user: which motifs belong to the first version, after a proposal with one finished lesson as a sample.
+
 **App languages (work package 16)**
 
 - Choice in the settings: like the system, German or English. It applies immediately, without a restart.
@@ -291,6 +328,8 @@ All run in CTest, in every PR under Linux, without internet and without real wai
 | Coach | one test position and one counter-check per motif |
 | Room | invalid moves, clock, disconnection and return, wrong codes |
 | **Fairness** | during a game the analysis cannot be reached in any way, not even after a disconnection |
+| Games against the computer | only legal moves, order of the strengths, repeatable with a fixed seed, lock without help, restart |
+| Tactics trainer | every lesson and example solvable, exactly one solution, repetition and progress, damaged lesson file |
 | Stockfish update | wrong checksum, abort, fallback to the old version |
 | User interface | every view loads without QML errors, core flows by simulated click and touch |
 
