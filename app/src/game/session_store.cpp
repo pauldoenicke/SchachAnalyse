@@ -14,6 +14,7 @@
 #include <QSaveFile>
 
 #include <algorithm>
+#include <utility>
 
 namespace {
 
@@ -23,6 +24,8 @@ constexpr qsizetype kLargest = 16 * 1024 * 1024;
 constexpr qsizetype kMostGames = 100;
 // One failure can have many reasons, for example an empty battery.
 constexpr int kMostFailedStarts = 2;
+// Of the files that were put aside and contain nothing unsaved
+constexpr int kMostAside = 5;
 
 QByteArray checksumOf(QByteArrayView content)
 {
@@ -38,7 +41,8 @@ QJsonArray wayTo(const core::Game &game, core::Game::NodeId id)
     return QJsonArray::fromStringList(moves);
 }
 
-std::optional<core::Game::NodeId> follow(const core::Game &game, const QJsonArray &way)
+// The start of the game if there is no such position. The moves matter more than the place in them.
+core::Game::NodeId follow(const core::Game &game, const QJsonArray &way)
 {
     core::Game::NodeId id = core::Game::kStart;
     for (const auto &move : way) {
@@ -47,7 +51,7 @@ std::optional<core::Game::NodeId> follow(const core::Game &game, const QJsonArra
             return core::writeUci(*game.node(child).move) == move.toString().toStdString();
         });
         if (next == children.cend())
-            return std::nullopt;
+            return core::Game::kStart;
         id = *next;
     }
     return id;
@@ -72,16 +76,12 @@ QJsonObject toJson(const KeptGame &kept)
 std::optional<KeptGame> fromJson(const QJsonObject &object)
 {
     core::PgnContent pgn = core::readPgn(object[u"pgn"].toString().toStdString());
-    if (pgn.games.size() != 1)
+    if (pgn.games.size() != 1 || !pgn.issues.empty())
         return std::nullopt;
     KeptGame kept;
     kept.game = std::move(pgn.games.front());
-    const auto current = follow(kept.game, object[u"position"].toArray());
-    const auto lastPlayed = follow(kept.game, object[u"lastPlayed"].toArray());
-    if (!current || !lastPlayed)
-        return std::nullopt;
-    kept.current = *current;
-    kept.lastPlayed = *lastPlayed;
+    kept.current = follow(kept.game, object[u"position"].toArray());
+    kept.lastPlayed = follow(kept.game, object[u"lastPlayed"].toArray());
     kept.isModified = object[u"unsaved"].toBool();
     kept.isFriendGame = object[u"friend"].toBool();
     kept.isReceived = object[u"received"].toBool();
@@ -90,6 +90,33 @@ std::optional<KeptGame> fromJson(const QJsonObject &object)
                  .obstacle = object[u"obstacle"].toString(),
                  .name = object[u"fileName"].toString()};
     return kept;
+}
+
+// Without the checksum
+QByteArray contentOf(const QByteArray &checked)
+{
+    return checked.sliced(checked.indexOf('\n') + 1);
+}
+
+bool isIntact(const QByteArray &checked)
+{
+    const qsizetype end = checked.indexOf('\n');
+    return checked.size() <= kLargest && end >= 0 && checksumOf(contentOf(checked)) == QByteArrayView(checked).first(end);
+}
+
+QByteArray read(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.read(kLargest + 1) : QByteArray();
+}
+
+// Only if there is no doubt
+bool hasNothingUnsaved(const QByteArray &checked)
+{
+    const QJsonObject object = QJsonDocument::fromJson(isIntact(checked) ? contentOf(checked) : QByteArray()).object();
+    const QJsonArray games = object[u"games"].toArray();
+    return object[u"version"].toInt() == kVersion && object[u"games"].isArray()
+        && std::ranges::all_of(games, [](const auto &game) { return game[u"unsaved"].isBool() && !game[u"unsaved"].toBool(); });
 }
 
 bool replace(const QString &path, const QByteArray &content)
@@ -127,31 +154,27 @@ QByteArray SessionStore::write(const StoredSession &session)
     return checked.size() > kLargest || games.size() > kMostGames ? QByteArray() : checked;
 }
 
-std::optional<StoredSession> SessionStore::load() const
+RestoredSession SessionStore::load() const
 {
-    QFile file(this->file());
-    if (!file.open(QIODevice::ReadOnly))
-        return std::nullopt;
-    const QByteArray checked = file.read(kLargest + 1);
-    const qsizetype end = checked.indexOf('\n');
-    if (checked.size() > kLargest || end < 0)
-        return std::nullopt;
-    const QByteArray content = checked.sliced(end + 1);
-    if (checksumOf(content) != QByteArrayView(checked).first(end))
-        return std::nullopt;
-    const QJsonObject object = QJsonDocument::fromJson(content).object();
-    const QJsonArray games = object[u"games"].toArray();
-    if (object[u"version"].toInt() != kVersion || games.size() > kMostGames)
-        return std::nullopt;
+    if (!QFile::exists(file()))
+        return {};
+    const QByteArray checked = read(file());
+    const QJsonObject object = QJsonDocument::fromJson(isIntact(checked) ? contentOf(checked) : QByteArray()).object();
+    if (object[u"version"].toInt() != kVersion || !object[u"games"].isArray())
+        return {.session = {}, .isWhole = false};
 
-    StoredSession session{.games = {}, .view = object[u"view"].toString(), .flipped = object[u"flipped"].toBool()};
-    for (const auto &game : games) {
-        std::optional<KeptGame> kept = fromJson(game.toObject());
-        if (!kept)
-            return std::nullopt;
-        session.games.push_back(std::move(*kept));
+    const QJsonArray games = object[u"games"].toArray();
+    RestoredSession restored{.session = {.games = {}, .view = object[u"view"].toString(), .flipped = object[u"flipped"].toBool()},
+                             .isWhole = games.size() <= kMostGames};
+    for (qsizetype i = 0; i < std::min(games.size(), kMostGames); ++i) {
+        if (std::optional<KeptGame> kept = fromJson(games[i].toObject()))
+            restored.session.games.push_back(std::move(*kept));
+        else
+            restored.isWhole = false;
     }
-    return session;
+    if (restored.session.games.empty() && !restored.isWhole)
+        return {.session = {}, .isWhole = false}; // The view belongs to the games.
+    return restored;
 }
 
 bool SessionStore::save(const QByteArray &content) const
@@ -166,19 +189,63 @@ bool SessionStore::beginStart() const
     QFile starts(startsFile());
     const int failed = starts.open(QIODevice::ReadOnly) ? std::max(0, starts.read(8).trimmed().toInt()) : 0;
     starts.close();
-    if (failed < kMostFailedStarts) {
-        // Without this number nobody would notice the next failure, so the file is not touched then.
-        return replace(startsFile(), QByteArray::number(failed + 1));
-    }
-    const QString aside = file() + QStringLiteral(".skipped");
-    QFile::remove(aside);
-    if (!QFile::rename(file(), aside))
-        QFile::remove(file());
-    confirmStart();
-    return false;
+    if (failed >= kMostFailedStarts)
+        return false;
+    // Without this number nobody notices the next failure, for example if the disk is full. Losing the games would be
+    // worse than that.
+    replace(startsFile(), QByteArray::number(failed + 1));
+    return true;
 }
 
 void SessionStore::confirmStart() const
 {
     QFile::remove(startsFile());
+}
+
+QStringList SessionStore::filesAside() const
+{
+    QStringList names = QDir(folder_).entryList({QStringLiteral("last-session.aside-*.json")}, QDir::Files);
+    std::ranges::sort(names, {}, [](const QString &name) { return std::pair(name.size(), name); });
+    return names;
+}
+
+QString SessionStore::putAside() const
+{
+    const QStringList before = filesAside();
+    const QDir folder(folder_);
+    QString name;
+    for (int number = 1; name.isEmpty(); ++number) {
+        // The newest one always has the highest number.
+        const QString next = QStringLiteral("last-session.aside-%1.json").arg(number);
+        if (before.isEmpty() || std::pair(next.size(), next) > std::pair(before.constLast().size(), before.constLast()))
+            name = next;
+    }
+    // Renaming never replaces another file, and needs no space.
+    if (!QFile::rename(file(), folder.filePath(name)))
+        return {};
+    confirmStart();
+
+    const QByteArray content = read(folder.filePath(name));
+    QStringList saved;
+    for (const QString &other : before) {
+        const QByteArray old = read(folder.filePath(other));
+        if (old == content && old.size() <= kLargest)
+            QFile::remove(folder.filePath(other)); // The new one is the same.
+        else if (hasNothingUnsaved(old))
+            saved << other;
+    }
+    for (qsizetype i = 0; i < saved.size() - kMostAside; ++i)
+        QFile::remove(folder.filePath(saved[i]));
+    return name;
+}
+
+QByteArray SessionStore::gamesAside(const QString &name) const
+{
+    // Also from a damaged file or one of a newer version. Whoever loads the text sees what is in it.
+    const QByteArray checked = filesAside().contains(name) ? read(QDir(folder_).filePath(name)) : QByteArray();
+    const QJsonArray games = QJsonDocument::fromJson(contentOf(checked)).object()[u"games"].toArray();
+    QByteArray text;
+    for (const auto &game : games)
+        text += game[u"pgn"].toString().toUtf8().trimmed() + "\n\n";
+    return text.trimmed();
 }

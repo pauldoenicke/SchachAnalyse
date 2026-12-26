@@ -4,6 +4,7 @@
 #include "game/game_session.h"
 
 #include <QGuiApplication>
+#include <QSettings>
 #include <QStandardPaths>
 
 #include <chrono>
@@ -17,6 +18,9 @@ namespace {
 constexpr auto kDelay = 500ms;
 // Whatever makes the app crash does so before.
 constexpr auto kStartTakes = 5s;
+
+// Name of the file that the user has not been told about yet, or has not answered yet
+const auto kAsideKey = QStringLiteral("session/aside");
 
 // A game that says nothing does not have to come back. The app starts with an empty board anyway.
 bool isEmpty(const KeptGame &kept)
@@ -46,12 +50,19 @@ void SessionKeeper::restore()
 {
     store_.emplace(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
     if (store_->beginStart()) {
-        if (std::optional<StoredSession> session = store_->load()) {
-            session_->restore(std::move(session->games));
-            view_ = session->view;
-            flipped_ = session->flipped;
-        }
+        RestoredSession restored = store_->load();
+        if (!restored.session.games.empty())
+            session_->restore(std::move(restored.session.games));
+        view_ = shownView_ = restored.session.view;
+        flipped_ = shownFlipped_ = restored.session.flipped;
+        hasLosses_ = !restored.isWhole;
+    } else {
+        hasLosses_ = true;
     }
+    // What could be restored is only in the file that is aside now.
+    if (hasLosses_)
+        store();
+    lostGames_ = store_->gamesAside(QSettings().value(kAsideKey).toString());
     started_.start();
 
     for (const auto signal : {&GameSession::positionChanged, &GameSession::modifiedChanged, &GameSession::fileChanged,
@@ -92,9 +103,40 @@ void SessionKeeper::storeEnd()
         storeSoon();
 }
 
+bool SessionKeeper::makeRoom()
+{
+    if (!hasLosses_)
+        return true;
+    const QString name = store_->putAside();
+    if (name.isEmpty())
+        return false;
+    hasLosses_ = false;
+    QSettings().setValue(kAsideKey, name);
+    lostGames_ = store_->gamesAside(name);
+    emit noticeChanged();
+    return true;
+}
+
+QString SessionKeeper::notice() const
+{
+    if (hasLosses_)
+        return tr("Deine letzten Partien ließen sich nicht ganz wiederherstellen. Solange die App nichts speichern kann, bleibt die alte Datei, wie sie ist. Schaffe freien Speicher.");
+    if (!QSettings().contains(kAsideKey))
+        return {};
+    return canOpenLost() ? tr("Deine letzten Partien ließen sich nicht ganz wiederherstellen. Sie sind aufgehoben, und du kannst versuchen, sie zu öffnen.")
+                         : tr("Deine letzten Partien ließen sich nicht wiederherstellen, weil die Datei beschädigt ist. Sie bleibt aufgehoben.");
+}
+
+void SessionKeeper::dismissNotice()
+{
+    QSettings().remove(kAsideKey);
+    lostGames_.clear();
+    emit noticeChanged();
+}
+
 bool SessionKeeper::store()
 {
-    if (!store_)
+    if (!store_ || !makeRoom())
         return false;
     soon_.stop();
     StoredSession session{.games = session_->games(), .view = shownView_, .flipped = shownFlipped_};

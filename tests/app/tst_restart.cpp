@@ -9,12 +9,20 @@
 
 #include <QCryptographicHash>
 #include <QFile>
+#include <QScopeGuard>
+
+#ifdef Q_OS_LINUX
+#include <csignal>
+#include <sys/resource.h>
+#endif
 
 namespace {
 
 // Comments, clock times, symbols, nested variations, and one after the last move
 const auto kGame = QStringLiteral("[White \"Anna\"]\n[Black \"Zoë \\\"Z\\\"\"]\n[Date \"2026.12.25\"]\n[Annotator \"x\"]\n\n"
                                   "{Anfang} 1. e4 {[%clk 0:05:00] gut} e5 $1 (1... c5 {sizilianisch} 2. Nf3 (2. c3 d5) 2... d6) 2. Nf3 Nc6 (2... d6) 3. Bb5 a6 (3... a6 4. Ba4 Nf6) *");
+
+const auto kAfterE4 = QStringLiteral("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR");
 
 QByteArray withChecksum(const QByteArray &content)
 {
@@ -47,6 +55,11 @@ private slots:
     void damagedFiles();
     void crashesDoNotRepeatForever();
     void quickStartsAreNoCrashes();
+    void oneBadGameLosesNoOther();
+    void unwritableCounter();
+    void fullDiskAtTheStart();
+    void nothingIsStoredBeforeTheOldFileIsSafe();
+    void filesAsideAreLimited();
     void onlyTheAppCanRead();
     void quittingNeedsNoQuestion();
     void quittingAsksIfStoringFails();
@@ -68,6 +81,18 @@ private:
         QVERIFY(target.open(QIODevice::WriteOnly));
         QCOMPARE(target.write(content), content.size());
     }
+    static QStringList namesAside() { return QDir(folder()).entryList({"last-session.aside-*"}, QDir::Files); }
+    // Contents of the files that were put aside
+    static QByteArrayList aside()
+    {
+        QByteArrayList contents;
+        for (const QString &name : namesAside()) {
+            QFile content(folder() + '/' + name);
+            contents << (content.open(QIODevice::ReadOnly) ? content.readAll() : QByteArray());
+        }
+        return contents;
+    }
+    QString notice() { return app_->singleton<SessionKeeper>("SessionKeeper")->notice(); }
     void setState(Qt::ApplicationState state) { emit qGuiApp->applicationStateChanged(state); }
     // The user leaves the app, and the system closes it without a word.
     void restart()
@@ -312,70 +337,217 @@ void TestRestart::openedFileWins()
 void TestRestart::damagedFiles_data()
 {
     QTest::addColumn<QByteArray>("content");
+    QTest::addColumn<int>("moves"); // that come back
     const auto session = [](const char *games) {
         return withChecksum(QByteArray(R"({"version":1,"view":"load","flipped":true,"games":)") + games + "}");
     };
-    QTest::newRow("empty") << QByteArray();
-    QTest::newRow("nonsense") << QByteArray("\x01\xff{\n\n");
-    QTest::newRow("no checksum") << QByteArray(R"({"version":1,"view":"load","games":[]})");
-    QTest::newRow("wrong checksum") << QByteArray(64, 'a') + '\n' + R"({"version":1,"view":"load","games":[]})";
-    QTest::newRow("no JSON") << withChecksum("games");
-    QTest::newRow("another version") << withChecksum(R"({"version":2,"view":"load","games":[]})");
-    QTest::newRow("no version") << withChecksum(R"({"view":"load","games":[]})");
-    QTest::newRow("no PGN") << session(R"([{"pgn":"","position":[]}])");
-    QTest::newRow("wrong types") << session(R"([1,[],null])");
-    QTest::newRow("illegal move") << session(R"([{"pgn":"1. e5 *"}])");
-    QTest::newRow("two games in one") << session(R"([{"pgn":"1. e4 *\n\n1. d4 *"}])");
-    QTest::newRow("position that does not exist") << session(R"([{"pgn":"1. e4 *","position":["d2d4"]}])");
-    QTest::newRow("way of wrong types") << session(R"([{"pgn":"1. e4 *","position":[4]}])");
-    QTest::newRow("too many games") << session("[" + QByteArray(R"({"pgn":"1. e4 *"},)").repeated(200) + R"({"pgn":"1. e4 *"}])");
-    QTest::newRow("huge") << withChecksum(QByteArray(17 * 1024 * 1024, ' '));
+    QTest::newRow("empty") << QByteArray() << 0;
+    QTest::newRow("nonsense") << QByteArray("\x01\xff{\n\n") << 0;
+    QTest::newRow("no checksum") << QByteArray(R"({"version":1,"view":"load","games":[]})") << 0;
+    QTest::newRow("wrong checksum") << QByteArray(64, 'a') + '\n' + R"({"version":1,"view":"load","games":[]})" << 0;
+    QTest::newRow("no JSON") << withChecksum("games") << 0;
+    QTest::newRow("another version") << withChecksum(R"({"version":2,"view":"load","games":[]})") << 0;
+    QTest::newRow("no version") << withChecksum(R"({"view":"load","games":[]})") << 0;
+    QTest::newRow("no PGN") << session(R"([{"pgn":"","position":[]}])") << 0;
+    QTest::newRow("wrong types") << session(R"([1,[],null])") << 0;
+    QTest::newRow("illegal move") << session(R"([{"pgn":"1. e5 *"}])") << 0;
+    QTest::newRow("two games in one") << session(R"([{"pgn":"1. e4 *\n\n1. d4 *"}])") << 0;
+    QTest::newRow("position that does not exist") << session(R"([{"pgn":"1. e4 *","position":["d2d4"]}])") << 1;
+    QTest::newRow("way of wrong types") << session(R"([{"pgn":"1. e4 *","position":[4]}])") << 1;
+    QTest::newRow("too many games") << session("[" + QByteArray(R"({"pgn":"1. e4 *"},)").repeated(200) + R"({"pgn":"1. e4 *"}])") << 1;
+    QTest::newRow("huge") << withChecksum(QByteArray(17 * 1024 * 1024, ' ')) << 0;
 }
 
 void TestRestart::damagedFiles()
 {
     QFETCH(QByteArray, content);
+    QFETCH(int, moves);
     kill();
     write(content);
     start();
-    QCOMPARE(app_->session()->game().mainLine().size(), 1);
+    QCOMPARE(app_->session()->game().mainLine().size(), std::size_t(moves + 1));
     QVERIFY(!app_->session()->isModified());
-    QCOMPARE(view(), "analysis");
-    QCOMPARE(app_->item("Board")->property("flipped").toBool(), false);
-    // It is replaced by the next one.
+    QCOMPARE(view(), moves > 0 ? "load" : "analysis");
+    // Only the place in the game was wrong.
+    const bool isWhole = moves > 0 && content.size() < 1000;
+    const QByteArrayList kept = isWhole ? QByteArrayList() : QByteArrayList{content};
+    QVERIFY(aside() == kept);
+    QCOMPARE(notice().isEmpty(), isWhole);
+    // The next one takes its place, but whatever was in the damaged one stays.
     app_->loadExample();
     restart();
     QCOMPARE(app_->session()->game().mainLine().size(), 34);
+    QVERIFY(aside() == kept);
 
     // Cut off at any point
     const QByteArray whole = stored();
     kill();
     for (qsizetype size = 0; size < whole.size(); size += std::max<qsizetype>(1, whole.size() / 7)) {
         write(whole.first(size));
-        QVERIFY(!SessionStore(folder()).load());
+        const RestoredSession restored = SessionStore(folder()).load();
+        QVERIFY(!restored.isWhole && restored.session.games.empty());
     }
     write(whole);
-    QVERIFY(SessionStore(folder()).load());
+    QVERIFY(SessionStore(folder()).load().isWhole);
 }
 
 void TestRestart::crashesDoNotRepeatForever()
 {
-    app_->loadExample();
+    app_->drag("e2", "e4");
     setState(Qt::ApplicationInactive);
+    const QByteArray lost = stored();
     // The app never lives long enough to tell that the start has succeeded.
     for (int i = 0; i < 2; ++i) {
         kill();
         start();
-        QCOMPARE(app_->session()->game().mainLine().size(), 34);
+        QCOMPARE(app_->board(), kAfterE4);
+        QCOMPARE(notice(), "");
     }
     kill();
     start();
     QCOMPARE(app_->session()->game().mainLine().size(), 1);
     QCOMPARE(view(), "analysis");
+    QVERIFY(aside() == QByteArrayList{lost}); // The only copy of these moves
     // The next starts do not try the same again, and new games are kept as usual.
-    app_->load("1. e4 *");
+    app_->load("1. d4 d5 2. c4 *");
     restart();
+    QCOMPARE(app_->session()->game().mainLine().size(), 4);
+    // The user can open the moves, also later.
+    app_->window()->setProperty("view", "analysis");
+    QVERIFY(notice().startsWith("Deine letzten Partien ließen sich nicht ganz wiederherstellen."));
+    QTRY_VERIFY(app_->itemWithText(notice()));
+    app_->click(app_->itemWithText("Partien öffnen"));
+    app_->waitForLoader();
+    app_->session()->goToEnd();
+    QCOMPARE(app_->board(), kAfterE4);
+    app_->window()->setProperty("view", "analysis");
+    app_->click(app_->itemWithText("Meldung schließen"));
+    QCOMPARE(notice(), "");
+    restart();
+    QCOMPARE(notice(), "");
+    QVERIFY(aside() == QByteArrayList{lost});
+}
+
+void TestRestart::oneBadGameLosesNoOther()
+{
+    kill();
+    const QByteArray before = withChecksum(R"({"version":1,"view":"analysis","flipped":false,"games":[{"pgn":"1. e4 *","unsaved":true},{"pgn":"1. e5 *","unsaved":true},{"pgn":"1. d4 d5 *","unsaved":true}]})");
+    write(before);
+    start();
+    QVERIFY(app_->session()->isModified() && app_->session()->coversMoves());
     QCOMPARE(app_->session()->game().mainLine().size(), 2);
+    QVERIFY(aside() == QByteArrayList{before});
+    QVERIFY(!notice().isEmpty());
+    // Closed at once, the good ones are still there, and nothing is put aside twice.
+    kill();
+    start();
+    QVERIFY(app_->session()->isModified() && app_->session()->coversMoves());
+    QVERIFY(aside() == QByteArrayList{before});
+}
+
+// A folder in place of the number of failed starts
+void TestRestart::unwritableCounter()
+{
+    app_->drag("e2", "e4");
+    setState(Qt::ApplicationInactive);
+    kill();
+    QVERIFY(QDir().mkpath(folder() + "/last-session.starts/x"));
+    for (int i = 0; i < 4; ++i) {
+        start();
+        QVERIFY(app_->session()->isModified());
+        setState(Qt::ApplicationInactive);
+        kill();
+    }
+    QCOMPARE(namesAside(), QStringList());
+}
+
+void TestRestart::fullDiskAtTheStart()
+{
+#ifdef Q_OS_LINUX
+    app_->drag("e2", "e4");
+    setState(Qt::ApplicationInactive);
+    kill();
+    const QByteArray before = stored();
+    // No file can grow, as on a full disk.
+    std::signal(SIGXFSZ, SIG_IGN);
+    rlimit usual{};
+    getrlimit(RLIMIT_FSIZE, &usual);
+    rlimit none = usual;
+    none.rlim_cur = 0;
+    setrlimit(RLIMIT_FSIZE, &none);
+    const auto restore = qScopeGuard([&usual] { setrlimit(RLIMIT_FSIZE, &usual); });
+    start();
+    QVERIFY(app_->session()->isModified());
+    app_->drag("e7", "e5");
+    QVERIFY(!app_->singleton<SessionKeeper>("SessionKeeper")->store());
+    QVERIFY(stored() == before);
+    setrlimit(RLIMIT_FSIZE, &usual);
+    restart();
+    QCOMPARE(app_->session()->currentNode(), 2);
+    QVERIFY(app_->session()->isModified());
+#else
+    QSKIP("Needs a limit for the size of files");
+#endif
+}
+
+void TestRestart::nothingIsStoredBeforeTheOldFileIsSafe()
+{
+#ifdef Q_OS_UNIX
+    kill();
+    const QByteArray before = withChecksum(R"({"version":2,"games":[{"pgn":"1. e4 *","unsaved":true}]})");
+    write(before);
+    // Files in it can neither be renamed nor replaced.
+    QVERIFY(QFile::setPermissions(folder(), QFile::ReadOwner | QFile::ExeOwner));
+    const auto restore = qScopeGuard([] { QFile::setPermissions(folder(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner); });
+    if (QFileInfo(folder()).isWritable())
+        QSKIP("An administrator may write everywhere.");
+    start();
+    QVERIFY(!notice().isEmpty());
+    app_->drag("d2", "d4");
+    QVERIFY(!app_->singleton<SessionKeeper>("SessionKeeper")->store());
+    app_->window()->close();
+    QTRY_VERIFY(app_->itemWithText("Vor dem Beenden speichern?"));
+    app_->click(app_->itemWithText("Abbrechen"));
+    QTRY_VERIFY(!asks());
+    QVERIFY(stored() == before);
+    // As soon as it is possible, both are kept.
+    QFile::setPermissions(folder(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    restart();
+    QVERIFY(aside() == QByteArrayList{before});
+    QVERIFY(app_->session()->isModified());
+#else
+    QSKIP("Needs the rights of folders");
+#endif
+}
+
+void TestRestart::filesAsideAreLimited()
+{
+    kill();
+    const SessionStore store(folder());
+    const auto putAside = [&](const QByteArray &content) {
+        write(content);
+        return store.putAside();
+    };
+    const auto session = [](const char *pgn, bool unsaved) {
+        return withChecksum(QByteArray(R"({"version":1,"view":"load","flipped":true,"games":[{"pgn":")") + pgn + R"(","unsaved":)"
+                            + (unsaved ? "true" : "false") + "}]}");
+    };
+    const QByteArrayList precious{session("1. e4 *", true), "damaged", session("1. d4 *", true).chopped(3),
+                                  withChecksum(R"({"version":9,"games":[]})")};
+    for (const QByteArray &content : precious)
+        QVERIFY(!putAside(content).isEmpty());
+    for (int i = 1; i <= 12; ++i)
+        QVERIFY(!putAside(session(qPrintable(QStringLiteral("%1. h3 *").arg(i)), false)).isEmpty());
+    // Every one that may contain something unsaved stays, of the others only the last ones.
+    for (const QByteArray &content : precious)
+        QVERIFY(aside().contains(content));
+    QCOMPARE(aside().size(), precious.size() + 6);
+    QVERIFY(aside().contains(session("12. h3 *", false)) && !aside().contains(session("6. h3 *", false)));
+    // The same content once is enough, and its name is a new one.
+    const QStringList names = namesAside();
+    const QString name = putAside(precious[0]);
+    QVERIFY(!names.contains(name));
+    QCOMPARE(aside().count(precious[0]), 1);
 }
 
 // The user goes back to another app at once.

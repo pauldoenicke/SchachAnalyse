@@ -25,6 +25,10 @@ class SessionKeeper : public QObject
     // What restore() has brought back. The view is empty if there was nothing.
     Q_PROPERTY(QString restoredView READ restoredView CONSTANT FINAL)
     Q_PROPERTY(bool restoredFlipped READ isRestoredFlipped CONSTANT FINAL)
+    // Something could not be restored. Stays until the user has dismissed it, also over restarts.
+    Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged FINAL)
+    // Whether the games in question can be found at all
+    Q_PROPERTY(bool canOpenLost READ canOpenLost NOTIFY noticeChanged FINAL)
 
 public:
     // session has to live longer than this object.
@@ -38,12 +42,24 @@ public:
     QString restoredView() const { return view_; }
     bool isRestoredFlipped() const { return flipped_; }
 
+    QString notice() const;
+    bool canOpenLost() const { return !lostGames_.isEmpty(); }
+    // As PGN, for the loader
+    Q_INVOKABLE QString lostGames() const { return QString::fromUtf8(lostGames_); }
+    // The file stays aside in any case.
+    Q_INVOKABLE void dismissNotice();
+
     // What the window shows now
     Q_INVOKABLE void remember(const QString &view, bool flipped);
     // Stores everything at once. Returns false if something could get lost, for example because the disk is full.
     Q_INVOKABLE bool store();
 
+signals:
+    void noticeChanged();
+
 private:
+    // False as long as the file has something that nothing else has.
+    bool makeRoom();
     void storeSoon();
     void storeEnd();
 
@@ -51,6 +67,8 @@ private:
     std::optional<SessionStore> store_; // Empty unless restore() was called.
     QString view_;
     bool flipped_ = false;
+    bool hasLosses_ = false; // The file in its place is not completely restored.
+    QByteArray lostGames_;
     QString shownView_;
     bool shownFlipped_ = false;
     QByteArray stored_; // what the file contains

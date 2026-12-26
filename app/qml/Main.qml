@@ -761,6 +761,16 @@ ApplicationWindow {
         text: AnalysisSettings.notice
         onDismissed: AnalysisSettings.dismissNotice()
     }
+    // Only beside the board, so that it does not cover the choice of the games it opens.
+    MessageBox {
+        anchors { left: parent.left; right: parent.right; bottom: problem.visible ? problem.top : content.bottom; margins: 12 }
+        height: Math.min(implicitHeight, content.height * 0.6)
+        visible: text && root.view === "analysis" && !GameAnalysis.locked
+        text: SessionKeeper.notice
+        action: SessionKeeper.canOpenLost ? qsTr("Partien öffnen") : ""
+        onActed: GameLoader.loadText(SessionKeeper.lostGames())
+        onDismissed: SessionKeeper.dismissNotice()
+    }
     DropTarget {
         anchors.fill: parent
         enabled: !actions.blocked
