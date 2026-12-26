@@ -10,6 +10,8 @@
 
 #include <QCryptographicHash>
 #include <QFile>
+#include <QKeyEvent>
+#include <QPointingDevice>
 #include <QScopeGuard>
 
 #ifdef Q_OS_LINUX
@@ -67,7 +69,12 @@ private slots:
     void noticeWithoutAFileAside();
     void lostGamesCanBeOpenedLater();
     void lostGamesCanBeDeleted();
+    void doubleTapDeletesNothing();
+    void failedDeletionIsTold();
     void newNamesAreAnnouncedAgain();
+    void namesThatAreGoneAreForgotten();
+    void filesThatCannotBeReadNow();
+    void nothingUnreadIsTakenForACopy();
     void unreadableFilesCanOnlyBeDeleted();
     void lostGamesAreLockedDuringAGame();
     void entryForLostGamesFits_data();
@@ -761,6 +768,7 @@ namespace {
 
 const auto kOpenLost = QStringLiteral("Aufgehobene Partien öffnen");
 const auto kDeleteLost = QStringLiteral("Aufgehobene Partien löschen …");
+const auto kNoGameFound = QStringLiteral("Darin wurde keine Partie gefunden, wahrscheinlich ist die Datei beschädigt. Du kannst sie löschen.");
 
 } // namespace
 
@@ -819,6 +827,71 @@ void TestRestart::lostGamesCanBeDeleted()
     QTRY_VERIFY(!app_->itemWithText(kOpenLost) && !app_->itemWithText(kDeleteLost));
 }
 
+// The second tap can hit an answer that nobody has read yet.
+void TestRestart::doubleTapDeletesNothing()
+{
+    startWithLost(R"([{"pgn":"1. e4 *","unsaved":true}])");
+    QTRY_COMPARE(app_->window()->property("contentItem").value<QQuickItem *>()->opacity(), 1);
+    QStyleHints *hints = QGuiApplication::styleHints();
+    const auto restore = qScopeGuard([hints, usual = hints->mouseDoubleClickInterval()] { hints->setMouseDoubleClickInterval(usual); });
+    hints->setMouseDoubleClickInterval(1500);
+    QPointingDevice *finger = QTest::createTouchDevice();
+    for (const bool touches : {false, true}) {
+        press(kDeleteLost);
+        QQuickItem *answer = app_->itemWithText("Endgültig löschen");
+        QVERIFY(answer);
+        app_->window()->grabWindow();
+        const QPoint place = AppWindow::center(answer);
+        if (touches) {
+            QTest::touchEvent(app_->window(), finger).press(0, place);
+            QTest::touchEvent(app_->window(), finger).release(0, place);
+        } else {
+            QTest::mouseClick(app_->window(), Qt::LeftButton, {}, place);
+        }
+        QVERIFY(app_->itemWithText("Endgültig löschen"));
+        QCOMPARE(namesAside().size(), 1);
+        // A key that is still held from before is no answer either, a new one is.
+        const auto key = [this](QEvent::Type type, bool repeats) {
+            QKeyEvent event(type, Qt::Key_Space, {}, " ", repeats);
+            QCoreApplication::sendEvent(app_->window(), &event);
+        };
+        key(QEvent::KeyPress, true);
+        key(QEvent::KeyRelease, false);
+        QVERIFY(app_->itemWithText("Behalten"));
+        key(QEvent::KeyPress, false);
+        key(QEvent::KeyRelease, false);
+        QTRY_VERIFY(!app_->itemWithText("Behalten"));
+    }
+    hints->setMouseDoubleClickInterval(20);
+    press(kDeleteLost);
+    app_->click(app_->itemWithText("Endgültig löschen"));
+    QTRY_COMPARE(namesAside(), QStringList());
+}
+
+void TestRestart::failedDeletionIsTold()
+{
+#ifdef Q_OS_UNIX
+    startWithLost(R"([{"pgn":"1. e4 *","unsaved":true}])");
+    const QByteArrayList before = aside();
+    QVERIFY(QFile::setPermissions(folder(), QFile::ReadOwner | QFile::ExeOwner));
+    const auto restore = qScopeGuard([] { QFile::setPermissions(folder(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner); });
+    if (QFileInfo(folder()).isWritable())
+        QSKIP("An administrator may write everywhere.");
+    press(kDeleteLost);
+    app_->click(app_->itemWithText("Endgültig löschen"));
+    QTRY_VERIFY(app_->itemWithText("Die aufgehobenen Partien ließen sich nicht alle löschen. Versuche es später noch einmal."));
+    QVERIFY(aside() == before);
+    QVERIFY(app_->itemWithText(kOpenLost) && app_->itemWithText(kDeleteLost));
+    // The user knows about this file already.
+    QCOMPARE(notice(), "");
+    QFile::setPermissions(folder(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    restart();
+    QCOMPARE(notice(), "");
+#else
+    QSKIP("Needs the rights of folders");
+#endif
+}
+
 // After everything was deleted, the first name is used again.
 void TestRestart::newNamesAreAnnouncedAgain()
 {
@@ -832,13 +905,76 @@ void TestRestart::newNamesAreAnnouncedAgain()
     QVERIFY(!notice().isEmpty());
 }
 
+// The same content once more: putAside() has removed the first file itself.
+void TestRestart::namesThatAreGoneAreForgotten()
+{
+    const auto lose = [this](const char *pgn) {
+        kill();
+        write(withChecksum(QByteArray(R"({"version":2,"games":[{"pgn":")") + pgn + R"(","unsaved":true}]})"));
+        start();
+        QVERIFY(!notice().isEmpty());
+    };
+    lose("1. e4 *");
+    const QStringList first = namesAside();
+    app_->singleton<SessionKeeper>("SessionKeeper")->dismissNotice();
+    lose("1. e4 *");
+    QVERIFY(namesAside().size() == 1 && namesAside() != first);
+    QVERIFY(app_->singleton<SessionKeeper>("SessionKeeper")->deleteAside(namesAside()));
+    lose("1. d4 *");
+    QCOMPARE(namesAside(), first);
+}
+
+void TestRestart::filesThatCannotBeReadNow()
+{
+#ifdef Q_OS_UNIX
+    startWithLost(R"([{"pgn":"1. e4 *","unsaved":true}])");
+    const QString path = folder() + '/' + namesAside().constFirst();
+    QVERIFY(QFile::setPermissions(path, {}));
+    if (QFile(path).open(QIODevice::ReadOnly))
+        QSKIP("An administrator may read everything.");
+    app_->window()->setProperty("view", "analysis");
+    app_->window()->setProperty("view", "load");
+    QTRY_VERIFY(app_->itemWithText("Sie lassen sich gerade nicht lesen. Versuche es später noch einmal."));
+    QVERIFY(!app_->itemWithText(kNoGameFound) && !app_->itemWithText(kOpenLost) && !app_->itemWithText(kDeleteLost));
+    // The message does not call it damaged either.
+    QSettings().remove("session/dismissed");
+    restart();
+    QVERIFY(!notice().isEmpty() && !notice().contains("beschädigt"));
+    // Later, everything is there.
+    QVERIFY(QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner));
+    app_->window()->setProperty("view", "analysis");
+    app_->window()->setProperty("view", "load");
+    QTRY_VERIFY(app_->itemWithText(kOpenLost) && app_->itemWithText(kDeleteLost));
+#else
+    QSKIP("Needs the rights of files");
+#endif
+}
+
+void TestRestart::nothingUnreadIsTakenForACopy()
+{
+#ifdef Q_OS_UNIX
+    kill();
+    const SessionStore store(folder());
+    for (const char *content : {"one", "another"}) {
+        write(content);
+        QVERIFY(QFile::setPermissions(file(), {}));
+        if (QFile(file()).open(QIODevice::ReadOnly))
+            QSKIP("An administrator may read everything.");
+        QVERIFY(!store.putAside().isEmpty());
+    }
+    QCOMPARE(namesAside().size(), 2);
+#else
+    QSKIP("Needs the rights of files");
+#endif
+}
+
 void TestRestart::unreadableFilesCanOnlyBeDeleted()
 {
     for (const char *games : {"[]", R"([{"pgn":"1. e5 *"}])"}) {
         startWithLost(games);
         QTRY_VERIFY(app_->itemWithText(kDeleteLost));
         QVERIFY(!app_->itemWithText(kOpenLost));
-        QVERIFY(app_->itemWithText("Sie sind beschädigt und lassen sich nicht öffnen. Du kannst sie nur noch löschen."));
+        QVERIFY(app_->itemWithText(kNoGameFound));
     }
 }
 

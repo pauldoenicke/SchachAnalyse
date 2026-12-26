@@ -55,6 +55,8 @@ public:
     QStringList filesAside() const { return filesAside_; }
     // Every game of these files that the loader can show, as PGN. Empty if there is none.
     Q_INVOKABLE QString gamesIn(const QStringList &files) const;
+    // Whether each of them can be read now. If not, nobody knows what is in them.
+    Q_INVOKABLE bool canRead(const QStringList &files) const;
     // For good. Returns false if some are still there.
     Q_INVOKABLE bool deleteAside(const QStringList &files);
 
@@ -81,6 +83,7 @@ private:
     bool hasLosses_ = false; // The file in its place is not completely restored.
     bool isDismissed_ = false; // until the next start
     bool hasUnknownFiles_ = false;
+    bool hasUnreadFiles_ = false; // of the unknown ones, because they could not be read
     QStringList filesAside_;
     QStringList lostGames_; // of the ones that the user does not know about yet
     QString shownView_;

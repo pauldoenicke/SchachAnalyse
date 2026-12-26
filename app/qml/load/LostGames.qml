@@ -8,6 +8,8 @@ ColumnLayout {
 
     // Only read when somebody looks, because these files may be the reason why the app could not start.
     readonly property string games: visible ? SessionKeeper.gamesIn(SessionKeeper.filesAside) : ""
+    // Otherwise there may be games that nobody knows about, so nothing suggests to delete them.
+    readonly property bool readable: !visible || SessionKeeper.canRead(SessionKeeper.filesAside)
 
     signal deletionRequested
 
@@ -23,8 +25,10 @@ ColumnLayout {
         Accessible.name: text
     }
     HintText {
-        text: root.games ? qsTr("Sie ließen sich bei einem früheren Start nicht ganz wiederherstellen.")
-                         : qsTr("Sie sind beschädigt und lassen sich nicht öffnen. Du kannst sie nur noch löschen.")
+        text: root.games ? root.readable ? qsTr("Sie ließen sich bei einem früheren Start nicht ganz wiederherstellen.")
+                                         : qsTr("Einige lassen sich gerade nicht lesen. Versuche es später noch einmal.")
+            : root.readable ? qsTr("Darin wurde keine Partie gefunden, wahrscheinlich ist die Datei beschädigt. Du kannst sie löschen.")
+                            : qsTr("Sie lassen sich gerade nicht lesen. Versuche es später noch einmal.")
     }
     AppButton {
         Layout.fillWidth: true
@@ -34,6 +38,7 @@ ColumnLayout {
     }
     AppButton {
         Layout.fillWidth: true
+        visible: root.readable
         text: qsTr("Aufgehobene Partien löschen …")
         onClicked: root.deletionRequested()
     }
