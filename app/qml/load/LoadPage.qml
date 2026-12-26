@@ -20,6 +20,7 @@ Item {
     readonly property bool filterOpen: search.filterOpen
 
     signal back
+    signal lostDeletionRequested
 
     function focusInput() {
         showsResults = false;
@@ -159,6 +160,11 @@ Item {
             Layout.fillWidth: true
             text: qsTr("Beispielpartie laden")
             onClicked: GameLoader.loadExample()
+        }
+        LostGames {
+            Layout.fillWidth: true
+            Layout.topMargin: 10
+            onDeletionRequested: root.lostDeletionRequested()
         }
 
         AppText {

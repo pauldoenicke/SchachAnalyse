@@ -30,6 +30,8 @@ class SessionKeeper : public QObject
     Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged FINAL)
     // Whether the games in question can be found at all
     Q_PROPERTY(bool canOpenLost READ canOpenLost NOTIFY noticeChanged FINAL)
+    // All files that were put aside, also after the message about them was dismissed
+    Q_PROPERTY(QStringList filesAside READ filesAside NOTIFY noticeChanged FINAL)
 
 public:
     // session has to live longer than this object.
@@ -50,6 +52,14 @@ public:
     // The files stay aside in any case. If not even that was possible, the message only stays away until the next start.
     Q_INVOKABLE void dismissNotice();
 
+    QStringList filesAside() const { return filesAside_; }
+    // Every game of these files that the loader can show, as PGN. Empty if there is none.
+    Q_INVOKABLE QString gamesIn(const QStringList &files) const;
+    // Whether each of them can be read now. If not, nobody knows what is in them.
+    Q_INVOKABLE bool canRead(const QStringList &files) const;
+    // For good. Returns false if some are still there.
+    Q_INVOKABLE bool deleteAside(const QStringList &files);
+
     // What the window shows now
     Q_INVOKABLE void remember(const QString &view, bool flipped);
     // Stores everything at once. Returns false if something could get lost, for example because the disk is full.
@@ -61,7 +71,7 @@ signals:
 private:
     // False as long as the file has something that nothing else has.
     bool makeRoom();
-    // Which files are aside that the user does not know about yet
+    // Which files are aside, and which of them the user does not know about yet
     void lookAside();
     void storeSoon();
     void storeEnd();
@@ -73,7 +83,9 @@ private:
     bool hasLosses_ = false; // The file in its place is not completely restored.
     bool isDismissed_ = false; // until the next start
     bool hasUnknownFiles_ = false;
-    QStringList lostGames_;
+    bool hasUnreadFiles_ = false; // of the unknown ones, because they could not be read
+    QStringList filesAside_;
+    QStringList lostGames_; // of the ones that the user does not know about yet
     QString shownView_;
     bool shownFlipped_ = false;
     QByteArray stored_; // what the file contains

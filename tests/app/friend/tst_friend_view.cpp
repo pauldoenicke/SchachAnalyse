@@ -32,6 +32,8 @@ private slots:
 
     void everyStateInEverySize_data();
     void everyStateInEverySize();
+    void noticeWithHighLines_data();
+    void noticeWithHighLines();
     void playingArrangement_data();
     void playingArrangement();
     void rotationKeepsTheGame();
@@ -286,6 +288,40 @@ void TestFriendView::everyStateInEverySize()
         }
     }
     app.appearance()->setTextSize(100);
+}
+
+void TestFriendView::noticeWithHighLines_data()
+{
+    QTest::addColumn<QString>("state");
+    for (const char *state : {"offer", "away", "interrupted"})
+        QTest::newRow(state) << QString::fromLatin1(state);
+}
+
+// The lines of some fonts are higher than those of the ones here, for example with Segoe UI on Windows.
+void TestFriendView::noticeWithHighLines()
+{
+    QFETCH(QString, state);
+    FriendWindow &app = enter(state);
+    app.appearance()->setTextSize(200);
+    const auto restore = qScopeGuard([&app] { app.appearance()->setTextSize(100); });
+    for (const QSize size : {QSize(480, 640), QSize(981, 700), QSize(360, 800), QSize(375, 812), QSize(812, 375)}) {
+        app.resize(size);
+        QQuickItem *page = app.item("PlayPage");
+        for (QQuickItem *item : visibleItems(page)) {
+            if (item->inherits("QQuickText"))
+                item->setProperty("lineHeight", 1.3);
+        }
+        app.window()->grabWindow();
+        const QByteArray where = QByteArray::number(size.width()) + 'x' + QByteArray::number(size.height());
+        const QRectF area = AppWindow::area(page).adjusted(-1, -1, 1, 1);
+        QQuickItem *notice = app.item("GameNotice");
+        QVERIFY2(area.contains(AppWindow::area(notice)),
+                 where + ": " + QByteArray::number(AppWindow::area(notice).bottom() - AppWindow::area(page).bottom()));
+        for (QQuickItem *item : visibleItems(notice)) {
+            if (item->inherits("QQuickAbstractButton"))
+                QVERIFY2(area.contains(AppWindow::area(item)), where);
+        }
+    }
 }
 
 void TestFriendView::playingArrangement_data()

@@ -104,10 +104,14 @@ bool isIntact(const QByteArray &checked)
     return checked.size() <= kLargest && end >= 0 && checksumOf(contentOf(checked)) == QByteArrayView(checked).first(end);
 }
 
-QByteArray read(const QString &path)
+// Nothing if the file cannot be read now, which says nothing about what is in it
+std::optional<QByteArray> read(const QString &path)
 {
     QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? file.read(kLargest + 1) : QByteArray();
+    if (!file.open(QIODevice::ReadOnly))
+        return std::nullopt;
+    QByteArray content = file.read(kLargest + 1);
+    return file.error() == QFile::NoError ? std::optional(std::move(content)) : std::nullopt;
 }
 
 // Only if there is no doubt
@@ -158,7 +162,7 @@ RestoredSession SessionStore::load() const
 {
     if (!QFile::exists(file()))
         return {};
-    const QByteArray checked = read(file());
+    const QByteArray checked = read(file()).value_or(QByteArray());
     const QJsonObject object = QJsonDocument::fromJson(isIntact(checked) ? contentOf(checked) : QByteArray()).object();
     if (object[u"version"].toInt() != kVersion || !object[u"games"].isArray())
         return {.session = {}, .isWhole = false};
@@ -225,13 +229,15 @@ QString SessionStore::putAside() const
         return {};
     confirmStart();
 
-    const QByteArray content = read(folder.filePath(name));
+    const std::optional<QByteArray> content = read(folder.filePath(name));
     QStringList saved;
     for (const QString &other : before) {
-        const QByteArray old = read(folder.filePath(other));
-        if (old == content && old.size() <= kLargest)
+        const std::optional<QByteArray> old = read(folder.filePath(other));
+        if (!old)
+            continue;
+        if (old == content && old->size() <= kLargest)
             QFile::remove(folder.filePath(other)); // The new one is the same.
-        else if (hasNothingUnsaved(old))
+        else if (hasNothingUnsaved(*old))
             saved << other;
     }
     for (qsizetype i = 0; i < saved.size() - kMostAside; ++i)
@@ -239,15 +245,22 @@ QString SessionStore::putAside() const
     return name;
 }
 
-QStringList SessionStore::gamesAside(const QString &name) const
+std::optional<QStringList> SessionStore::gamesAside(const QString &name) const
 {
     // Also from a damaged file or one of a newer version. Whoever loads the text sees what is in it.
-    const QByteArray checked = filesAside().contains(name) ? read(QDir(folder_).filePath(name)) : QByteArray();
-    const QJsonArray games = QJsonDocument::fromJson(contentOf(checked)).object()[u"games"].toArray();
+    const std::optional<QByteArray> checked = filesAside().contains(name) ? read(QDir(folder_).filePath(name)) : QByteArray();
+    if (!checked)
+        return std::nullopt;
+    const QJsonArray games = QJsonDocument::fromJson(contentOf(*checked)).object()[u"games"].toArray();
     QStringList found;
     for (const auto &game : games) {
         if (const QString pgn = game[u"pgn"].toString().trimmed(); !pgn.isEmpty())
             found << pgn;
     }
     return found;
+}
+
+bool SessionStore::deleteAside(const QString &name) const
+{
+    return !filesAside().contains(name) || QFile::remove(QDir(folder_).filePath(name));
 }

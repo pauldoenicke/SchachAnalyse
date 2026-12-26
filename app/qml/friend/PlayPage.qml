@@ -27,13 +27,14 @@ GridLayout {
 
         AppText {
             Layout.fillWidth: true
-            Layout.minimumHeight: root.compact ? Theme.touchSize : 0
+            // Exactly as high as smallestHeight expects, however high the lines of the font are
+            Layout.preferredHeight: root.compact ? Theme.touchSize : implicitHeight
             text: FriendGame.ownTurn ? qsTr("Du bist am Zug") : qsTr("%1 ist am Zug").arg(FriendGame.friendName)
             font.pixelSize: Theme.px(17)
             font.weight: Font.ExtraBold
             verticalAlignment: Text.AlignVCenter
             wrapMode: root.compact ? Text.NoWrap : Text.Wrap
-            fontSizeMode: root.compact ? Text.HorizontalFit : Text.FixedSize
+            fontSizeMode: root.compact ? Text.Fit : Text.FixedSize
             minimumPixelSize: 11
             elide: root.compact ? Text.ElideRight : Text.ElideNone
             Accessible.role: Accessible.AlertMessage

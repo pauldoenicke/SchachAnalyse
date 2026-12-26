@@ -48,7 +48,10 @@ public:
     QString putAside() const;
     QStringList filesAside() const; // Oldest first
     // Every game of such a file that can be found in it, as PGN for the user to load. May be empty.
-    QStringList gamesAside(const QString &name) const;
+    // Nothing if the file cannot be read now.
+    std::optional<QStringList> gamesAside(const QString &name) const;
+    // For good. Returns false if the file is still there.
+    bool deleteAside(const QString &name) const;
 
 private:
     QString file() const;

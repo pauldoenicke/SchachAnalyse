@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "game/session_keeper.h"
 
+#include "core/notation/pgn_reader.h"
 #include "game/game_session.h"
 
 #include <QGuiApplication>
 #include <QSettings>
 #include <QStandardPaths>
 
+#include <algorithm>
 #include <chrono>
 #include <utility>
 
@@ -119,12 +121,16 @@ void SessionKeeper::lookAside()
 {
     const QStringList dismissed = QSettings().value(kDismissedKey).toStringList();
     hasUnknownFiles_ = false;
+    hasUnreadFiles_ = false;
     lostGames_.clear();
-    for (const QString &name : store_->filesAside()) {
+    filesAside_ = store_->filesAside();
+    for (const QString &name : std::as_const(filesAside_)) {
         if (dismissed.contains(name))
             continue;
         hasUnknownFiles_ = true;
-        lostGames_ << store_->gamesAside(name);
+        const std::optional<QStringList> games = store_->gamesAside(name);
+        hasUnreadFiles_ = hasUnreadFiles_ || !games;
+        lostGames_ << games.value_or(QStringList());
     }
     lostGames_.removeDuplicates();
     emit noticeChanged();
@@ -136,6 +142,8 @@ QString SessionKeeper::notice() const
         return {};
     if (hasLosses_)
         return tr("Deine letzten Partien ließen sich nicht ganz wiederherstellen. Solange die App nichts speichern kann, bleibt die alte Datei, wie sie ist. Schaffe freien Speicher.");
+    if (!canOpenLost() && hasUnreadFiles_)
+        return tr("Deine letzten Partien ließen sich nicht wiederherstellen, weil die Datei gerade nicht lesbar ist. Sie bleibt aufgehoben.");
     return canOpenLost() ? tr("Deine letzten Partien ließen sich nicht ganz wiederherstellen. Sie sind aufgehoben, und du kannst versuchen, sie zu öffnen.")
                          : tr("Deine letzten Partien ließen sich nicht wiederherstellen, weil die Datei beschädigt ist. Sie bleibt aufgehoben.");
 }
@@ -147,6 +155,44 @@ void SessionKeeper::dismissNotice()
     if (store_ && !hasLosses_)
         QSettings().setValue(kDismissedKey, store_->filesAside());
     emit noticeChanged();
+}
+
+QString SessionKeeper::gamesIn(const QStringList &files) const
+{
+    QStringList games;
+    for (const QString &name : files)
+        games << store_->gamesAside(name).value_or(QStringList());
+    games.removeDuplicates();
+    games.removeIf([](const QString &pgn) { return core::readPgn(pgn.toStdString()).games.empty(); });
+    return games.join(QStringLiteral("\n\n"));
+}
+
+bool SessionKeeper::canRead(const QStringList &files) const
+{
+    return std::ranges::all_of(files, [this](const QString &name) { return store_->gamesAside(name).has_value(); });
+}
+
+bool SessionKeeper::deleteAside(const QStringList &files)
+{
+    if (!store_)
+        return files.isEmpty();
+    // The next file that is put aside may get one of these names again, and then needs its message.
+    QSettings settings;
+    const QStringList dismissed = settings.value(kDismissedKey).toStringList();
+    const auto keepNames = [&](const QStringList &without) {
+        QStringList kept = store_->filesAside();
+        kept.removeIf([&](const QString &name) { return !dismissed.contains(name) || without.contains(name); });
+        settings.setValue(kDismissedKey, kept);
+        settings.sync();
+    };
+    keepNames(files); // Before, in case the app ends in between
+    bool isGone = true;
+    for (const QString &name : files)
+        isGone = store_->deleteAside(name) && isGone;
+    if (!isGone)
+        keepNames({}); // The user knows about those that are still there.
+    lookAside();
+    return isGone;
 }
 
 bool SessionKeeper::store()
