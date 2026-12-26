@@ -607,8 +607,16 @@ void TestRestart::quittingAsksIfStoringFails()
 void TestRestart::oldMarksDoNotLockAPhone()
 {
     kill();
-    RunningGame mark; // held by this process, which is another one than the app
-    QVERIFY(mark.setRunning(true));
+    // Left behind: nobody has the file open any more, but it names a process that is there, this one.
+    const QDir marks(RunningGame::defaultFolder());
+    RunningGame running;
+    QVERIFY(running.setRunning(true));
+    const QStringList names = marks.entryList({"*.lock"}, QDir::Files);
+    QCOMPARE(names.size(), 1);
+    QVERIFY(QFile::copy(marks.filePath(names.constFirst()), marks.filePath("old.lock")));
+    running.setRunning(false);
+    QCOMPARE(marks.entryList({"*.lock"}, QDir::Files), QStringList{"old.lock"});
+    QVERIFY(RunningGame::exists());
     start();
     QVERIFY(!app_->singleton<GameAnalysis>("GameAnalysis")->isLocked());
 }
