@@ -293,9 +293,10 @@ One thing still assumes that the host runs in the app of the creator: after a re
 | "Open with", "Share" | `GameLoader` refuses it like every other way |
 | Same seat on another device | `OpenedElsewhere`: the lock stays, the seat can only be brought back |
 
+- **No game without a stored seat:** `FriendGame` tries out whether there is space before a room is opened or joined, and otherwise says what to do. If the seat cannot be stored when the game begins, it ends before the first move. Later, the game goes on, and every change tries again.
 - **Order:** The lock file comes before the stored access and goes after it. So a stored access without a lock file always means a crash, and nothing becomes free in between. A damaged one is deleted.
 - **Stored access:** the file `friend-game.json` in the data folder of the app. Only the user can read it, and it is deleted as soon as the game is over. It never appears in a log. In the browser it is part of the settings of the page, and two tabs do not know about each other.
-- **Fair play checks** get the state of the lock, and from `ForegroundWatch` how often and how long the app was not in front. That is everything they learn about the app.
+- **Fair play checks** get the state of the lock, and from `ForegroundWatch` how often and how long the app was not in front. That is everything they learn about the app. The time that the device is asleep does not count (`TimeSource::awake()`).
 
 ### Chess logic
 

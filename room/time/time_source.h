@@ -28,6 +28,8 @@ public:
     virtual ~TimeSource() = default;
     // Never goes back and does not depend on the clock that the user can set. Only differences have a meaning.
     virtual milliseconds now() const = 0;
+    // The same, but without the time that the device was asleep, as far as the system can tell.
+    virtual milliseconds awake() const { return now(); }
     virtual std::unique_ptr<Alarm> createAlarm(std::function<void()> action) = 0;
     // The app was stopped for a while and runs again, for example because the user has opened it. Alarms whose time has
     // passed act as soon as possible. Without this call they come later, because the system stops timers as well.

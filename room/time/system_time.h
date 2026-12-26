@@ -15,6 +15,7 @@ class SystemTime : public TimeSource
 {
 public:
     milliseconds now() const override;
+    milliseconds awake() const override;
     std::unique_ptr<Alarm> createAlarm(std::function<void()> action) override;
     void wakeUp() override;
 

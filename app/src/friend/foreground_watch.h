@@ -6,6 +6,7 @@
 #include <QObject>
 
 // How often and how long the app was not in front. That is all the fair play checks get to know, apart from the lock.
+// The sleep of the device does not count, a closed laptop helps nobody.
 class ForegroundWatch : public QObject
 {
     Q_OBJECT

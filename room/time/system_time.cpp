@@ -46,20 +46,35 @@ private:
     std::optional<milliseconds> m_at;
 };
 
+#if defined(Q_OS_LINUX) || defined(Q_OS_DARWIN)
+static milliseconds read(clockid_t clock)
+{
+    timespec time{};
+    clock_gettime(clock, &time);
+    return std::chrono::duration_cast<milliseconds>(std::chrono::seconds(time.tv_sec) + std::chrono::nanoseconds(time.tv_nsec));
+}
+#endif
+
 milliseconds SystemTime::now() const
 {
     // The usual clock for differences stands still during sleep on Linux and Android, and on macOS and iOS.
 #if defined(Q_OS_LINUX)
-    constexpr clockid_t clock = CLOCK_BOOTTIME;
+    return read(CLOCK_BOOTTIME);
 #elif defined(Q_OS_DARWIN)
-    constexpr clockid_t clock = CLOCK_MONOTONIC;
-#endif
-#if defined(Q_OS_LINUX) || defined(Q_OS_DARWIN)
-    timespec time{};
-    clock_gettime(clock, &time);
-    return std::chrono::duration_cast<milliseconds>(std::chrono::seconds(time.tv_sec) + std::chrono::nanoseconds(time.tv_nsec));
+    return read(CLOCK_MONOTONIC);
 #else
     return std::chrono::duration_cast<milliseconds>(std::chrono::steady_clock::now().time_since_epoch());
+#endif
+}
+
+milliseconds SystemTime::awake() const
+{
+#if defined(Q_OS_LINUX)
+    return read(CLOCK_MONOTONIC);
+#elif defined(Q_OS_DARWIN)
+    return read(CLOCK_UPTIME_RAW);
+#else
+    return now(); // Windows has no such clock in the standard library.
 #endif
 }
 

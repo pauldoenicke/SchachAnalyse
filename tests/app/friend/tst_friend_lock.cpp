@@ -5,6 +5,7 @@
 
 #include "analysis/move_preview.h"
 #include "coach/best_move.h"
+#include "friend/foreground_watch.h"
 #include "game/session_keeper.h"
 #include "load/incoming_games.h"
 #include "load/recent_games.h"
@@ -99,6 +100,7 @@ private slots:
     void seatIsPrivateAndTemporary();
     void openedElsewhere();
     void backgroundIsReported();
+    void sleepIsNoTimeInBackground();
     void switchedOffChecksStillLock();
 
 private:
@@ -931,6 +933,23 @@ void TestFriendLock::backgroundIsReported()
     for (const QString &line : expected)
         QVERIFY(ben().shows(line));
     QVERIFY(ben().shows("Das ist den Apps aufgefallen. Dafür gibt es viele harmlose Gründe, zum Beispiel einen Anruf oder eine langsame Verbindung."));
+}
+
+// Whoever closes the laptop has not looked anything up on it.
+void TestFriendLock::sleepIsNoTimeInBackground()
+{
+    SimulatedTime time;
+    ForegroundWatch watch(time);
+    emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+    const room::milliseconds before = watch.timeInBackground();
+    emit qGuiApp->applicationStateChanged(Qt::ApplicationInactive);
+    time.advance(3s);
+    time.sleep(1h);
+    time.advance(2s);
+    QCOMPARE(watch.timeInBackground() - before, 5s);
+    emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+    time.advance(1min);
+    QCOMPARE(watch.timeInBackground() - before, 5s);
 }
 
 void TestFriendLock::switchedOffChecksStillLock()
