@@ -5,6 +5,7 @@
 #include "game/game_session.h"
 #include "load/file_content.h"
 #include "load/pgn_file_name.h"
+#include "load/received_file_name.h"
 
 #include <QClipboard>
 #include <QDir>
@@ -39,6 +40,9 @@ GameSaver *GameSaver::create(QQmlEngine *engine, QJSEngine *)
 
 QString GameSaver::suggestedFileName() const
 {
+    const QString &received = session_->file().name;
+    if (received.endsWith(QStringLiteral(".pgn"), Qt::CaseInsensitive))
+        return received;
     return pgnFileName(session_->white().name + QStringLiteral(" - ") + session_->black().name);
 }
 
@@ -83,8 +87,8 @@ QString GameSaver::save(const QUrl &url) const
     if (saved) {
         if (url.isLocalFile())
             session_->markSavedTo({url, fingerprintOf(QByteArray::fromStdString(text))});
-        else
-            session_->markSaved();
+        else // The address cannot be used again later.
+            session_->markSavedTo({.name = receivedFileName(QFileInfo(url.toString()).fileName())});
     }
     return saved ? QString() : tr("Die Datei lässt sich nicht speichern. Prüfe den freien Speicher oder wähle einen anderen Ordner.");
 }

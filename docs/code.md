@@ -11,12 +11,16 @@
 | `src/game/move_path.*` | `MovePath`: way from a position of the game along a line, to show or play it |
 | `src/game/move_text.*` | Moves with German piece letters, comments without embedded commands |
 | `src/game/game_file.h` | `GameFile`: the file of a game, its fingerprint and why it must not be replaced |
+| `src/game/kept_game.h` | `KeptGame`: a game with everything that has to come back after a restart |
+| `src/game/session_keeper.*` | `SessionKeeper`: stores the games, the place and the view on phones and brings them back at every start |
+| `src/game/session_store.*` | `SessionStore`: the file for that, its checks, and the number of failed starts |
 | `src/game/running_game.*` | `RunningGame`: lets all windows know that one of them plays against a friend |
 | `src/friend/friend_game.*` | `FriendGame`: a game against a friend for the user interface, from the lobby to the end |
 | `src/friend/friend_game_archive.*` | `FriendGameArchive`: writes finished games into files if the user wants that, and stores the answer |
 | `src/friend/friend_game_lock.*` | `FriendGameLock`: locks the app during such a game in any window, and allows a room in one window only |
 | `src/friend/room_way.h`, `src/friend/room_step.h` | Interface `RoomWay`: how a player gets into a room, and the steps to show. `RoomWays` makes them |
 | `src/friend/direct/` | The only `RoomWay` so far: `DirectHost` and `DirectGuest` with texts and WebRTC, `directRooms()` puts them together, `StunSetting`, texts for all problems |
+| `src/friend/direct/local_network.*` | Asks for the permission that Android needs for devices in the same network |
 | `src/friend/stored_seat.*` | `SeatStore`: the way back into a running game, on disk during the game |
 | `src/friend/foreground_watch.*` | `ForegroundWatch`: how often and how long the app was not in front |
 | `src/friend/live_clock.*` | Running clock as the board shows it |
@@ -57,7 +61,11 @@
 | `src/load/save_obstacle.*` | Why saving must not replace a file |
 | `src/load/pgn_file_name.*` | Name of a PGN file without characters that some system does not accept |
 | `src/load/recent_games.*` | `RecentGames`: what was opened last, for the menu |
-| `src/load/file_open_listener.*` | `FileOpenListener`: files that macOS hands to the running app |
+| `src/load/file_open_listener.*` | `FileOpenListener`: files that macOS and iOS hand to the running app. Deletes the copies of iOS |
+| `src/load/incoming_games.*` | `IncomingGames`: decides about what other apps on Android hand over |
+| `src/load/android_intents.*` | Connects it with the Java part in `packaging/android/src/`. Only built for Android |
+| `src/load/received_file_name.*` | Name of a file as another app states it, without anything dangerous or invisible |
+| `src/navigation/edge_swipe.*` | `EdgeSwipe`: the swipe from the left edge on the iPhone |
 | `src/load/text_encoding.*` | Reads UTF-8, UTF-16 and Windows-1252 |
 | `src/load/game_choice_model.*` | `GameChoiceModel`: the games of a file with more than one |
 | `src/load/problem_text.*` | Explains the errors of the chess logic in German |
@@ -71,6 +79,7 @@
 | `src/search/filter_draft.*` | `FilterDraft`: the filter while it is being changed, and its description |
 | `src/search/game_text.*` | Outcome, time control, accuracy and dates in words |
 | `src/search/recent_players.*` | The names searched last |
+| `src/settings/activity_background.*` | Gives the background of the activity of Android the color of the window. Only built for Android |
 | `src/settings/appearance.*` | `Appearance`: theme, mode, colors, pieces, text size |
 | `src/settings/theme_catalog.*` | All themes. A new theme is one more entry |
 | `src/settings/app_theme.*` | `AppTheme`, `ThemeSurfaces` and the colors calculated from them |
@@ -111,6 +120,14 @@ session->setGame(game, file); // core::Game, shows its start, asks first if unsa
 | `GameLoader::gameShown(side)` | Turns the board to the side of the player whose game was opened |
 | `GameLoader::refused(reason)` | Shows why nothing is loaded during a game against a friend |
 
+A file without an address on this device, for example from another app on a phone, comes with its name and content:
+
+```cpp
+const int number = loader->awaitFile(); // 0 if nothing can be loaded now. Shows that the file is being read
+loader->finishFile(number, name, content); // later. Ignored if the user has stopped it or loaded something else
+loader->loadContent(name, content); // the same without a pause
+```
+
 A new command needs a property in `Commands.qml` with text and `keys`, and an entry in `AppMenuBar.qml`. Set `available` if only some platforms have it:
 
 ```qml
@@ -124,7 +141,7 @@ readonly property Command saveAs: Command {
 }
 ```
 
-`loadWindow(engine, sources, engines, rooms)` accepts other servers for Chess.com, another engine and another way to connect with a friend. The tests use that to talk to a local server and to `tests/engine/test_engine.cpp`.
+`loadWindow(engine, sources, engines, rooms, isPhone)` accepts other servers for Chess.com, another engine and another way to connect with a friend, and behaves like on a phone if asked to. The tests use that to talk to a local server and to `tests/engine/test_engine.cpp`.
 
 Game against a friend in QML:
 
@@ -248,6 +265,7 @@ If a move in the main line cannot be read, `readPgn()` leaves out the game. In a
 | `uci/uci_channel.h` | Connection used by `UciEngine`: `uci/process_channel.*` or `web/worker_channel.*` |
 | `uci/uci_parser.*`, `uci/line_splitter.*` | Read the output of the engine |
 | `uci/stockfish_path.*` | Location of the bundled program |
+| `uci/memory_pages.*` | Whether a program fits the memory pages of the device |
 | `uci/installed_engines.*` | Location of the versions that the user has added |
 | `update/engine_updater.*` | `EngineUpdater`: looks for releases, installs and removes versions, one thing at a time |
 | `update/update_settings.h` | Servers and limits, replaced by the tests |
@@ -452,6 +470,9 @@ After a loss, `invitationReady` comes again with a new text. It is only needed i
 | `app/tst_window.cpp` | Every view and dialog loads without QML errors, shortcuts, going back, window placement |
 | `app/tst_board.cpp` | Moves by click, drag, touch and keyboard, castling, promotion, illegal moves, drawings |
 | `app/tst_moves.cpp` | Move list with variations, navigation, players, clocks and captured pieces |
+| `app/tst_back.cpp` | Every page, question and mode closes on its own and in the right order, by gesture, swipe and button. The swipe against drags on the board and the graph, scrolling and buttons |
+| `app/tst_incoming.cpp` | What other apps hand over: every kind of intent, hostile ones, slow files, names, the lock, the inbox of iOS |
+| `app/tst_restart.cpp` | Games, place and view after the system has closed the app. Damaged files, repeated crashes, quitting without a question |
 | `app/tst_load.cpp` | Loading and saving, damaged PGN and FEN, several games, clipboard, drag and drop |
 | `app/tst_appearance.cpp` | Colors, stored settings, import of pieces |
 | `app/tst_old_name_takeover.cpp` | Data of the former name: complete takeover, second start, nothing old, new data already there, abort at every step, failures and later attempts, a second window, addresses inside the settings, game running in the old app |
@@ -467,6 +488,7 @@ After a loss, `invitationReady` comes again with a new text. It is only needed i
 | `app/friend/tst_friend_view.cpp` | Every page in every window size with normal, large and wide text, keyboard, settings of the connection |
 | `app/friend/tst_presentation.cpp` | Presentation between two real windows: after a game and of a loaded game, roles, hand over, take over, looking around, drawings, shared analysis, background, interruptions, refusals during a game, the bar in all views and window sizes, rematch, unsaved and other games, a flood of views, absence of the friend |
 | `app/friend/tst_friend_text.cpp` | A sentence for every problem and every end that `room/` and `connections/` can report |
+| `app/tst_edges.cpp` | Phones: nothing to read or touch lies below the camera or the bars of the system, colors reach the edges |
 | `app/tst_layout.cpp` | Arrangement in all important window sizes, large text, rotation, safe areas |
 | `app/screenshots.cpp`, `app/search_screenshots.cpp`, `app/analysis_screenshots.cpp`, `app/coach_screenshots.cpp`, `app/friend/friend_screenshots.cpp`, `app/friend/presentation_screenshots.cpp` | Not a test: pictures for people, see [Building](building.md#desktop) |
 | `app/analysis/tst_game_analysis.cpp` | Course of the analysis with `engine/test_engine.cpp`: pause, crash, new game, lock, cache, use in QML |
@@ -507,7 +529,7 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `room/access/`, `room/time/`, `room/protocol/` | Secrets and nicknames, real alarm, every message and refused ones |
 | `room/host/tst_joining.cpp` | Greeting, wrong secrets, third player, other versions, nonsense, limits, free seats |
 | `room/tst_playing.cpp` | Two whole games between two apps, moves and time at the same moment, offers, rematch, leaving |
-| `room/tst_interruptions.cpp` | Lost and frozen connections in every state, restarts, sleep, absence, and the lock in all of them |
+| `room/tst_interruptions.cpp` | Lost and frozen connections in every state, restarts, sleep of both sides, absence, and the lock in all of them |
 | `room/presentation/tst_presentation.cpp` | Presentation between two participants: not during the game, roles, hand over, take over at the same moment, looking around, views in order, analysis only from its source, pause, interruptions, end, presentation rooms, dishonest hosts |
 | `room/presentation/tst_presentation_format.cpp` | Every new message, limits of views, evaluations and presented games, and refused ones |
 | `room/participant/tst_dishonest_host.cpp` | Everything a changed host could claim |
@@ -523,7 +545,9 @@ C++ tests use Qt Test and run through CTest. The window test needs no screen, be
 | `connections/webrtc/tst_broken_handshake.cpp` | A guest that disappears during the handshake and comes back. Also only on Linux |
 | `connections/webrtc/browser_link_test.mjs` | `browser_link.js` with an invented WebRTC in Node.js. Left out if Node.js is missing |
 | `connections/webrtc/tst_room.cpp` | A whole game with `RoomHost`, two participants and texts, a game that goes on after a loss, and an invitation of a stranger in between |
+| `connections/webrtc/tst_sleep.cpp` | A game over a real link whose other app is stopped, as a whole process or only its event loop. `SLEEP_SECONDS=120` in the environment waits as long as people do. Not on Windows |
 | `connections/webrtc/tst_session_description.cpp`, `connections/local/` | Session descriptions, choice of the addresses, connection within the app |
+| `packaging/tst_phone_manifests.cpp` | `AndroidManifest.xml` and `Info.plist.in`: well-formed, everything that Qt needs, file types, permissions |
 | `cmake/tst_download_pinned.cmake` | Pinned downloads: success after failures, permanent failure, wrong checksum, a file that is already there |
 | `scripts/next-version-test.sh` | Calculation of the next version in temporary Git repositories |
 

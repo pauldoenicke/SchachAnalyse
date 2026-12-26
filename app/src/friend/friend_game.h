@@ -149,7 +149,8 @@ public:
     static FriendGame *create(QQmlEngine *engine, QJSEngine *);
 
     // Call it once before anything else. The app is locked afterwards if a game was running when it was closed.
-    void start(RoomWays ways);
+    // isAlone: no other window can be open, so whatever says that one plays is left over from the past.
+    void start(RoomWays ways, bool isAlone = false);
 
     State state() const;
     bool isPlaying() const { return lock_ && lock_->isPlaying(); }
@@ -267,7 +268,11 @@ private:
     };
 
     void resume();
-    bool begin(std::unique_ptr<RoomWay> way, bool isHost);
+    // The app is in front again after the system had stopped it.
+    void wakeUp();
+    // Opens the way unless something speaks against it. Then nothing changes, and problem_ tells why.
+    bool begin(std::unique_ptr<RoomWay> way, bool isHost, bool storesSeat);
+    void useWay(std::unique_ptr<RoomWay> way, bool isHost);
     void enterAnotherRoom(const QString &text);
     // Asks once whether the app keeps the games. Returns true if it has to wait for the answer.
     bool asksFirst(std::function<void()> next);
@@ -275,6 +280,9 @@ private:
     void useSecret(const QByteArray &secret);
     void update();
     void sendResignation();
+    // Without a stored seat, the app would not be locked any more after a crash.
+    QString seatProblem() const;
+    void giveUpUnstoredGame();
     void handleEnd();
     void keepGame();
     // The user has saved the game that is on the board, wherever that was.
@@ -305,6 +313,7 @@ private:
     RoomWays ways_;
     std::unique_ptr<FriendGameLock> lock_;
     std::unique_ptr<ForegroundWatch> foreground_;
+    bool wasStopped_ = false; // since the app was in front
 
     // Every way has to live longer than its participant.
     std::vector<std::unique_ptr<RoomWay>> closing_;

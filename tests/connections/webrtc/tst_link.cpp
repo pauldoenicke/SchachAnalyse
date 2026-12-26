@@ -5,6 +5,7 @@
 #include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QTest>
+#include <QThread>
 #include <QUdpSocket>
 
 using namespace connections;
@@ -91,6 +92,38 @@ private slots:
         QVERIFY(End(Side::Host).describe().fingerprint != own.fingerprint);
     }
 
+    void wakesUpWhileDescribing_data()
+    {
+        QTest::addColumn<bool>("isHost");
+        QTest::newRow("host") << true;
+        QTest::newRow("guest") << false;
+    }
+
+    // Whoever creates a room switches to the messenger at once.
+    void wakesUpWhileDescribing()
+    {
+        QFETCH(bool, isHost);
+        End host(Side::Host);
+        WebRtcSettings settings = localSettings();
+        settings.gathering = 300ms;
+        const std::unique_ptr<Link> link = createWebRtcLink(isHost ? Side::Host : Side::Guest, settings);
+        if (!isHost)
+            link->setRemote(host.describe());
+        QSignalSpy described(link.get(), &Link::described);
+        QSignalSpy failed(link.get(), &Link::failed);
+        link->start();
+        QThread::sleep(400ms); // The app is stopped for longer than the gathering may take.
+        link->wakeUp();
+        QTRY_VERIFY_WITH_TIMEOUT(!described.isEmpty() || !failed.isEmpty(), 10s);
+        QCOMPARE(failed.size(), 0);
+        QVERIFY(isValid(described[0][0].value<PeerDescription>()));
+        // The description that is out stays valid, and there is no second one.
+        link->wakeUp();
+        QTest::qWait(600);
+        QCOMPARE(described.size(), 1);
+        QCOMPARE(failed.size(), 0);
+    }
+
     void occupiedPortIsReplaced()
     {
         WebRtcSettings settings = localSettings();
@@ -158,6 +191,31 @@ private slots:
             pair.guest.link->send("again");
             QTRY_COMPARE_WITH_TIMEOUT(pair.host.received, QByteArrayList{"again"}, 10s);
         }
+    }
+
+    // As if the sockets were gone: the search begins again, and the descriptions stay valid.
+    void searchBeginsAgainAfterSleep()
+    {
+        Pair pair;
+        pair.host.describe();
+        pair.host.link->wakeUp();
+        const PeerDescription host = *pair.host.description;
+        pair.guest.link->setRemote(host);
+        const PeerDescription guest = pair.guest.describe();
+        pair.guest.link->wakeUp();
+        pair.host.link->setRemote(guest);
+        pair.host.link->wakeUp();
+        QTRY_VERIFY_WITH_TIMEOUT(pair.host.opened == 1 && pair.guest.opened == 1, 30s);
+        QCOMPARE(pair.host.descriptions, 1);
+        // An open connection stays, and a closed link stays closed.
+        pair.host.link->wakeUp();
+        pair.guest.link->send("still there");
+        QTRY_COMPARE_WITH_TIMEOUT(pair.host.received, QByteArrayList{"still there"}, 10s);
+        pair.guest.link->close();
+        pair.guest.link->wakeUp();
+        QTRY_COMPARE_WITH_TIMEOUT(pair.host.closed, 1, 20s);
+        QTest::qWait(400);
+        QCOMPARE(pair.guest.opened, 1);
     }
 
     void newDescriptionReplacesTheOldOne()

@@ -31,6 +31,8 @@ class GameAnalysis : public QObject
     Q_PROPERTY(State state READ state NOTIFY stateChanged FINAL)
     // German explanation, only for Failed and for the position on the board
     Q_PROPERTY(QString errorText READ errorText NOTIFY stateChanged FINAL)
+    // False once it is certain that this device cannot run the engine. Then errorText says so for every game.
+    Q_PROPERTY(bool possible READ isPossible NOTIFY stateChanged FINAL)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
     Q_PROPERTY(int positionCount READ positionCount NOTIFY progressChanged FINAL)
     Q_PROPERTY(int evaluatedCount READ evaluatedCount NOTIFY progressChanged FINAL)
@@ -68,7 +70,8 @@ public:
     static GameAnalysis *create(QQmlEngine *engine, QJSEngine *);
 
     State state() const { return state_; }
-    QString errorText() const { return errorText_; }
+    QString errorText() const;
+    bool isPossible() const { return possible_ || sharedGame_; }
     double progress() const { return static_cast<double>(evaluatedCount()) / positionCount(); }
     int positionCount() const { return moves_.rowCount(); }
     int evaluatedCount() const { return moves_.evaluatedCount(); }
@@ -174,6 +177,7 @@ private:
     const core::Game::Node *shownStart_ = nullptr; // tells games apart
     State state_ = Idle;
     QString errorText_;
+    bool possible_ = true;
     Level level_ = Normal;
     // What the results come from
     Level usedLevel_ = Normal;

@@ -33,7 +33,7 @@ ColumnLayout {
     }
     AppButton {
         Layout.fillWidth: true
-        visible: root.failed
+        visible: root.failed && GameAnalysis.possible
         text: qsTr("Erneut versuchen")
         onClicked: GameAnalysis.retry()
     }

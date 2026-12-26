@@ -35,6 +35,7 @@ struct EngineError {
     enum class Code {
         ProgramMissing,
         ProgramNotStartable,
+        NotForThisDevice, // Its memory pages are larger than the program supports. Trying again is of no use.
         NotResponding,
         Crashed,
         NotRunning,

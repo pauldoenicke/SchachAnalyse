@@ -27,7 +27,9 @@ public:
     void setRemote(const PeerDescription &description) override { remote = description; }
     void send(const QByteArray &message) override { sent.append(message); }
     void close() override { isRunning = false; }
+    void wakeUp() override { ++wakeUps; }
 
+    int wakeUps = 0;
     int starts = 0;
     bool isRunning = false;
     std::optional<PeerDescription> remote;
@@ -202,6 +204,36 @@ private slots:
         QVERIFY(room.host.link->isRunning);
     }
 
+    // The room gives up a connection after a long silence, for example of an app that was asleep, although the link
+    // still seems to be open.
+    void silentConnectionIsReplaced_data()
+    {
+        QTest::addColumn<bool>("atOnce");
+        QTest::newRow("at once") << true;
+        QTest::newRow("later") << false;
+    }
+
+    void silentConnectionIsReplaced()
+    {
+        QFETCH(bool, atOnce);
+        ConnectedApps room;
+        room::discard(std::move(room.host.connection));
+        room::discard(std::move(room.guest.connection));
+        if (!atOnce)
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        room.guest.connection = room.guest.pairing.dial();
+        QSignalSpy opened(room.guest.connection.get(), &Connection::opened);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QCOMPARE(room.guest.link->starts, 2);
+        QVERIFY(room.guest.link->isRunning);
+        QCOMPARE(room.host.link->starts, 2);
+        QVERIFY(room.host.link->isRunning);
+        emit room.guest.link->opened();
+        emit room.host.link->opened();
+        QCOMPARE(opened.size(), 1);
+        QCOMPARE(room.host.arrivals, 2);
+    }
+
     // The room may drop a connection because of the signal that it has just emitted, at once or a little later.
     void canBeDeletedWithinItsSignals_data()
     {
@@ -329,6 +361,20 @@ private slots:
         QCOMPARE(failed.size(), 0);
         emit room.host.link->opened();
         QCOMPARE(room.host.arrivals, 2);
+    }
+
+    // The app was in the background. Neither the pause without a network nor the search may take their full time now.
+    void wakesUp()
+    {
+        ConnectedApps room({.networkRetry = 1h});
+        emit room.host.link->closed();
+        emit room.host.link->failed(PairingProblem::NoNetwork);
+        QCOMPARE(room.host.link->starts, 2);
+        room.host.pairing.wakeUp();
+        QCOMPARE(room.host.link->wakeUps, 1);
+        QTRY_COMPARE(room.host.link->starts, 3);
+        room.guest.pairing.wakeUp();
+        QCOMPARE(room.guest.link->wakeUps, 1);
     }
 
     // Nobody may have to delete the pairing to stop the requests to the STUN server.

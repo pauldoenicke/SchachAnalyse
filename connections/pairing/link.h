@@ -31,6 +31,9 @@ public:
     virtual void send(const QByteArray &message) = 0;
     // What was sent just before still goes out if possible. No signal follows until the next start().
     virtual void close() = 0;
+    // The app was stopped for a while, and its sockets may be gone without a word. Whatever still looks for the other
+    // side begins again at once, with the same description. An open connection notices the loss itself.
+    virtual void wakeUp() { }
 
 signals:
     // Once after every start(), as soon as this side knows how it can be reached

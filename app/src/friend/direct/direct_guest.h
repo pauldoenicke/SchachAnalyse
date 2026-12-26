@@ -25,6 +25,7 @@ public:
     bool expectsText() const override { return !isConnected(); }
     QString enter(const QString &text) override;
     bool isConnected() const override { return isConnected_; }
+    void wakeUp() override { pairing_.wakeUp(); }
     std::unique_ptr<room::Connection> dial() override;
 
 private:

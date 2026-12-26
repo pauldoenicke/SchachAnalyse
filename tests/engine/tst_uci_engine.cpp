@@ -6,7 +6,9 @@
 
 #include <QElapsedTimer>
 #include <QPointer>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
+#include <QtEndian>
 
 using namespace std::chrono_literals;
 
@@ -72,6 +74,8 @@ private slots:
     void reportsUnstartableProgram();
     void reportsFailedStart_data();
     void reportsFailedStart();
+    void explainsLargeMemoryPages();
+    void readsMemoryPages();
     void reportsFailedSearch_data();
     void reportsFailedSearch();
     void stopsOverdueSearch();
@@ -355,6 +359,59 @@ void TestUciEngine::reportsFailedStart()
     QVERIFY(waitForState(*engine, Engine::State::Failed));
     QCOMPARE(engine->error().code, code);
     QCOMPARE(log.failures.size(), 1);
+}
+
+// As on Android devices with pages of 16 KB. The program for the tests is aligned to 4 KB, like the official Stockfish.
+void TestUciEngine::explainsLargeMemoryPages()
+{
+#ifndef Q_OS_LINUX
+    QSKIP("Only programs for Linux and Android have this property.");
+#endif
+    for (const auto &[pageSize, mode, code] : {std::tuple(16384, "exits-at-start", EngineError::Code::NotForThisDevice),
+                                               std::tuple(4096, "exits-at-start", EngineError::Code::Crashed),
+                                               // It has started nevertheless, so the reason is another one.
+                                               std::tuple(16384, "crashes", EngineError::Code::Crashed)}) {
+        UciEngine engine([pageSize, mode](QObject *parent) {
+            return new ProcessChannel(QStringLiteral(TEST_ENGINE), {QString::fromLatin1(mode)}, parent, pageSize);
+        }, shortTimeouts());
+        engine.start();
+        engine.analyze({});
+        QVERIFY(waitForState(engine, Engine::State::Failed));
+        QCOMPARE(engine.error().code, code);
+    }
+}
+
+void TestUciEngine::readsMemoryPages()
+{
+    QTemporaryDir folder;
+    // Header, one segment that is not loaded, and one that is
+    const auto program = [&folder](quint64 alignment) {
+        QByteArray content(64 + 2 * 56, '\0');
+        content.replace(0, 6, "\x7f" "ELF\x02\x01");
+        qToLittleEndian<quint64>(64, content.data() + 32);
+        qToLittleEndian<quint16>(56, content.data() + 54);
+        qToLittleEndian<quint16>(2, content.data() + 56);
+        qToLittleEndian<quint32>(4, content.data() + 64);
+        qToLittleEndian<quint64>(4, content.data() + 64 + 48);
+        qToLittleEndian<quint32>(1, content.data() + 64 + 56);
+        qToLittleEndian<quint64>(alignment, content.data() + 64 + 56 + 48);
+        QFile file(folder.filePath("program"));
+        if (file.open(QIODevice::WriteOnly))
+            file.write(content);
+        return file.fileName();
+    };
+    QVERIFY(fitsMemoryPages(program(4096), 4096));
+    QVERIFY(!fitsMemoryPages(program(4096), 16384));
+    QVERIFY(fitsMemoryPages(program(16384), 16384));
+    QVERIFY(fitsMemoryPages(program(65536), 16384));
+    // Nothing is claimed about anything else.
+    QVERIFY(fitsMemoryPages("/does/not/exist", 16384));
+    QFile file(program(4096));
+    for (const int size : {0, 10, 64, 100, 170}) {
+        QVERIFY(file.resize(size));
+        QVERIFY(fitsMemoryPages(file.fileName(), 16384));
+    }
+    QVERIFY(memoryPageSize() >= 4096);
 }
 
 void TestUciEngine::reportsFailedSearch_data()

@@ -64,6 +64,8 @@ public:
         for (const int side : {0, 1}) {
             for (std::size_t i = 0; i < m_messages[side].size(); ++i)
                 m_time.later({}, [line = shared_from_this(), side] { line->deliverNext(side); });
+            if (m_isLeft[side])
+                loseLater(m_ends[1 - side], {});
         }
     }
 
@@ -94,7 +96,9 @@ private:
 
     void closeFrom(int side)
     {
-        if (!m_isCut)
+        if (m_isFrozen) // Not even that arrives now.
+            m_isLeft[side] = true;
+        else if (!m_isCut)
             loseLater(m_ends[1 - side], std::max(m_delay, m_lastArrival[side] - m_time.now()));
     }
 
@@ -110,6 +114,7 @@ private:
     room::milliseconds m_delay;
     bool m_isCut = false;
     bool m_isFrozen = false;
+    std::array<bool, 2> m_isLeft{}; // while it was frozen
     std::array<QPointer<room::Connection>, 2> m_ends;
     std::array<std::deque<QByteArray>, 2> m_messages; // by sender
     std::array<room::milliseconds, 2> m_lastArrival{};

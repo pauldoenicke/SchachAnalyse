@@ -28,7 +28,7 @@ Item {
         if (Qt.platform.os === "wasm") {
             GameSaver.download();
             saved("");
-        } else if (!GameSession.fileName) {
+        } else if (!GameSession.hasFile) {
             saveAs();
         } else if (GameSaver.overwriteProblem()) {
             overwriteQuestioned(GameSaver.overwriteProblem());
@@ -42,7 +42,7 @@ Item {
     }
 
     function saveAs() {
-        if (GameSession.fileName) {
+        if (GameSession.hasFile) {
             saveDialog.selectedFile = GameSaver.suggestedFile();
             saveDialog.open();
             return;

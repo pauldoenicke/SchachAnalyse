@@ -80,6 +80,11 @@ std::unique_ptr<room::Connection> GuestPairing::dial()
     return connection;
 }
 
+void GuestPairing::wakeUp()
+{
+    m_link->wakeUp();
+}
+
 void GuestPairing::open()
 {
     if (!m_connection) {

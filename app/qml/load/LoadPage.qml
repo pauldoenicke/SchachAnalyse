@@ -11,9 +11,8 @@ Item {
     property bool canSave: true
     property bool canGoBack: false
     property bool stacked: false
-    // Parts of the window that the system or the keyboard on the screen covers
-    property real coveredTop: 0
-    property real coveredBottom: 0
+    // Height that the keyboard on the screen takes away
+    property real covered: 0
     // The games of a player instead of the field for the input
     property bool showsResults: false
     // Shows itself that a game is being fetched
@@ -34,6 +33,9 @@ Item {
         showsResults = true;
         search.openFilter();
     }
+    function closeFilter() {
+        search.closeFilter();
+    }
 
     GameChoice {
         id: choice
@@ -53,8 +55,7 @@ Item {
         anchors { fill: parent; margins: 12 }
         visible: !choice.visible && !question.visible && root.showsResults
         stacked: root.stacked
-        coveredTop: root.coveredTop
-        coveredBottom: root.coveredBottom
+        covered: root.covered
         onBack: root.leaveResults()
     }
 
@@ -113,7 +114,7 @@ Item {
         }
         AppText {
             Layout.fillWidth: true
-            text: GameLoader.busy ? GameLoader.waitText || qsTr("Partie wird gesucht …") : GameLoader.error || GameLoader.describe(input.text)
+            text: GameLoader.busy ? GameLoader.waitText || GameLoader.busyText : GameLoader.error || GameLoader.describe(input.text)
             color: GameLoader.error ? Theme.warning : Theme.dim
             font.pixelSize: Theme.px(14)
             Accessible.role: GameLoader.error ? Accessible.AlertMessage : Accessible.StaticText

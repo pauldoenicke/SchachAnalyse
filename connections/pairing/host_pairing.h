@@ -40,6 +40,8 @@ public:
 
     // Makes an invitation for one guest. Call it again for a new one after failed(). An existing connection ends.
     void invite();
+    // The app was stopped for a while and runs again. Looks for the other side at once.
+    void wakeUp();
 
 signals:
     // Everything has stopped, and nothing follows until the next invite(). A guest who was already connected can come

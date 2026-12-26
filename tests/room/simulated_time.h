@@ -21,6 +21,7 @@ public:
     ~SimulatedTime() override { deleteDiscarded(); }
 
     milliseconds now() const override { return m_now; }
+    milliseconds awake() const override { return m_now - m_slept; }
 
     std::unique_ptr<room::Alarm> createAlarm(std::function<void()> action) override
     {
@@ -48,8 +49,15 @@ public:
         m_now = std::max(m_now, end);
     }
 
+    void wakeUp() override { ++wakeUps; }
+    int wakeUps = 0;
+
     // The device sleeps: time goes on, but nothing happens until the next advance().
-    void sleep(milliseconds duration) { m_now += duration; }
+    void sleep(milliseconds duration)
+    {
+        m_now += duration;
+        m_slept += duration;
+    }
 
 private:
     static void deleteDiscarded()
@@ -79,6 +87,7 @@ private:
     };
 
     milliseconds m_now{1'000'000}; // The start must not matter.
+    milliseconds m_slept{0};
     quint64 m_lastEvent = 0;
     std::map<EventId, std::function<void()>> m_events;
 };
@@ -97,7 +106,7 @@ public:
     }
 
     void fallAsleep() { m_isAsleep = true; }
-    void wakeUp()
+    void wakeUp() override
     {
         m_isAsleep = false;
         for (DeviceAlarm *alarm : std::exchange(m_missed, {}))

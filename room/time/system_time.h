@@ -3,20 +3,26 @@
 
 #include "room/time/time_source.h"
 
-#include <QElapsedTimer>
+#include <set>
 
 namespace room {
 
-// Real time, needs an event loop. Has to live longer than its alarms.
+class SystemAlarm;
+
+// Real time, needs an event loop. Has to live longer than its alarms. It goes on while the device sleeps, because it
+// does so for the other player.
 class SystemTime : public TimeSource
 {
 public:
-    SystemTime();
     milliseconds now() const override;
+    milliseconds awake() const override;
     std::unique_ptr<Alarm> createAlarm(std::function<void()> action) override;
+    void wakeUp() override;
 
 private:
-    QElapsedTimer m_timer;
+    friend class SystemAlarm;
+
+    std::set<SystemAlarm *> m_alarms;
 };
 
 } // namespace room

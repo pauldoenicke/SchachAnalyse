@@ -45,6 +45,7 @@ public:
 
     SimulatedTime time;
     bool reachable = true;
+    int wakeUps = 0; // of all ways
     std::shared_ptr<MemoryLine> guestLine; // the newest one
 
 private:
@@ -86,6 +87,7 @@ private:
         QDateTime expires() const override { return {}; }
         bool expectsText() const override { return false; }
         QString enter(const QString &) override { return QStringLiteral("Hier wird nichts gebraucht."); }
+        void wakeUp() override { ++rooms_.wakeUps; }
         bool isConnected() const override { return !friend_.isNull(); }
         std::unique_ptr<room::Connection> dial() override { return rooms_.connectTo(this, false); }
 
@@ -145,6 +147,7 @@ private:
             QMetaObject::invokeMethod(this, [this] { emit found(secret_); }, Qt::QueuedConnection);
             return {};
         }
+        void wakeUp() override { ++rooms_.wakeUps; }
         bool isConnected() const override { return isConnected_; }
         std::unique_ptr<room::Connection> dial() override
         {

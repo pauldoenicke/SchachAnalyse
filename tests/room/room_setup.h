@@ -56,6 +56,7 @@ public:
 
     std::unique_ptr<room::Participant> participant;
     std::shared_ptr<MemoryLine> line; // the newest one
+    QPointer<room::Connection> hostEnd; // of it, belongs to the host
     room::milliseconds delay{0};
     bool reachesHost = true;
     int dials = 0;
@@ -70,8 +71,11 @@ private:
         std::unique_ptr<room::Connection> connection = line->createEnd(0);
         if (reachesHost) {
             line->open(0, [this, line = std::weak_ptr(line)] {
-                if (m_host)
-                    m_host->add(line.lock()->createEnd(1));
+                if (!m_host)
+                    return;
+                std::unique_ptr<room::Connection> end = line.lock()->createEnd(1);
+                hostEnd = end.get();
+                m_host->add(std::move(end));
             });
         } else {
             line->cut();

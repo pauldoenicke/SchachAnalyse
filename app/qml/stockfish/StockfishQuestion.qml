@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // Asks before a version is downloaded or removed.
-Popup {
+WindowPopup {
     id: root
 
     property string title
@@ -17,12 +17,8 @@ Popup {
 
     signal confirmed
 
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: parent ? Math.min(Theme.px(440), parent.width - 24) : 0
-    height: parent ? Math.min(implicitHeight, parent.height - 24) : 0
-    modal: true
-    focus: true
+    width: Math.min(Theme.px(440), space.width - 24)
+    height: Math.min(implicitHeight, space.height - 24)
     padding: 16
     onOpened: cancel.forceActiveFocus(Qt.TabFocusReason)
 

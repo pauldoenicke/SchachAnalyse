@@ -5,6 +5,7 @@
 #include "connections/webrtc/create_link.h"
 #include "friend/direct/direct_guest.h"
 #include "friend/direct/direct_host.h"
+#include "friend/direct/local_network.h"
 #include "friend/direct/stun_setting.h"
 #include "room/time/system_time.h"
 
@@ -33,6 +34,7 @@ RoomWays directRooms(const DirectRoomSettings &settings)
 RoomWays directRooms()
 {
     return directRooms({.createLink = [](connections::Side side) {
+        askForLocalNetwork(); // Only now does the user see what it is for.
         return connections::createWebRtcLink(side, StunSetting::stored());
     }});
 }

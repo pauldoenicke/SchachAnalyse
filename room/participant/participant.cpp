@@ -16,8 +16,9 @@ constexpr milliseconds kFirstRetry = 1s;
 constexpr milliseconds kLongestRetry = 8s;
 // Until then the host has surely noticed the absence and ended the game.
 constexpr milliseconds kGiveUpAfter = kAbsenceLimit + kSilenceLimit;
-// After the device was asleep, there is at least this much time left to ask the host how the game has ended.
-constexpr milliseconds kAfterSleep = 15s;
+// After the device was asleep, there is at least this much time left to ask the host how the game has ended. A phone
+// first has to find its network again.
+constexpr milliseconds kAfterSleep = 30s;
 
 RoomProblem problemOf(Refusal refusal)
 {
@@ -412,13 +413,16 @@ void Participant::loseConnection()
         close(RoomProblem::NotConnected);
         return;
     }
-    noticeSleep();
+    const bool hasSlept = noticeSleep();
     const milliseconds now = m_time.now();
     if (now >= m_hostSeenAt + kGiveUpAfter) {
         close(RoomProblem::HostUnreachable);
         return;
     }
-    m_retryAt = now + m_retryDelay;
+    // The pause between two attempts is for a host that cannot be reached. After sleep, only this device was away.
+    if (hasSlept)
+        m_retryDelay = kFirstRetry;
+    m_retryAt = hasSlept ? now : now + m_retryDelay;
     m_retryDelay = std::min(m_retryDelay * 2, kLongestRetry);
     schedule();
 }
@@ -450,19 +454,15 @@ void Participant::checkTimes()
         return;
     noticeSleep();
     const milliseconds now = m_time.now();
-    if (m_retryAt) {
-        if (now >= *m_retryAt)
-            connectToHost();
-        schedule();
-        return;
-    }
-    if (m_phase == Phase::Dialing) {
+    if (m_retryAt || m_phase == Phase::Dialing) {
         // The connection itself knows how long an attempt takes. Only a game cannot wait for it forever.
         if (!m_access.token.isEmpty() && now >= m_hostSeenAt + kGiveUpAfter) {
             close(RoomProblem::HostUnreachable);
             emit changed();
             return;
         }
+        if (m_retryAt && now >= *m_retryAt)
+            connectToHost();
         schedule();
         return;
     }
@@ -480,11 +480,13 @@ void Participant::checkTimes()
         emit changed();
 }
 
-void Participant::noticeSleep()
+bool Participant::noticeSleep()
 {
     const milliseconds now = m_time.now();
-    if (m_alarmAt && now > *m_alarmAt + kLateAlarm)
-        m_hostSeenAt = std::max(m_hostSeenAt, now - kGiveUpAfter + kAfterSleep);
+    if (!m_alarmAt || now <= *m_alarmAt + kLateAlarm)
+        return false;
+    m_hostSeenAt = std::max(m_hostSeenAt, now - kGiveUpAfter + kAfterSleep);
+    return true;
 }
 
 void Participant::schedule()
@@ -493,7 +495,8 @@ void Participant::schedule()
     if (m_closed)
         return;
     if (m_retryAt) {
-        m_alarmAt = m_retryAt;
+        // Not later than the end of all attempts, otherwise that would look as if the app had been asleep.
+        m_alarmAt = std::min(*m_retryAt, m_hostSeenAt + kGiveUpAfter);
     } else if (m_phase != Phase::Dialing) {
         const milliseconds limit = m_phase == Phase::Seated && m_isSilent ? kDeadLimit : kSilenceLimit;
         m_alarmAt = std::min(m_heardAt + limit, m_sentAt + kAliveInterval);

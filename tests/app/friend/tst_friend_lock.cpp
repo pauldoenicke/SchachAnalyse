@@ -5,6 +5,9 @@
 
 #include "analysis/move_preview.h"
 #include "coach/best_move.h"
+#include "friend/foreground_watch.h"
+#include "game/session_keeper.h"
+#include "load/incoming_games.h"
 #include "load/recent_games.h"
 
 #include <QClipboard>
@@ -18,6 +21,11 @@
 #include <QScopeGuard>
 
 #include <atomic>
+
+#ifdef Q_OS_LINUX
+#include <csignal>
+#include <sys/resource.h>
+#endif
 
 using namespace std::chrono_literals;
 
@@ -76,6 +84,10 @@ private slots:
     void newWindowDuringAGame();
     void onlyOneWindowHasARoom();
     void guestComesBackAfterARestart();
+    void phoneIsClosedDuringAGame_data();
+    void phoneIsClosedDuringAGame();
+    void phoneIsClosedAfterAGame();
+    void sharedInvitationLeadsBack();
     void guestGivesUpAfterARestart();
     void waitingTooLongAfterARestart();
     void hostCannotComeBackAfterARestart();
@@ -87,23 +99,31 @@ private slots:
     void invitationDuringALostGame();
     void unwritableFolder_data();
     void unwritableFolder();
+    void noGameWithoutAStoredSeat();
+    void fullDiskWhenAGameBegins_data();
+    void fullDiskWhenAGameBegins();
+    void fullDiskDuringAGame();
+    void fullDiskAfterARestart_data();
+    void fullDiskAfterARestart();
+    void presentationNeedsNoSeat();
     void seatGoesBeforeTheMark();
     void damagedSeatLocksNothing_data();
     void damagedSeatLocksNothing();
     void seatIsPrivateAndTemporary();
     void openedElsewhere();
     void backgroundIsReported();
+    void sleepIsNoTimeInBackground();
     void switchedOffChecksStillLock();
 
 private:
     FriendWindow &anna() { return *friends_->anna; }
     FriendWindow &ben() { return *friends_->ben; }
     void pass(room::milliseconds duration = {}) { friends_->pass(duration); }
-    void restartBen()
+    void restartBen(bool isPhone = false)
     {
         friends_->ben.reset(); // As after a crash, nobody says goodbye.
         friends_->rooms.time.advance(0s);
-        friends_->ben = FriendWindow::create(friends_->bensFolder, friends_->rooms.ways(), engines_->provider());
+        friends_->ben = FriendWindow::create(friends_->bensFolder, friends_->rooms.ways(), engines_->provider(), isPhone);
         QVERIFY(friends_->ben->window());
     }
     void interrupt()
@@ -179,6 +199,18 @@ void TestFriendLock::checkLocked(FriendWindow &app)
     app.loader()->loadExample();
     QFileOpenEvent event(url);
     QCoreApplication::sendEvent(QCoreApplication::instance(), &event);
+    // What other apps hand over on a phone
+    int reads = 0;
+    IncomingGames incoming(app.loader(), [&reads](int, const QString &) { ++reads; });
+    for (const QString action : {"android.intent.action.VIEW", "android.intent.action.SEND"}) {
+        incoming.receive({action, "content://com.example.files/1", "com.example.files", {}});
+        incoming.receive({action, {}, {}, kPgn});
+        incoming.receive({action, "file:///a.pgn", {}, {}});
+    }
+    incoming.receive({"android.intent.action.SEND", {}, {}, "https://www.chess.com/game/live/1"});
+    app.loader()->loadContent("a.pgn", kPgn.toUtf8());
+    QCOMPARE(reads, 0);
+    QCOMPARE(app.view(), view);
     app.waitForLoader();
     app.session()->newGame();
 
@@ -399,6 +431,86 @@ void TestFriendLock::guestComesBackAfterARestart()
     pass();
     QVERIFY(!ben().analysis()->isLocked());
     QVERIFY(!QFile::exists(friends_->bensFolder.seatFile()));
+}
+
+// A game that was analyzed before comes back as well, but only below, and without lifting the lock for a moment.
+void TestFriendLock::phoneIsClosedDuringAGame_data()
+{
+    QTest::addColumn<bool>("unsaved");
+    QTest::newRow("saved game before") << false;
+    QTest::newRow("own moves before") << true;
+}
+
+void TestFriendLock::phoneIsClosedDuringAGame()
+{
+    QFETCH(bool, unsaved);
+    restartBen(true);
+    QVERIFY(ben().open({393, 852}));
+    ben().load("[White \"Clara\"]\n\n1. d4 d5 2. c4 1-0");
+    ben().session()->goToEnd();
+    if (unsaved)
+        ben().drag("e7", "e6");
+    friends_->begin(300, 2);
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}, {"g1", "f3"}});
+    emit qGuiApp->applicationStateChanged(Qt::ApplicationInactive);
+    pass();
+    for (int i = 0; i < 2; ++i) {
+        restartBen(true);
+        QVERIFY(ben().analysis()->isLocked());
+        QCOMPARE(ben().moves(), 3);
+        QVERIFY(ben().session()->isLive());
+        QCOMPARE(ben().session()->coversMoves(), unsaved);
+        QVERIFY(ben().open({393, 852}));
+        QCOMPARE(ben().game()->state(), FriendGame::Returning);
+        QCOMPARE(ben().view(), "friend");
+    }
+    checkLocked(ben());
+    QCOMPARE(ben().session()->coversMoves(), unsaved);
+    QCOMPARE(ben().window()->property("viewToKeep").toString(), "analysis"); // where the game is, once it is over
+
+    ben().game()->enter(anna().game()->outgoing());
+    pass(10s);
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    friends_->play({{"b8", "c6"}});
+    ben().game()->resign();
+    pass();
+    QVERIFY(!ben().analysis()->isLocked());
+    ben().session()->markSaved();
+    ben().game()->leave();
+    QCOMPARE(ben().session()->white().name, unsaved ? "Clara" : "Anna");
+    QCOMPARE(ben().session()->isModified(), unsaved);
+}
+
+// Neither the seat nor the lock comes back, but the game does.
+void TestFriendLock::phoneIsClosedAfterAGame()
+{
+    restartBen(true);
+    QVERIFY(ben().open({393, 852}));
+    friends_->begin();
+    friends_->play({{"f2", "f3"}, {"e7", "e5"}, {"g2", "g4"}, {"d8", "h4"}});
+    QCOMPARE(ben().game()->state(), FriendGame::Over);
+    restartBen(true); // At once, nothing else has happened since the last move.
+    QVERIFY(!ben().analysis()->isLocked());
+    QVERIFY(ben().open({393, 852}));
+    QCOMPARE(ben().game()->state(), FriendGame::Lobby);
+    QCOMPARE(ben().view(), "analysis"); // where the game is
+    QCOMPARE(ben().moves(), 4);
+    QVERIFY(ben().session()->isOnlyHere());
+    QVERIFY(ben().analysis()->isRated());
+}
+
+// The friend sends the new invitation with a messenger, and the player shares it with the app.
+void TestFriendLock::sharedInvitationLeadsBack()
+{
+    friends_->begin();
+    friends_->play({{"e2", "e4"}});
+    restartBen(true);
+    QVERIFY(ben().open({393, 852}));
+    IncomingGames incoming(ben().loader(), [](int, const QString &) { });
+    incoming.receive({"android.intent.action.SEND", {}, {}, "Komm zurück: " + anna().game()->outgoing()});
+    pass(10s);
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    QVERIFY(ben().analysis()->isLocked());
 }
 
 void TestFriendLock::guestGivesUpAfterARestart()
@@ -699,6 +811,135 @@ void TestFriendLock::unwritableFolder()
     QCOMPARE(app->game()->state(), FriendGame::Lobby);
 }
 
+// After a crash, the app would not be locked any more. A folder in place of the file, because the rights of files do
+// not stop an administrator.
+void TestFriendLock::noGameWithoutAStoredSeat()
+{
+    const DataFolder folder;
+    QVERIFY(QDir().mkpath(folder.seatFile()));
+    const auto app = FriendWindow::create(folder, friends_->rooms.ways(), engines_->provider());
+    QVERIFY(app->open());
+    app->game()->setName("Clara");
+    app->window()->setProperty("view", "friend");
+    app->game()->createRoom(0, 0, FriendGame::White, true);
+    QCOMPARE(app->game()->state(), FriendGame::Lobby);
+    QVERIFY(app->game()->problem().startsWith("Die App kann gerade nichts speichern."));
+    QVERIFY(app->shows(app->game()->problem()));
+    friends_->createRoom();
+    app->game()->enter(anna().game()->outgoing());
+    pass();
+    // Now the guest knows that it is a game and no presentation.
+    QCOMPARE(app->game()->state(), FriendGame::Invited);
+    app->game()->join();
+    QCOMPARE(app->game()->state(), FriendGame::Invited);
+    app->window()->grabWindow();
+    QVERIFY(app->shows(app->game()->problem()));
+    // As soon as there is space, it works.
+    QVERIFY(QDir().rmdir(folder.seatFile()));
+    app->game()->join();
+    pass();
+    QCOMPARE(app->game()->state(), FriendGame::Playing);
+}
+
+void TestFriendLock::fullDiskWhenAGameBegins_data()
+{
+    QTest::addColumn<bool>("isHost");
+    QTest::newRow("host") << true;
+    QTest::newRow("guest") << false;
+}
+
+// The invitation was made when there was still space.
+void TestFriendLock::fullDiskWhenAGameBegins()
+{
+    QFETCH(bool, isHost);
+    friends_->createRoom();
+    friends_->invite();
+    QCOMPARE(ben().game()->state(), FriendGame::Invited);
+    QVERIFY(QDir().mkpath((isHost ? friends_->annasFolder : friends_->bensFolder).seatFile()));
+    ben().game()->join();
+    if (!isHost) {
+        QCOMPARE(ben().game()->state(), FriendGame::Invited);
+        QVERIFY(ben().game()->problem().startsWith("Die App kann gerade nichts speichern."));
+        return;
+    }
+    pass();
+    QTRY_VERIFY(!anna().game()->isPlaying());
+    QVERIFY(anna().game()->endText().startsWith("Die App kann gerade nichts speichern."));
+    QVERIFY(!anna().analysis()->isLocked());
+    pass();
+    QVERIFY(!ben().game()->isPlaying());
+}
+
+void TestFriendLock::fullDiskDuringAGame()
+{
+    friends_->begin();
+    const QString file = friends_->bensFolder.seatFile();
+    QVERIFY(QFile::remove(file));
+    QVERIFY(QDir().mkpath(file));
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    pass(1s);
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    QCOMPARE(anna().moves(), 2);
+    // It is stored again as soon as that is possible.
+    QVERIFY(QDir().rmdir(file));
+    friends_->play({{"g1", "f3"}});
+    QVERIFY(QFileInfo(file).isFile());
+}
+
+void TestFriendLock::fullDiskAfterARestart_data()
+{
+    QTest::addColumn<int>("space");
+    QTest::newRow("less than for a new game") << 32 * 1024;
+    QTest::newRow("none") << 0;
+}
+
+// The seat is there already, so the player comes back, and nothing is unlocked in any case.
+void TestFriendLock::fullDiskAfterARestart()
+{
+#ifdef Q_OS_LINUX
+    QFETCH(int, space);
+    friends_->begin();
+    friends_->play({{"e2", "e4"}});
+    std::signal(SIGXFSZ, SIG_IGN);
+    rlimit usual{};
+    getrlimit(RLIMIT_FSIZE, &usual);
+    const auto restore = qScopeGuard([&usual] { setrlimit(RLIMIT_FSIZE, &usual); });
+    rlimit little = usual;
+    little.rlim_cur = static_cast<rlim_t>(space);
+    setrlimit(RLIMIT_FSIZE, &little);
+    restartBen(true);
+    QVERIFY(ben().analysis()->isLocked());
+    pass(1s);
+    QVERIFY(ben().analysis()->isLocked());
+    if (space > 0)
+        QCOMPARE(ben().game()->state(), FriendGame::Returning);
+    // With space again, at the latest the next look brings the game back.
+    setrlimit(RLIMIT_FSIZE, &usual);
+    ben().game()->refreshLock();
+    QCOMPARE(ben().game()->state(), FriendGame::Returning);
+    QVERIFY(ben().analysis()->isLocked());
+#else
+    QSKIP("Needs a limit for the size of files");
+#endif
+}
+
+void TestFriendLock::presentationNeedsNoSeat()
+{
+    QVERIFY(QDir().mkpath(friends_->annasFolder.seatFile()));
+    QVERIFY(QDir().mkpath(friends_->bensFolder.seatFile()));
+    anna().session()->setGame(core::readPgn("1. f3 e5 2. g4 Qh4# 0-1").games.at(0));
+    anna().game()->setName("Anna");
+    anna().game()->present();
+    QCOMPARE(anna().game()->problem(), "");
+    pass();
+    friends_->invite();
+    QCOMPARE(ben().game()->state(), FriendGame::Invited);
+    ben().game()->join();
+    QCOMPARE(ben().game()->problem(), "");
+    pass();
+    QVERIFY(ben().game()->isConnected());
+}
+
 // Otherwise another window could take a game that has just ended for one that a crash has interrupted.
 void TestFriendLock::seatGoesBeforeTheMark()
 {
@@ -833,6 +1074,23 @@ void TestFriendLock::backgroundIsReported()
     for (const QString &line : expected)
         QVERIFY(ben().shows(line));
     QVERIFY(ben().shows("Das ist den Apps aufgefallen. Dafür gibt es viele harmlose Gründe, zum Beispiel einen Anruf oder eine langsame Verbindung."));
+}
+
+// Whoever closes the laptop has not looked anything up on it.
+void TestFriendLock::sleepIsNoTimeInBackground()
+{
+    SimulatedTime time;
+    ForegroundWatch watch(time);
+    emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+    const room::milliseconds before = watch.timeInBackground();
+    emit qGuiApp->applicationStateChanged(Qt::ApplicationInactive);
+    time.advance(3s);
+    time.sleep(1h);
+    time.advance(2s);
+    QCOMPARE(watch.timeInBackground() - before, 5s);
+    emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+    time.advance(1min);
+    QCOMPARE(watch.timeInBackground() - before, 5s);
 }
 
 void TestFriendLock::switchedOffChecksStillLock()

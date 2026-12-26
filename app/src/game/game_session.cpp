@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <ranges>
 #include <utility>
 
 GameSession::GameSession(QObject *parent) : QObject(parent)
@@ -168,7 +169,7 @@ void GameSession::beginLive(std::function<void(const core::Move &)> play)
         covered_.push_back(take());
     playLive_ = std::move(play);
     liveSide_.reset();
-    put({.isFriendGame = true, .isLive = true});
+    put({{.isFriendGame = true, .isLive = true}});
 }
 
 void GameSession::showLive(core::Game game, std::optional<core::Color> side)
@@ -284,8 +285,52 @@ void GameSession::markSavedTo(const GameFile &file)
 
 GameSession::Shown GameSession::take()
 {
-    return {std::exchange(game_, core::Game()), std::exchange(file_, {}), current_, lastPlayed_, modified_, givenUp_, isFriendGame_, live_,
-            isReceived_};
+    Shown shown{onBoard(), givenUp_};
+    game_ = core::Game();
+    file_ = {};
+    return shown;
+}
+
+KeptGame GameSession::onBoard() const
+{
+    return {.game = game_, .file = file_, .current = current_, .lastPlayed = lastPlayed_, .isModified = modified_,
+            .isFriendGame = isFriendGame_, .isReceived = isReceived_, .isLive = live_};
+}
+
+std::vector<KeptGame> GameSession::games() const
+{
+    // The order in which stay() puts them back
+    std::vector<KeptGame> games(aside_.begin(), aside_.end());
+    games.push_back(onBoard());
+    games.insert(games.end(), covered_.rbegin(), covered_.rend());
+    return games;
+}
+
+void GameSession::restore(std::vector<KeptGame> games)
+{
+    if (games.empty())
+        return;
+    std::optional<Shown> first;
+    if (!live_) {
+        first = Shown{std::move(games.front())};
+        games.erase(games.begin());
+    }
+    for (KeptGame &kept : games | std::views::reverse) {
+        // The app was closed just when the game ended, so it is on the board and here.
+        const bool isOnBoard = live_ && kept.isFriendGame && !game_.header("Date").empty()
+            && std::ranges::all_of(std::initializer_list<const char *>{"White", "Black", "Date", "Time"},
+                                   [&](const char *name) { return kept.game.header(name) == game_.header(name); });
+        if (kept.isModified && !isOnBoard)
+            covered_.push_back({std::move(kept)});
+    }
+    for (Shown &shown : covered_)
+        shown.isLive = false; // The room is gone.
+    if (first) {
+        first->isLive = false;
+        put(std::move(*first));
+    } else {
+        emit coveredChanged();
+    }
 }
 
 void GameSession::put(Shown shown)
@@ -318,8 +363,8 @@ void GameSession::switchTo(Shown shown)
 
 void GameSession::replace(Replacement replacement)
 {
-    put({.game = std::move(replacement.game), .file = std::move(replacement.file), .isModified = !replacement.isSaved,
-         .isReceived = replacement.isReceived});
+    put({{.game = std::move(replacement.game), .file = std::move(replacement.file), .isModified = !replacement.isSaved,
+          .isReceived = replacement.isReceived}});
 }
 
 QString GameSession::lastMove() const

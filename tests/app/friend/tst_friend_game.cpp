@@ -65,6 +65,9 @@ private slots:
     void closingWithoutAGameDoesNotAsk();
     void nickname();
     void otherRoomThanBefore();
+    void backNeverLeavesAGameByItself_data();
+    void backNeverLeavesAGameByItself();
+    void wakesUpAfterTheBackground();
 
 private:
     FriendWindow &anna() { return *friends_->anna; }
@@ -1020,6 +1023,86 @@ void TestFriendGame::otherRoomThanBefore()
     ben().game()->join();
     pass();
     QCOMPARE(ben().game()->state(), FriendGame::Playing);
+}
+
+// Rule H6, for the gesture of Android and the swipe on the iPhone
+void TestFriendGame::backNeverLeavesAGameByItself_data()
+{
+    QTest::addColumn<bool>("isGesture");
+    QTest::newRow("gesture") << true;
+    QTest::newRow("swipe") << false;
+}
+
+void TestFriendGame::backNeverLeavesAGameByItself()
+{
+    QFETCH(bool, isGesture);
+    ben().window()->setProperty("phone", true);
+    ben().resize({393, 852});
+    const auto back = [&] {
+        if (isGesture)
+            ben().key(Qt::Key_Back);
+        else
+            QMetaObject::invokeMethod(ben().window(), "goBack");
+        QTest::qWait(1);
+    };
+    const auto layer = [&] { return ben().window()->property("topLayer").toString(); };
+    friends_->begin();
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+
+    // Whatever lies above the game closes first.
+    ben().window()->setProperty("view", "appearance");
+    back();
+    QCOMPARE(ben().view(), "friend");
+    ben().press("Aufgeben …");
+    QTRY_VERIFY(ben().shows("Weiterspielen"));
+    QCOMPARE(layer(), "friendQuestion");
+    back();
+    QTRY_VERIFY(!ben().shows("Weiterspielen"));
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    friends_->rooms.reachable = false;
+    friends_->rooms.cut();
+    pass();
+    ben().press("Neu verbinden …");
+    QCOMPARE(layer(), "reconnecting");
+    back();
+    QCOMPARE(layer(), "");
+    friends_->rooms.reachable = true;
+    pass(10s);
+
+    // Now only the game is left. The gesture asks, and asking again answers with no.
+    back();
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    QVERIFY(ben().window()->isVisible());
+    if (isGesture) {
+        QTRY_VERIFY(ben().shows("Aufgeben und schließen"));
+        back();
+        QTRY_VERIFY(!ben().shows("Aufgeben und schließen"));
+    }
+    QVERIFY(!ben().shows("Aufgeben und schließen"));
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    friends_->play({{"g1", "f3"}});
+}
+
+// Timers do not run in the background, so the connection has to hear that the app is back.
+void TestFriendGame::wakesUpAfterTheBackground()
+{
+    const auto setState = [](Qt::ApplicationState state) { emit qGuiApp->applicationStateChanged(state); };
+    friends_->begin();
+    // Both apps are in this process, so everything counts twice.
+    setState(Qt::ApplicationInactive); // for example a message of the system, or another window on the desktop
+    setState(Qt::ApplicationActive);
+    QCOMPARE(friends_->rooms.wakeUps, 0);
+    for (const auto background : {Qt::ApplicationSuspended, Qt::ApplicationHidden}) {
+        friends_->rooms.wakeUps = friends_->rooms.time.wakeUps = 0;
+        setState(Qt::ApplicationInactive);
+        setState(background);
+        setState(Qt::ApplicationInactive);
+        QCOMPARE(friends_->rooms.wakeUps, 0);
+        setState(Qt::ApplicationActive);
+        QCOMPARE(friends_->rooms.wakeUps, 2);
+        QCOMPARE(friends_->rooms.time.wakeUps, 2);
+    }
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
 }
 
 int main(int argc, char **argv)

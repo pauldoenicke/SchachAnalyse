@@ -20,7 +20,8 @@ const AppTheme &findTheme(const QString &id)
     return found == themes.end() ? themes.constFirst() : *found;
 }
 
-// Also changes title bars and dialogs of the system, where it supports that.
+// Also changes title bars and dialogs of the system, where it supports that. On phones, the symbols of the status bar
+// become light or dark this way.
 void passToSystem(Appearance::ColorMode mode)
 {
     QStyleHints *hints = QGuiApplication::styleHints();
@@ -30,6 +31,17 @@ void passToSystem(Appearance::ColorMode mode)
         hints->setColorScheme(mode == Appearance::Dark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
 }
 
+#ifdef Q_OS_ANDROID
+// Back in the mode of the system, Qt 6.12 leaves the symbols in the status bar as they were for the mode before. They
+// only change with a scheme that somebody asks for. It is the one that already applies, so this triggers no other change.
+void matchStatusBar()
+{
+    QStyleHints *hints = QGuiApplication::styleHints();
+    hints->setColorScheme(hints->colorScheme());
+    hints->unsetColorScheme();
+}
+#endif
+
 } // namespace
 
 Appearance::Appearance(QObject *parent) : QObject(parent)
@@ -38,6 +50,12 @@ Appearance::Appearance(QObject *parent) : QObject(parent)
     load();
     passToSystem(values_.colorMode);
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Appearance::changed);
+#ifdef Q_OS_ANDROID
+    connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
+        if (values_.colorMode == System)
+            matchStatusBar();
+    });
+#endif
 }
 
 bool Appearance::isDark() const

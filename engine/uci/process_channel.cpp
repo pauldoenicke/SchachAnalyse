@@ -11,8 +11,8 @@ constexpr int exitTimeoutMs = 1000;
 } // namespace
 
 ProcessChannel::ProcessChannel(const QString &program, const QStringList &arguments,
-                               QObject *parent)
-    : UciChannel(parent)
+                               QObject *parent, qint64 pageSize)
+    : UciChannel(parent), m_pageSize(pageSize)
 {
     m_process.setProgram(program);
     m_process.setArguments(arguments);
@@ -26,7 +26,8 @@ ProcessChannel::ProcessChannel(const QString &program, const QStringList &argume
         [this](QProcess::ProcessError error) {
             // All other errors are followed by finished.
             if (error == QProcess::FailedToStart)
-                emit closed({EngineError::Code::ProgramNotStartable, m_process.errorString()});
+                emit closed({isRefused() ? EngineError::Code::NotForThisDevice : EngineError::Code::ProgramNotStartable,
+                             m_process.errorString()});
         },
         Qt::QueuedConnection);
 }
@@ -91,8 +92,15 @@ void ProcessChannel::readLines()
     for (const QString &line : lines) {
         if (!line.isEmpty())
             m_lastLine = line;
+        m_hasStarted = m_hasStarted || line == u"uciok";
         emit lineReceived(line);
     }
+}
+
+// Depending on the version of Android, the program does not start at all or ends with a message of the system.
+bool ProcessChannel::isRefused() const
+{
+    return !m_hasStarted && !fitsMemoryPages(m_process.program(), m_pageSize);
 }
 
 void ProcessChannel::reportEnd(int exitCode, QProcess::ExitStatus status)
@@ -100,5 +108,5 @@ void ProcessChannel::reportEnd(int exitCode, QProcess::ExitStatus status)
     const QString reason = status == QProcess::CrashExit
         ? m_process.errorString()
         : QStringLiteral("Exit code %1").arg(exitCode);
-    emit closed({EngineError::Code::Crashed, reason + QStringLiteral(", last output: ") + m_lastLine});
+    emit closed({isRefused() ? EngineError::Code::NotForThisDevice : EngineError::Code::Crashed, reason + QStringLiteral(", last output: ") + m_lastLine});
 }

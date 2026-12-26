@@ -39,15 +39,15 @@ private:
 class FriendWindow : public AppWindow
 {
 public:
-    FriendWindow(const RoomWays &rooms, const EngineProvider &engines = withoutEngine())
-        : AppWindow(withoutInternet(), engines, rooms)
+    FriendWindow(const RoomWays &rooms, const EngineProvider &engines = withoutEngine(), bool isPhone = false)
+        : AppWindow(withoutInternet(), engines, rooms, isPhone)
     {
     }
 
     static std::unique_ptr<FriendWindow> create(const DataFolder &folder, const RoomWays &rooms,
-                                                const EngineProvider &engines = withoutEngine())
+                                                const EngineProvider &engines = withoutEngine(), bool isPhone = false)
     {
-        return folder.with([&] { return std::make_unique<FriendWindow>(rooms, engines); });
+        return folder.with([&] { return std::make_unique<FriendWindow>(rooms, engines, isPhone); });
     }
 
     FriendGame *game() { return singleton<FriendGame>("FriendGame"); }

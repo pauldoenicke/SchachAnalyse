@@ -6,6 +6,7 @@
 #include "room/access/secret.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
@@ -58,9 +59,17 @@ std::optional<StoredSeat> SeatStore::load() const
     return read(QSettings().value(kBrowserKey).toByteArray());
 }
 
-void SeatStore::save(const StoredSeat &seat) const
+bool SeatStore::save(const StoredSeat &seat) const
 {
-    QSettings().setValue(kBrowserKey, write(seat));
+    QSettings settings;
+    settings.setValue(kBrowserKey, write(seat));
+    settings.sync();
+    return settings.status() == QSettings::NoError;
+}
+
+bool SeatStore::canSave() const
+{
+    return true; // The storage of a page is never full in practice, and trying it out would take long.
 }
 
 void SeatStore::remove() const
@@ -82,15 +91,27 @@ std::optional<StoredSeat> SeatStore::load() const
     return seat;
 }
 
-void SeatStore::save(const StoredSeat &seat) const
+static bool replace(const QString &path, const QByteArray &content)
 {
-    QDir().mkpath(folder_);
-    QSaveFile file(this->file());
+    QSaveFile file(path);
     // The rights come first, so that nobody else can open the file before it has any content.
-    if (file.open(QIODevice::WriteOnly) && file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)) {
-        file.write(write(seat));
-        file.commit();
-    }
+    return file.open(QIODevice::WriteOnly) && file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+        && file.write(content) == content.size() && file.commit();
+}
+
+bool SeatStore::save(const StoredSeat &seat) const
+{
+    return QDir().mkpath(folder_) && replace(file(), write(seat));
+}
+
+bool SeatStore::canSave() const
+{
+    // More than a game of several hundred moves
+    constexpr qsizetype kEnough = 64 * 1024;
+    const QString trial = file() + QStringLiteral(".trial");
+    const bool succeeded = !QFileInfo(file()).isDir() && QDir().mkpath(folder_) && replace(trial, QByteArray(kEnough, ' '));
+    QFile::remove(trial);
+    return succeeded;
 }
 
 void SeatStore::remove() const

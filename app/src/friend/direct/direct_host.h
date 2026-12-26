@@ -26,6 +26,7 @@ public:
     bool canRenew() const override { return true; }
     void renew() override;
     bool isConnected() const override { return !friend_.isNull(); }
+    void wakeUp() override { pairing_.wakeUp(); }
     std::unique_ptr<room::Connection> dial() override { return dial_(); }
 
 private:

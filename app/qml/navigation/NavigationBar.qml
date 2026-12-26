@@ -4,18 +4,25 @@ import QtQuick
 import QtQuick.Layouts
 
 // The views of the app: on the left with or without text, or at the bottom for the thumb.
-Rectangle {
+Item {
     id: root
 
+    // How far the color reaches beyond the bar, to the edges of the display. The buttons stay where they are.
+    property real beyondLeft: 0
+    property real beyondTop: 0
+    property real beyondRight: 0
+    property real beyondBottom: 0
     property bool atBottom: false
     property bool iconsOnly: false
     property string current
     // The view for loading shows the games of a player.
     property bool showsResults: false
 
+    // While somebody types on a lying phone, the keyboard would cover some of them.
+    property bool showsButtons: true
+
     signal chosen(view: string)
 
-    color: Theme.side
     implicitWidth: iconsOnly ? 68 : Theme.px(198)
     implicitHeight: buttons.implicitHeight + 12
 
@@ -23,15 +30,27 @@ Rectangle {
     Accessible.name: qsTr("Bereiche")
 
     Rectangle {
-        visible: root.atBottom
-        width: parent.width
-        height: 1
-        color: Theme.line
+        anchors {
+            fill: parent
+            leftMargin: -root.beyondLeft
+            topMargin: -root.beyondTop
+            rightMargin: -root.beyondRight
+            bottomMargin: -root.beyondBottom
+        }
+        color: Theme.side
+
+        Rectangle {
+            visible: root.atBottom
+            width: parent.width
+            height: 1
+            color: Theme.line
+        }
     }
 
     GridLayout {
         id: buttons
 
+        visible: root.showsButtons
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: root.atBottom ? 6 : 10 }
         columns: root.atBottom ? 4 : 1
         rowSpacing: 4

@@ -46,6 +46,7 @@ private slots:
     void showsTheBestMove();
     void pausesAndContinues();
     void explainsErrors();
+    void explainsADeviceThatCannotRunTheEngine();
     void explainsErrorsOfTriedMoves();
     void newLevelKeepsResults();
     void explainsOpenGames();
@@ -501,6 +502,47 @@ void TestAnalysisView::explainsErrors()
     mode_.clear();
     app_->click(app_->itemWithText("Erneut versuchen"));
     QVERIFY(AppWindow::waitUntil([&] { return analysis()->position().complete; }));
+}
+
+// Android with memory pages of 16 KB refuses the official Stockfish.
+void TestAnalysisView::explainsADeviceThatCannotRunTheEngine()
+{
+#ifndef Q_OS_LINUX
+    QSKIP("Only programs for Linux and Android have this property.");
+#endif
+    int starts = 0;
+    AppWindow app(AppWindow::withoutInternet(), engineProgram(QStringLiteral(TEST_ENGINE), [&starts] {
+        ++starts;
+        return QStringList{"exits-at-start"};
+    }, 16384));
+    QVERIFY(app.open({412, 915}));
+    auto *analysis = app.singleton<GameAnalysis>("GameAnalysis");
+    analysis->setLevel(GameAnalysis::Thorough); // not in the cache
+    app.load(kFinished);
+    const QString text = "Dieses Gerät kann das mitgelieferte Stockfish nicht ausführen, deshalb gibt es hier keine Bewertung. Alles andere funktioniert wie gewohnt.";
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Analysis failed"));
+    QTest::keyClick(app.window(), Qt::Key_A);
+    QTRY_COMPARE(analysis->errorText(), text);
+    // Neither a second try by the app nor one that is offered
+    QCOMPARE(starts, 1);
+    app.window()->grabWindow();
+    QVERIFY(app.itemWithText(text));
+    QVERIFY(!app.itemWithText("Erneut versuchen"));
+    QTest::keyClick(app.window(), Qt::Key_A);
+    analysis->retry();
+    // The next game says so at once, and everything else works.
+    app.load(kOpen);
+    QCOMPARE(app.session()->game().mainLine().size(), 5);
+    app.window()->grabWindow();
+    QVERIFY(app.itemWithText(text));
+    QVERIFY(!app.itemWithText("Stellung bewerten") && !app.itemWithText("Partie analysieren"));
+    analysis->setFollowsBoard(true);
+    app.session()->goToEnd();
+    QTest::qWait(20);
+    analysis->setFollowsBoard(false);
+    QCOMPARE(starts, 1);
+    analysis->setLevel(GameAnalysis::Fast);
+    QVERIFY2(app.errors().isEmpty(), qPrintable(app.errors().join('\n')));
 }
 
 void TestAnalysisView::explainsErrorsOfTriedMoves()

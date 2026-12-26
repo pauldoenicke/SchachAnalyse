@@ -121,7 +121,8 @@ private:
     void dropConnection();
     void close(const std::optional<RoomProblem> &problem);
     void checkTimes();
-    void noticeSleep();
+    // Whether the app was asleep just now
+    bool noticeSleep();
     void schedule();
     void send(const PlayerMessage &message);
     void sendIfJoined(const PlayerMessage &message);

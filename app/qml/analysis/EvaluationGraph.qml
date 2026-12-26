@@ -8,6 +8,9 @@ import QtQuick.Templates as T
 T.Slider {
     id: control
 
+    // For EdgeSwipe: a drag here leads through the moves.
+    readonly property bool ownsSideDrags: true
+
     // Areas between the curve and the lower or upper edge. Positions that are not evaluated yet leave a gap.
     readonly property list<double> points: GameAnalysis.evaluatedCount > 0 ? GameAnalysis.moves.whitePoints() : []
     readonly property var whiteAreas: areasTo(height)

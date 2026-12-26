@@ -1,6 +1,6 @@
 # Plan
 
-**Status:** Implementation approved on 2026-12-22. Work packages 1 to 11 are implemented, the app has its final name OwlMate. Next is the first release, then work package 13. Everything else about the status is in the [handover](handover.md).
+**Status:** Implementation approved on 2026-12-22. Work packages 1 to 11 and 13 are implemented, the app has its final name OwlMate. Release 0.1.0 is published. Next is work package 22. Everything else about the status is in the [handover](handover.md).
 
 ## Goal
 
@@ -87,7 +87,7 @@ The phone versions are the same Qt app with the same QML. The layout follows L3 
 
 - **Build:** Qt 6.12.1 for `arm64_v8a`, according to Qt with NDK r30 and JDK 21. Runs from Android 10 (API 29), because the official Stockfish is built for that. The result is an APK on the GitHub release.
 - **Engine:** Stockfish 19 is officially available as `stockfish-android-arm64-universal.tar.gz` (about 80 MB). Android forbids apps to start programs from their data folder. Stockfish therefore lies as `libstockfish.so` under `libs/arm64-v8a` in the APK and starts from `nativeLibraryDir`. For this, `QT_ANDROID_LEGACY_PACKAGING` must be set to `TRUE`, otherwise the file is not unpacked. `QT_ANDROID_EXTRA_LIBS` does not fit, it loads files as a library. New versions come only with an app release. Work package 3 proves the start with a release APK on a real device.
-- **Open, devices with 16 KB memory pages:** The official Stockfish is aligned to 4 KB pages and presumably does not start there. A remedy would be a build of our own from the source code. Decide before work package 13.
+- **Open, devices with 16 KB memory pages:** The official Stockfish is aligned to 4 KB pages and presumably does not start there. A remedy would be a build of our own from the source code. Decision of the user on 2026-12-25: for now, the app only says so clearly, and everything else works. A build of our own would be a work package of its own.
 - **Economical:** fewer threads and less hash than on the desktop. In the background, the analysis pauses.
 - **Files:** PGN through "Open with" and "Share", links from Chess.com likewise through "Share".
 - **Signing:** The key lives only in GitHub Secrets and as a backup with the user, never in the repo. All releases use the same one, otherwise updates cannot be installed. If it is missing, `release.yml` publishes the release without an APK and warns (decision of the user on 2026-12-25).
@@ -96,7 +96,7 @@ The phone versions are the same Qt app with the same QML. The layout follows L3 
 **iPhone and iPad**
 
 - **Build:** Qt 6.12.1 for iOS, from iOS 18, on a macOS runner from GitHub with `xcodebuild` and `CODE_SIGNING_ALLOWED=NO`. The result is an **unsigned `.ipa`** (ZIP with `Payload/OwlMate.app`) on the GitHub release. An Apple certificate never goes into the repo or the CI.
-- **Installation:** The user signs the `.ipa` at installation with their own Apple ID, with a sideload tool or Xcode. With a free Apple ID, the app expires after seven days and has to be renewed, at most three such apps are allowed per device. With a paid developer account it lasts about a year. Work package 1 chooses a maintained tool that also runs under Linux, and proves that the unsigned `.ipa` can be installed with it. Work package 13 describes the way in the README.
+- **Installation:** The user signs the `.ipa` at installation with their own Apple ID, with a sideload tool or Xcode. With a free Apple ID, the app expires after seven days and has to be renewed, at most three such apps are allowed per device. With a paid developer account it lasts about a year. The README describes the way with SideStore, and with iloader on a computer. Impactor is no longer maintained since 2026-12-04.
 - **Engine:** iOS allows no processes of our own, `QProcess` does not exist there, and neither does an official Stockfish for iOS. Stockfish 19 is therefore built as a library into the app from the source code of `sf_19` and runs in a thread of its own. Work package 3 uses the class `Engine` from `engine.h` with its callbacks for this, not `main.cpp` or the UCI loop. FEN and options are checked beforehand and hash stays small, because on some errors Stockfish ends the whole process and with it the app. New versions come only with an app release.
 - **Permissions:** only functions that a free Apple ID can sign, so no push notifications.
 - **Files:** PGN through "Open with", links from Chess.com through the clipboard. An own "Share" extension is dropped for now, the import itself stays complete.
@@ -202,7 +202,7 @@ One subagent and one feature branch per work package.
 | 10 | Presentation mode, also for loaded finished games | 6, 9 | Desktop, phone and browser in the same room | implemented, open on devices and between two networks |
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | implemented, open on Windows and macOS |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
-| 13 | Phone integration: share and open, back gesture, background, restore, instructions for installing the `.ipa` | 4, 5, 6, 9 | UI rules H1 to H7 on an Android phone and an iPhone | open |
+| 13 | Phone integration: share and open, back gesture, background, restore, instructions for installing the `.ipa` | 4, 5, 6, 9 | UI rules H1 to H7 on an Android phone and an iPhone | implemented, checked in the Android emulator, open on devices |
 | 20 | Profile pictures from Chess.com beside the players | 4, 5 | With and without a picture, offline, damaged image, foreign host, private mode of the setting, all window sizes | open |
 | 16 | App languages: switch between German and English in the settings, further languages by adding a translation file | 4–11, 13 | Every view in every language without cut off text, switch without restart, no missing translations | open |
 | 14 | Finish the documentation: README with images, `docs/building.md`, `docs/architecture.md` and `docs/code.md` complete, all in English | 1–13 | An agent without prior knowledge sets up, builds and tests the project alone from the docs | open |
@@ -214,7 +214,7 @@ One subagent and one feature branch per work package.
 | 22 | Updates of the app: look for a newer version on GitHub, download, check and install it | 8, first release | From an older to a newer version on every system, wrong checksum, abort, offline, no space, no write permission, never during a game against a friend | open |
 | 23 | Puzzles with several modes: rated, against the clock, three mistakes, puzzle of the day, themes, duel against a friend | 2, 4, 7, duel also 9 | Every mode played through on desktop, phone and in the browser, rating against known values, wrong and alternative solutions, offline, damaged puzzle file, time running out | open |
 
-After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. The order from here on (decision of the user on 2026-12-25): work package 13, which has already begun, then 22 as the next one, then 12, 23, 20, 16, 14, 15, 17, 18, 19 and 21. The puzzles come before the languages and the documentation, so that both include them.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. The order from here on (decision of the user on 2026-12-25): work package 13, then 22 as the next one, then 12, 23, 20, 16, 14, 15, 17, 18, 19 and 21. The puzzles come before the languages and the documentation, so that both include them.
 
 **Profile pictures (work package 20)**
 

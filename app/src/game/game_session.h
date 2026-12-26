@@ -5,6 +5,7 @@
 #include "board/board_model.h"
 #include "core/game/game.h"
 #include "game/game_file.h"
+#include "game/kept_game.h"
 #include "game/move_list_model.h"
 #include "game/move_path.h"
 #include "game/player.h"
@@ -49,6 +50,8 @@ class GameSession : public QObject
     Q_PROPERTY(bool replacementPending READ isReplacementPending NOTIFY replacementPendingChanged FINAL)
     // Where the game comes from or was saved to, empty if there is no such file
     Q_PROPERTY(QString fileName READ fileName NOTIFY fileChanged FINAL)
+    // It can be read and written again. Phones only lend a file, then there is nothing but its name.
+    Q_PROPERTY(bool hasFile READ hasFile NOTIFY fileChanged FINAL)
     // The file holds nothing but this game, so saving can replace it.
     Q_PROPERTY(bool ownsFile READ ownsFile NOTIFY fileChanged FINAL)
     // A game against a friend is on the board, or was until its end.
@@ -76,6 +79,12 @@ public:
     void setGame(core::Game game, GameFile file = {}, bool isSaved = true);
     // From the app of a friend, so it is in no file. Unsaved moves on the board are asked about first.
     void receiveGame(core::Game game);
+
+    // Every game that is here, as if nothing was being decided: first the one on the board, then those below it.
+    std::vector<KeptGame> games() const;
+    // Puts back what games() has returned when the app was closed. If a game against a friend is already on the board,
+    // it stays there, and only unsaved ones wait below it, as if they had been there before.
+    void restore(std::vector<KeptGame> games);
 
     bool isLive() const { return live_; }
     bool coversMoves() const { return !covered_.empty(); }
@@ -107,8 +116,9 @@ public:
     GameFile pendingFile() const { return pending_ ? pending_->file : GameFile(); }
 
     const GameFile &file() const { return file_; }
-    QString fileName() const { return file_.url.fileName(); }
-    bool ownsFile() const { return !file_.url.isEmpty() && file_.obstacle.isEmpty(); }
+    QString fileName() const { return file_.name.isEmpty() ? file_.url.fileName() : file_.name; }
+    bool hasFile() const { return !file_.url.isEmpty(); }
+    bool ownsFile() const { return hasFile() && file_.obstacle.isEmpty(); }
     // The game is in this file now.
     void markSavedTo(const GameFile &file);
 
@@ -190,18 +200,11 @@ private:
     };
 
     // Everything about a game that is on the board or comes back there
-    struct Shown {
-        core::Game game = core::Game();
-        GameFile file = {};
-        core::Game::NodeId current = core::Game::kStart;
-        core::Game::NodeId lastPlayed = core::Game::kStart;
-        bool isModified = false;
+    struct Shown : KeptGame {
         bool isGivenUp = false;
-        bool isFriendGame = false;
-        bool isLive = false;
-        bool isReceived = false;
     };
 
+    KeptGame onBoard() const;
     Shown take();
     void put(Shown shown);
     // Puts the next game that would be lost on the board. Returns false if there is none.
