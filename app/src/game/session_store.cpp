@@ -251,3 +251,8 @@ QStringList SessionStore::gamesAside(const QString &name) const
     }
     return found;
 }
+
+bool SessionStore::deleteAside(const QString &name) const
+{
+    return !filesAside().contains(name) || QFile::remove(QDir(folder_).filePath(name));
+}

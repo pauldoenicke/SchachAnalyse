@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "game/session_keeper.h"
 
+#include "core/notation/pgn_reader.h"
 #include "game/game_session.h"
 
 #include <QGuiApplication>
@@ -120,7 +121,8 @@ void SessionKeeper::lookAside()
     const QStringList dismissed = QSettings().value(kDismissedKey).toStringList();
     hasUnknownFiles_ = false;
     lostGames_.clear();
-    for (const QString &name : store_->filesAside()) {
+    filesAside_ = store_->filesAside();
+    for (const QString &name : std::as_const(filesAside_)) {
         if (dismissed.contains(name))
             continue;
         hasUnknownFiles_ = true;
@@ -147,6 +149,33 @@ void SessionKeeper::dismissNotice()
     if (store_ && !hasLosses_)
         QSettings().setValue(kDismissedKey, store_->filesAside());
     emit noticeChanged();
+}
+
+QString SessionKeeper::gamesIn(const QStringList &files) const
+{
+    QStringList games;
+    for (const QString &name : files)
+        games << store_->gamesAside(name);
+    games.removeDuplicates();
+    games.removeIf([](const QString &pgn) { return core::readPgn(pgn.toStdString()).games.empty(); });
+    return games.join(QStringLiteral("\n\n"));
+}
+
+bool SessionKeeper::deleteAside(const QStringList &files)
+{
+    if (!store_)
+        return files.isEmpty();
+    // The next file that is put aside may get one of these names again, and then needs its message.
+    QSettings settings;
+    QStringList dismissed = settings.value(kDismissedKey).toStringList();
+    dismissed.removeIf([&files](const QString &name) { return files.contains(name); });
+    settings.setValue(kDismissedKey, dismissed);
+    settings.sync();
+    bool isGone = true;
+    for (const QString &name : files)
+        isGone = store_->deleteAside(name) && isGone;
+    lookAside();
+    return isGone;
 }
 
 bool SessionKeeper::store()

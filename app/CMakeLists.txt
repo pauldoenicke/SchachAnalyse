@@ -71,10 +71,12 @@ set(qml_files
   qml/friend/RoomTerms.qml
   qml/friend/StepRow.qml
   qml/load/FileDialogs.qml
+  qml/load/DeleteLostQuestion.qml
   qml/load/DropTarget.qml
   qml/load/GameChoice.qml
   qml/load/LoadPage.qml
   qml/load/LoadingNotice.qml
+  qml/load/LostGames.qml
   qml/load/OverwriteQuestion.qml
   qml/load/QuestionBox.qml
   qml/load/RecentPlayers.qml

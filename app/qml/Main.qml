@@ -39,6 +39,7 @@ ApplicationWindow {
         : GameSession.asks ? "unsavedQuestion" // It may be about to open.
         : friendQuestion.visible ? "friendQuestion"
         : FriendGame.decisionNeeded ? "keepQuestion"
+        : lostQuestion.visible ? "lostQuestion"
         : loadPage.filterOpen ? "filter"
         : GameSession.promotionSquare >= 0 ? "promotion"
         : GameLoader.choices.count > 0 ? "choices"
@@ -114,6 +115,9 @@ ApplicationWindow {
             break;
         case "keepQuestion":
             FriendGame.cancelDecision();
+            break;
+        case "lostQuestion":
+            lostQuestion.cancel();
             break;
         case "filter":
             loadPage.closeFilter();
@@ -266,7 +270,7 @@ ApplicationWindow {
 
         // Without a dialog for saving there is still copying.
         save.enabled: dialogs.canSave && !blocked
-        blocked: GameSession.asks || overwriteQuestion.visible || friendQuestion.visible || FriendGame.decisionNeeded || dialogs.choosing || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
+        blocked: GameSession.asks || overwriteQuestion.visible || friendQuestion.visible || FriendGame.decisionNeeded || lostQuestion.visible || dialogs.choosing || loadPage.filterOpen || (stockfishPage.item?.asking ?? false)
         desktop: root.desktop
         bottomSide: board.flipped ? 1 : 0
         listening: root.shortcutsApply && !root.typing
@@ -328,7 +332,7 @@ ApplicationWindow {
 
         window: root
         enabled: root.swipesBack && !MovePreview.source
-        overlaid: ["overwriteQuestion", "unsavedQuestion", "friendQuestion", "keepQuestion", "filter", "promotion"].includes(root.topLayer)
+        overlaid: ["overwriteQuestion", "unsavedQuestion", "friendQuestion", "keepQuestion", "lostQuestion", "filter", "promotion"].includes(root.topLayer)
         onBegan: found = root.topLayer
         onSwiped: {
             if (Qt.inputMethod.visible)
@@ -392,6 +396,8 @@ ApplicationWindow {
         target: GameAnalysis
 
         function onLockedChanged() {
+            if (GameAnalysis.locked)
+                lostQuestion.close();
             if (GameAnalysis.locked && ["load", "analysisSettings", "stockfish"].includes(root.view))
                 root.view = root.home;
         }
@@ -520,6 +526,11 @@ ApplicationWindow {
         }
     }
     KeepQuestion {}
+    DeleteLostQuestion {
+        id: lostQuestion
+
+        onFailed: reason => problem.text = reason
+    }
 
     // Above the question about unsaved moves, which stays open if this one is cancelled.
     OverwriteQuestion {
@@ -663,6 +674,7 @@ ApplicationWindow {
                 stacked: root.stacked
                 covered: Math.max(0, root.keyboardHeight - root.SafeArea.margins.bottom)
                 onBack: root.goBack()
+                onLostDeletionRequested: lostQuestion.ask()
             }
             FriendPage {
                 id: friendPage

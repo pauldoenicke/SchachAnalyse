@@ -54,7 +54,7 @@ namespace {
 
 const QStringList kScenes{"analysis", "load", "friend", "appearance", "analysisSettings", "friendSettings",
     "moves", "message", "preview", "promotion", "choices", "username", "results", "filter",
-    "unsavedQuestion", "friendQuestion", "keepQuestion", "overwriteQuestion", "loadKeyboard", "filterKeyboard"};
+    "unsavedQuestion", "friendQuestion", "keepQuestion", "overwriteQuestion", "lostQuestion", "loadKeyboard", "filterKeyboard"};
 
 void addPhones()
 {
@@ -188,8 +188,8 @@ void TestEdges::open(const QString &what)
         game->setName("Anna");
         game->createRoom(0, 0, FriendGame::White, true);
         QTRY_VERIFY(app_->itemWithText("Nicht sichern"));
-    } else if (what == "friendQuestion" || what == "overwriteQuestion") {
-        const QByteArray type = what == "friendQuestion" ? "FriendQuestion_QML" : "OverwriteQuestion_QML";
+    } else if (what == "friendQuestion" || what == "overwriteQuestion" || what == "lostQuestion") {
+        const QByteArray type = what == "friendQuestion" ? "FriendQuestion_QML" : what == "lostQuestion" ? "DeleteLostQuestion_QML" : "OverwriteQuestion_QML";
         QObject *question = nullptr;
         for (QObject *object : window->findChildren<QObject *>()) {
             if (QByteArray(object->metaObject()->className()).startsWith(type))

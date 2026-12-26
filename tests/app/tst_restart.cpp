@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app_window.h"
 #include "tests/core/same_game.h"
+#include "wide_font.h"
 
 #include "analysis/game_analysis.h"
 #include "core/notation/pgn_reader.h"
@@ -64,6 +65,13 @@ private slots:
     void lostGamesAreUnsaved();
     void noticeDependsOnTheFiles();
     void noticeWithoutAFileAside();
+    void lostGamesCanBeOpenedLater();
+    void lostGamesCanBeDeleted();
+    void newNamesAreAnnouncedAgain();
+    void unreadableFilesCanOnlyBeDeleted();
+    void lostGamesAreLockedDuringAGame();
+    void entryForLostGamesFits_data();
+    void entryForLostGamesFits();
     void onlyTheAppCanRead();
     void quittingNeedsNoQuestion();
     void quittingAsksIfStoringFails();
@@ -116,6 +124,27 @@ private:
     {
         app_ = AppWindow::phone();
         QVERIFY(app_->open({412, 915}));
+    }
+    // As if an earlier start had put this aside, and the user had closed the message about it
+    void startWithLost(const QByteArray &games)
+    {
+        kill();
+        write(withChecksum(R"({"version":2,"games":)" + games + "}"));
+        start();
+        app_->singleton<SessionKeeper>("SessionKeeper")->dismissNotice();
+        restart();
+        QCOMPARE(notice(), "");
+        app_->window()->setProperty("view", "load");
+    }
+    // Wherever it is on the page
+    void press(const QString &text)
+    {
+        QTRY_VERIFY2(app_->itemWithText(text), qPrintable(text));
+        QQuickItem *button = app_->itemWithText(text);
+        app_->window()->grabWindow();
+        button->setFocus(false);
+        button->forceActiveFocus(Qt::TabFocusReason); // scrolls to it
+        app_->click(button);
     }
     QString view() { return app_->window()->property("view").toString(); }
     bool asks() { return app_->itemWithText("Verwerfen") != nullptr; }
@@ -726,6 +755,164 @@ void TestRestart::noticeWithoutAFileAside()
 #else
     QSKIP("Needs the rights of folders");
 #endif
+}
+
+namespace {
+
+const auto kOpenLost = QStringLiteral("Aufgehobene Partien öffnen");
+const auto kDeleteLost = QStringLiteral("Aufgehobene Partien löschen …");
+
+} // namespace
+
+void TestRestart::lostGamesCanBeOpenedLater()
+{
+    app_->window()->setProperty("view", "load");
+    QVERIFY(!app_->itemWithText(kOpenLost) && !app_->itemWithText(kDeleteLost));
+
+    startWithLost(R"([{"pgn":"1. e4 e5 2. Nf3 *","unsaved":true}])");
+    press(kOpenLost);
+    app_->waitForLoader();
+    QCOMPARE(app_->session()->game().mainLine().size(), 4);
+    QVERIFY(app_->session()->isModified());
+    QCOMPARE(view(), "analysis");
+
+    // Several, from two files, and one of them cannot be read
+    startWithLost(R"([{"pgn":"1. c4 *","unsaved":true},{"pgn":"1. e5 *","unsaved":true}])");
+    press(kOpenLost);
+    app_->waitForLoader();
+    QCOMPARE(app_->loader()->choices()->rowCount(), 2);
+    app_->loader()->choose(1);
+    QCOMPARE(app_->session()->game().mainLine().size(), 2);
+    QCOMPARE(namesAside().size(), 2);
+}
+
+void TestRestart::lostGamesCanBeDeleted()
+{
+    startWithLost(R"([{"pgn":"1. e4 *","unsaved":true}])");
+    const QByteArrayList before = aside();
+    QCOMPARE(before.size(), 1);
+    // The first answer keeps them, and so does going back.
+    press(kDeleteLost);
+    QTRY_VERIFY(app_->itemWithText("Behalten") && app_->itemWithText("Behalten")->hasActiveFocus());
+    app_->click(app_->itemWithText("Behalten"));
+    QTRY_VERIFY(!app_->itemWithText("Behalten"));
+    press(kDeleteLost);
+    QTRY_VERIFY(app_->itemWithText("Behalten"));
+    QCOMPARE(app_->window()->property("topLayer").toString(), "lostQuestion");
+    QMetaObject::invokeMethod(app_->window(), "goBack");
+    QTRY_VERIFY(!app_->itemWithText("Behalten"));
+    QCOMPARE(view(), "load");
+    QVERIFY(aside() == before);
+
+    press(kDeleteLost);
+    QTRY_VERIFY(app_->itemWithText("Endgültig löschen"));
+    // Another one that is put aside meanwhile is not part of the question.
+    const QByteArray later = withChecksum(R"({"version":2,"games":[{"pgn":"1. d4 *","unsaved":true}]})");
+    write(later);
+    QVERIFY(!SessionStore(folder()).putAside().isEmpty());
+    app_->click(app_->itemWithText("Endgültig löschen"));
+    QTRY_VERIFY(aside() == QByteArrayList{later});
+    press(kDeleteLost);
+    QTRY_VERIFY(app_->itemWithText("Endgültig löschen"));
+    app_->click(app_->itemWithText("Endgültig löschen"));
+    QTRY_COMPARE(namesAside(), QStringList());
+    QTRY_VERIFY(!app_->itemWithText(kOpenLost) && !app_->itemWithText(kDeleteLost));
+}
+
+// After everything was deleted, the first name is used again.
+void TestRestart::newNamesAreAnnouncedAgain()
+{
+    startWithLost(R"([{"pgn":"1. e4 *","unsaved":true}])");
+    const QStringList names = namesAside();
+    QVERIFY(app_->singleton<SessionKeeper>("SessionKeeper")->deleteAside(names));
+    kill();
+    write(withChecksum(R"({"version":2,"games":[{"pgn":"1. d4 *","unsaved":true}]})"));
+    start();
+    QCOMPARE(namesAside(), names);
+    QVERIFY(!notice().isEmpty());
+}
+
+void TestRestart::unreadableFilesCanOnlyBeDeleted()
+{
+    for (const char *games : {"[]", R"([{"pgn":"1. e5 *"}])"}) {
+        startWithLost(games);
+        QTRY_VERIFY(app_->itemWithText(kDeleteLost));
+        QVERIFY(!app_->itemWithText(kOpenLost));
+        QVERIFY(app_->itemWithText("Sie sind beschädigt und lassen sich nicht öffnen. Du kannst sie nur noch löschen."));
+    }
+}
+
+// Rule T5
+void TestRestart::lostGamesAreLockedDuringAGame()
+{
+    startWithLost(R"([{"pgn":"1. e4 *","unsaved":true}])");
+    press(kDeleteLost);
+    QTRY_VERIFY(app_->itemWithText("Behalten"));
+    app_->singleton<GameAnalysis>("GameAnalysis")->setLocked(true);
+    QTRY_VERIFY(!app_->itemWithText("Behalten"));
+    QVERIFY(view() != "load");
+    QVERIFY(!app_->itemWithText(kOpenLost) && !app_->itemWithText(kDeleteLost));
+    app_->loader()->loadUnsaved("1. e4 *");
+    QCOMPARE(app_->session()->game().mainLine().size(), 1);
+    QCOMPARE(namesAside().size(), 1);
+}
+
+void TestRestart::entryForLostGamesFits_data()
+{
+    QTest::addColumn<QByteArray>("games");
+    QTest::newRow("readable") << QByteArray(R"([{"pgn":"1. e4 *","unsaved":true}])");
+    QTest::newRow("damaged") << QByteArray("[]");
+}
+
+// Rules L4, L6 and B3
+void TestRestart::entryForLostGamesFits()
+{
+    QFETCH(QByteArray, games);
+    startWithLost(games);
+    // Until then, the window is empty.
+    QTRY_COMPARE(app_->window()->property("contentItem").value<QQuickItem *>()->opacity(), 1);
+    const QFont font = QGuiApplication::font();
+    const auto restore = qScopeGuard([&font] { QGuiApplication::setFont(font); });
+    const auto check = [this](QQuickItem *root, const QByteArray &where) {
+        QList<QQuickItem *> open{root};
+        while (!open.isEmpty()) {
+            QQuickItem *item = open.takeLast();
+            if (!item->isVisible())
+                continue;
+            open += item->childItems();
+            const QRectF area = AppWindow::area(item);
+            if (item->inherits("QQuickAbstractButton"))
+                QVERIFY2(item->width() >= 44 && item->height() >= 44, where);
+            if (!item->inherits("QQuickText"))
+                continue;
+            QVERIFY2(area.left() >= 0 && area.right() <= app_->window()->width(), where + describeWidth(item));
+            QVERIFY2(item->property("contentWidth").toDouble() <= item->width() + 1, where + describeWidth(item));
+            QVERIFY2(item->property("contentHeight").toDouble() <= item->height() + 1, where + describeWidth(item));
+        }
+    };
+    for (const bool wide : {false, true}) {
+        QGuiApplication::setFont(wide ? wideFont() : font);
+        for (const int textSize : {100, 200}) {
+            app_->appearance()->setTextSize(textSize);
+            for (const QSize size : {QSize(360, 800), QSize(375, 812), QSize(440, 956), QSize(812, 375)}) {
+                app_->resize(size);
+                const QByteArray where = QStringLiteral("%1x%2, %3 %%4: ").arg(size.width()).arg(size.height()).arg(textSize)
+                                             .arg(wide ? ", wide" : "").toUtf8();
+                app_->itemWithText(kDeleteLost)->setFocus(false);
+                app_->itemWithText(kDeleteLost)->forceActiveFocus(Qt::TabFocusReason);
+                app_->window()->grabWindow();
+                QVERIFY2(QRectF(QPointF(0, 0), QSizeF(size)).contains(AppWindow::area(app_->itemWithText(kDeleteLost))), where);
+                check(app_->item("LostGames"), where);
+                press(kDeleteLost);
+                QTRY_VERIFY(app_->itemWithText("Behalten"));
+                app_->window()->grabWindow();
+                check(app_->item("QQuickPopupItem"), where);
+                QMetaObject::invokeMethod(app_->window(), "goBack");
+                QTRY_VERIFY(!app_->itemWithText("Behalten"));
+            }
+        }
+    }
+    app_->appearance()->setTextSize(100);
 }
 
 int main(int argc, char **argv)
