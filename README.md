@@ -31,8 +31,32 @@ A native chess analysis app built with Qt 6, C++20 and QML. One code base for Li
 - PGN files by double click, drag and drop or from the list of recent games. Saving never overwrites anything that would get lost
 - Eight themes in light and dark, custom colors and imported piece sets
 - Layouts for desktop, tablet and phone
+- On phones: open PGN files from other apps, share games and links into the Android app, go back by gesture. The last game with all moves that were tried out is there again after a restart
 
-The automatic tests run on Linux and macOS. The apps for iPhone and the browser are built, but hardly tried out yet.
+The automatic tests run on Linux and macOS. The apps for iPhone and the browser are built, but hardly tried out yet. The Android app has only been tried out in an emulator, where Stockfish does not start.
+
+## Installing on an iPhone or iPad
+
+The `.ipa` is not signed and in no store. A tool signs it with your own Apple Account while installing it. The app needs iOS 18 or newer.
+
+**With [SideStore](https://sidestore.io) already on the device,** no computer is needed:
+
+1. Download the `.ipa` from the [releases page](https://github.com/pauldoenicke/owlmate/releases) to the Files app.
+2. Share the file to SideStore, which signs and installs it.
+3. Let SideStore refresh the app before 7 days are over.
+
+**With a computer** (Linux, Windows or macOS) and a cable:
+
+1. Install [iloader](https://github.com/nab138/iloader), only from that page. It also needs `usbmuxd` on Linux and iTunes on Windows.
+2. Connect the unlocked device and confirm that it trusts the computer.
+3. Sign in to iloader with an Apple Account and import the `.ipa`.
+4. If iOS refuses to open the app, trust your account under Settings → General → VPN & Device Management, and turn on Settings → Privacy & Security → Developer Mode. The device restarts for that.
+
+**Good to know**
+
+- **Seven days:** With a free account, the app stops opening after 7 days until it is refreshed or installed again. Do not delete it before that, otherwise games and settings are gone. A device can have at most 3 such apps ([limits by Apple](https://developer.apple.com/support/compare-memberships/)).
+- **Your account:** Both tools are made by others and get access to the account. A second Apple Account only for this purpose is safer.
+- **Games:** Open PGN files with OwlMate from the share menu, for example in Files or Mail. Copy links from Chess.com and paste them in the app.
 
 ## Quick start
 
