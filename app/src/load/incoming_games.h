@@ -3,6 +3,7 @@
 
 #include <QByteArray>
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 #include <functional>
@@ -35,10 +36,12 @@ public:
     IncomingGames(GameLoader *loader, Reader reader, QObject *parent = nullptr);
 
     void receive(const IncomingIntent &intent);
-    // Nothing instead of the content means that it could not be read.
+    // Exactly once for every file, also if nobody waits for it any more. Nothing instead of the content means that it
+    // could not be read.
     void finishReading(int number, const QString &name, const std::optional<QByteArray> &content);
 
 private:
     GameLoader *const loader_;
     const Reader read_;
+    QSet<int> reading_; // Other apps still have to deliver these.
 };

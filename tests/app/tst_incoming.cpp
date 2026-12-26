@@ -43,6 +43,7 @@ private slots:
     void contents();
     void slowFileCanBeStopped();
     void newerWishReplacesTheFile();
+    void hangingAppsAreLimited();
     void lockAppliesToEveryWay();
     void lockDuringReading();
     void asksBeforeMovesAreLost();
@@ -261,6 +262,27 @@ void TestIncoming::newerWishReplacesTheFile()
         app_->waitForLoader();
     }
     QCOMPARE(moveCount(), 3);
+}
+
+// Every file that never arrives keeps a thread and memory.
+void TestIncoming::hangingAppsAreLimited()
+{
+    for (int i = 0; i < 10; ++i)
+        receiveFile();
+    QCOMPARE(asked_.size(), 3);
+    QVERIFY(app_->loader()->error().startsWith("Andere Apps haben mehrere Dateien noch nicht geliefert."));
+    QVERIFY(shows(app_->loader()->error()));
+    // Every file that arrives makes space for one more, although nobody waits for it any more.
+    finish("third.pgn", "1. d4 d5 *");
+    QCOMPARE(app_->session()->fileName(), "");
+    receiveFile();
+    QCOMPARE(asked_.size(), 4);
+    QCOMPARE(app_->loader()->error(), "");
+    receiveFile();
+    QCOMPARE(asked_.size(), 4);
+    incoming_->finishReading(asked_[0].first, "first.pgn", std::nullopt);
+    receiveFile();
+    QCOMPARE(asked_.size(), 5);
 }
 
 void TestIncoming::lockAppliesToEveryWay()

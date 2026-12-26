@@ -17,6 +17,9 @@ bool isFromAnotherApp(const IncomingIntent &intent)
         && !app.startsWith(QStringLiteral(APP_ID), Qt::CaseInsensitive);
 }
 
+// Each one needs a thread and memory, and an app that never delivers keeps both.
+constexpr int kMostReading = 3;
+
 } // namespace
 
 IncomingGames::IncomingGames(GameLoader *loader, Reader reader, QObject *parent)
@@ -34,8 +37,15 @@ void IncomingGames::receive(const IncomingIntent &intent)
             loader_->fail(tr("Diese Datei lässt sich auf diesem Weg nicht öffnen. Wähle sie hier mit „PGN-Datei öffnen“."));
             return;
         }
-        if (const int number = loader_->awaitFile())
+        if (reading_.size() >= kMostReading) {
+            loader_->cancel(); // The user wants this file now, and none of those before.
+            loader_->fail(tr("Andere Apps haben mehrere Dateien noch nicht geliefert. Warte kurz und versuche es dann noch einmal. Hilft das nicht, starte OwlMate neu."));
+            return;
+        }
+        if (const int number = loader_->awaitFile()) {
+            reading_.insert(number);
             read_(number, intent.address);
+        }
         return;
     }
     if (isShared && !intent.text.trimmed().isEmpty())
@@ -46,5 +56,6 @@ void IncomingGames::receive(const IncomingIntent &intent)
 
 void IncomingGames::finishReading(int number, const QString &name, const std::optional<QByteArray> &content)
 {
+    reading_.remove(number);
     loader_->finishFile(number, name, content);
 }

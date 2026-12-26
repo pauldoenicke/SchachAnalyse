@@ -80,14 +80,23 @@ public final class IncomingIntents
         }
     }
 
-    /** Called from C++. The other app may only download the file now, so it has a thread of its own. */
+    /**
+     * Called from C++, which limits how many there are at the same time. The other app may only download the file now,
+     * so it has a thread of its own. Always ends in fileRead(), otherwise the file would count forever.
+     */
     public void read(int number, String address, int limit)
     {
-        new Thread(() -> {
+        final Thread thread = new Thread(() -> {
             final Uri file = Uri.parse(address);
             final byte[] content = contentOf(file, limit);
             fileRead(number, content == null ? null : nameOf(file), content);
-        }, "file of another app").start();
+        }, "file of another app");
+        try {
+            thread.start();
+        } catch (OutOfMemoryError e) {
+            Log.w(TAG, "No thread for the file of another app", e);
+            fileRead(number, null, null);
+        }
     }
 
     private byte[] contentOf(Uri file, int limit)
@@ -117,7 +126,7 @@ public final class IncomingIntents
         try (Cursor cursor = activity.getContentResolver().query(file, columns, null, null, null)) {
             if (cursor != null && cursor.moveToFirst() && cursor.getColumnCount() > 0)
                 return cursor.getString(0);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | OutOfMemoryError e) {
             Log.w(TAG, "Cannot read the name of a file", e);
         }
         return null;
