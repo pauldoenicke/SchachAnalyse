@@ -23,6 +23,11 @@ if(NOT (ANDROID OR IOS OR EMSCRIPTEN))
 endif()
 
 find_package(Qt6 6.12 REQUIRED COMPONENTS Network Quick QuickControls2 Svg)
+if(WIN32)
+  # Qt puts all programs into one folder there. The app looks for Stockfish relative to its own folder, so it has to be
+  # one below the build folder, as in the package. By default it would be the build folder itself.
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin")
+endif()
 qt_standard_project_setup(REQUIRES 6.12)
 # The QML module has the same name as the app. In the same folder it would clash with the binary.
 set(QT_QML_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/qml")

@@ -31,6 +31,16 @@ foreach(scale IN ITEMS 1.5 2)
     )
   endforeach()
 endforeach()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # A colon in the path of the temporary folder, as with the drives of Windows
+  set(folder "${CMAKE_CURRENT_BINARY_DIR}/C:")
+  file(MAKE_DIRECTORY "${folder}")
+  add_test(NAME app.window_path_with_colon COMMAND tst_window version)
+  set_tests_properties(app.window_path_with_colon PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;TMPDIR=${folder}"
+    TIMEOUT 60
+  )
+endif()
 # For a file that behaves like one on Android
 set(QT_NO_PRIVATE_MODULE_WARNING ON)
 find_package(Qt6 6.12 REQUIRED COMPONENTS CorePrivate)

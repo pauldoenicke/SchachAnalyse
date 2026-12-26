@@ -24,10 +24,11 @@ private slots:
     void importedPiecesSurviveRestart();
 
 private:
-    QUrl pieceFolder(const QString &name)
+    // A new one for every call. Names of tests are no good for it, Windows does not allow every character.
+    QUrl pieceFolder()
     {
         const QDir source(":/pieces/angular");
-        QDir target(folder_.filePath(name));
+        QDir target(folder_.filePath(QString::number(++folders_)));
         target.mkpath(".");
         for (const QString &file : source.entryList())
             QFile::copy(source.filePath(file), target.filePath(file));
@@ -41,6 +42,7 @@ private:
     }
 
     QTemporaryDir folder_;
+    int folders_ = 0;
 };
 
 void TestAppearance::modeChangesTheColors()
@@ -116,7 +118,7 @@ void TestAppearance::boardIsRedrawn()
 
 void TestAppearance::importNamesMissingPieces()
 {
-    const QUrl folder = pieceFolder("missing");
+    const QUrl folder = pieceFolder();
     QFile::remove(folder.toLocalFile() + "/wQ.svg");
     QFile::remove(folder.toLocalFile() + "/bP.svg");
     PieceSets sets;
@@ -128,7 +130,7 @@ void TestAppearance::importNamesMissingPieces()
 
 void TestAppearance::importNamesDamagedPieces()
 {
-    const QUrl folder = pieceFolder("damaged");
+    const QUrl folder = pieceFolder();
     for (const char *name : {"/bN.svg", "/bB.svg"}) {
         QFile file(folder.toLocalFile() + name);
         QVERIFY(file.open(QIODevice::WriteOnly));
@@ -187,7 +189,7 @@ void TestAppearance::dangerousPiecesAreRejected_data()
 void TestAppearance::dangerousPiecesAreRejected()
 {
     QFETCH(QByteArray, content);
-    const QUrl folder = pieceFolder(QTest::currentDataTag());
+    const QUrl folder = pieceFolder();
     QFile file(folder.toLocalFile() + "/wN.svg");
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(content);
@@ -203,7 +205,7 @@ void TestAppearance::dangerousPiecesAreRejected()
 
 void TestAppearance::harmlessPiecesAreAccepted()
 {
-    const QUrl folder = pieceFolder("harmless");
+    const QUrl folder = pieceFolder();
     QFile file(folder.toLocalFile() + "/wN.svg");
     QVERIFY(file.open(QIODevice::WriteOnly));
     // As drawing programs write them, with gradients, copies and notes of their own
@@ -221,7 +223,7 @@ void TestAppearance::harmlessPiecesAreAccepted()
 
 void TestAppearance::importedPiecesSurviveRestart()
 {
-    const QUrl folder = pieceFolder("complete");
+    const QUrl folder = pieceFolder();
     // Names in capital letters and PNG are fine, too.
     QFile::rename(folder.toLocalFile() + "/wK.svg", folder.toLocalFile() + "/WK.SVG");
     QFile::remove(folder.toLocalFile() + "/wQ.svg");

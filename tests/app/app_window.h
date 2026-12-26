@@ -9,6 +9,7 @@
 #include "settings/appearance.h"
 
 #include <QDeadlineTimer>
+#include <QFile>
 #include <QGuiApplication>
 #include <QKeySequence>
 #include <QQmlApplicationEngine>
@@ -222,6 +223,10 @@ int runAppTest(int argc, char **argv)
     isolateFromDesktop(home);
     QGuiApplication app(argc, argv);
     setApplicationInfo();
+#ifndef Q_OS_LINUX
+    // The folder for tests stays. Results that an earlier run has left there would arrive all at once.
+    QFile::remove(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/analysis.cache"));
+#endif
     Test test;
     return QTest::qExec(&test, argc, argv);
 }

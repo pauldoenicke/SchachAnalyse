@@ -37,6 +37,15 @@ The tests of the user interface never touch the settings and data of the user. O
 
 On Windows, the tests of the user interface need `QT_QPA_FONTDIR` with the path of a folder that contains some fonts, for example copies of Arial and Segoe UI. Without a screen, Qt does not find those of Windows. The app itself needs no such setting.
 
+The Windows version can also be built and tested on Linux with [Wine](https://www.winehq.org), using the compiler of the packages. Install Qt with `aqt install-qt windows desktop 6.12.1 win64_mingw` and `aqt install-tool windows desktop tools_mingw1510 qt.tools.win64_mingw1510`, and unpack CMake and Ninja for Windows. Put the `bin` folders of all of them into `WINEPATH`, then run the commands above with `wine` in front. Wine 11 needs some help:
+
+- Configure with `-DCMAKE_RC_FLAGS=--use-temp-file`, otherwise `windres` cannot start the compiler.
+- `cmd.exe` cannot run the nested command that builds Mbed TLS. In `build.ninja`, remove `cmd.exe /C "…"` around `POST_BUILD` and keep what is inside.
+- Wine ignores variables with `QT_` from outside. Set them inside: `wine cmake -E env QT_QPA_FONTDIR=D:/fonts ctest --test-dir build --output-on-failure`.
+- Lock files, links and refused connections do not behave as on Windows. `app.files`, `app.old_name_takeover`, `app.search`, `engine.archive`, `sources.chesscom.http_client`, `sources.search.game_search` and `sources.game_source` fail for that reason, and locks left by `app.files` disturb the tests after it.
+
+What passes there can still fail on Windows, and the other way round.
+
 If CMake does not find Qt, add `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<kit>`.
 
 | CMake option | Default | Meaning |

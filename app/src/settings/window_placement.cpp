@@ -82,8 +82,12 @@ void WindowPlacement::restore(QWindow *window)
 
 void WindowPlacement::follow(QWindow *window)
 {
-    for (const auto signal : {&QWindow::xChanged, &QWindow::yChanged, &QWindow::widthChanged, &QWindow::heightChanged})
-        connect(window, signal, &settled_, qOverload<>(&QTimer::start));
+    // One by one: with MinGW, a list of signals from a library of Qt has other addresses than the library itself, and
+    // connect() does not find them.
+    connect(window, &QWindow::xChanged, &settled_, qOverload<>(&QTimer::start));
+    connect(window, &QWindow::yChanged, &settled_, qOverload<>(&QTimer::start));
+    connect(window, &QWindow::widthChanged, &settled_, qOverload<>(&QTimer::start));
+    connect(window, &QWindow::heightChanged, &settled_, qOverload<>(&QTimer::start));
     connect(&settled_, &QTimer::timeout, window, [this, window] {
         if (window->windowStates() == Qt::WindowNoState)
             normal_ = window->geometry();
