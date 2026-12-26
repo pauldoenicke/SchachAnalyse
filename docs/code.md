@@ -79,6 +79,7 @@
 | `src/search/filter_draft.*` | `FilterDraft`: the filter while it is being changed, and its description |
 | `src/search/game_text.*` | Outcome, time control, accuracy and dates in words |
 | `src/search/recent_players.*` | The names searched last |
+| `src/settings/activity_background.*` | Gives the background of the activity of Android the color of the window. Only built for Android |
 | `src/settings/appearance.*` | `Appearance`: theme, mode, colors, pieces, text size |
 | `src/settings/theme_catalog.*` | All themes. A new theme is one more entry |
 | `src/settings/app_theme.*` | `AppTheme`, `ThemeSurfaces` and the colors calculated from them |

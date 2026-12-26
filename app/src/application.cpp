@@ -6,6 +6,7 @@
 #include "game/session_keeper.h"
 #ifdef Q_OS_ANDROID
 #include "load/android_intents.h"
+#include "settings/activity_background.h"
 #endif
 #include "load/file_open_listener.h"
 #include "load/game_loader.h"
@@ -19,6 +20,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQuickWindow>
 
 #include <algorithm>
 
@@ -59,6 +61,8 @@ void loadWindow(QQmlApplicationEngine &engine, const GameSourceSettings &sources
     // Whatever the system hands over comes last and takes the place of the last game, with the usual question.
     listener->start();
 #ifdef Q_OS_ANDROID
+    if (!engine.rootObjects().isEmpty())
+        matchActivityBackground(qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()));
     receiveAndroidIntents(loader);
 #endif
 }

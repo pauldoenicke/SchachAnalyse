@@ -165,7 +165,8 @@ ApplicationWindow {
     minimumWidth: desktop ? 480 : 0
     minimumHeight: desktop ? 640 : 0
     visible: true
-    color: Theme.window
+    // Shows below the navigation if the display has no whole number of units.
+    color: phone && stacked && arranged ? Theme.side : Theme.window
 
     // On a phone, the colors reach to every edge of the display, also below the camera and the bars of the system.
     // Without the hint, Qt makes the window smaller instead. The padding of the window keeps the contents out of there.

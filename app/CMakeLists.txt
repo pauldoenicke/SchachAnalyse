@@ -128,7 +128,8 @@ if(ENGINE_UPDATES)
   )
 endif()
 if(ANDROID)
-  set(phone_sources src/load/android_intents.cpp src/load/android_intents.h)
+  set(phone_sources src/load/android_intents.cpp src/load/android_intents.h
+    src/settings/activity_background.cpp src/settings/activity_background.h)
 endif()
 set_source_files_properties(qml/theme/Theme.qml qml/analysis/MoveClasses.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 

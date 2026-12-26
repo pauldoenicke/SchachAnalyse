@@ -4,6 +4,7 @@ package io.github.pauldoenicke.owlmate;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
 
@@ -41,6 +42,12 @@ public class OwlMateActivity extends QtActivity
     {
         incomingIntents.receive(intent);
         super.onNewIntent(withoutContent());
+    }
+
+    /** Called from C++ with the color of the window. */
+    public void setBackground(int color)
+    {
+        runOnUiThread(() -> getWindow().setBackgroundDrawable(new ColorDrawable(color)));
     }
 
     /** Called from C++, before a room is opened. Android only asks if the user has not decided yet. */
