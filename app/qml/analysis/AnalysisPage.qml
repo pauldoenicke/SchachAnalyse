@@ -51,7 +51,7 @@ GridLayout {
 
     columns: 1
     // Small, so that two lines of the coach fit even with a font with high lines, such as Segoe UI.
-    rowSpacing: roomy ? 10 : 5
+    rowSpacing: roomy ? 10 : 4
 
     MessageBox {
         Layout.row: 0
