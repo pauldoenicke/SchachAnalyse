@@ -5,33 +5,30 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // Changes the filter. On a phone the sheet is at the bottom, within reach of the thumb.
-Popup {
+WindowPopup {
     id: root
 
     property bool atBottom: false
-    // Covered by the system or the keyboard on the screen
-    property real coveredTop: 0
-    property real coveredBottom: 0
-    readonly property real space: parent ? parent.height - coveredTop - coveredBottom : 0
 
     function apply() {
         if (PlayerSearch.applyFilter())
             close();
     }
 
-    parent: Overlay.overlay
-    x: parent ? (parent.width - width) / 2 : 0
-    y: coveredTop + (atBottom ? space - height : (space - height) / 2)
-    width: parent ? Math.min(atBottom ? Theme.px(640) : Theme.px(460), parent.width - (atBottom ? 0 : 24)) : 0
-    height: Math.min(implicitHeight, space - 24)
-    modal: true
-    focus: true
+    y: space.y + (atBottom ? space.height - height : (space.height - height) / 2)
+    width: Math.min(atBottom ? Theme.px(640) : Theme.px(460), space.width - (atBottom ? 0 : 24))
+    height: Math.min(implicitHeight, space.height - 24)
     padding: 0
 
-    background: Rectangle {
-        color: Theme.panel
-        border.color: Theme.line
-        radius: 12
+    background: Item {
+        Rectangle {
+            width: parent.width
+            // Down to the edge of the display, below the bar of the system
+            height: parent.height + (root.atBottom ? root.coveredBottom + radius : 0)
+            color: Theme.panel
+            border.color: Theme.line
+            radius: 12
+        }
     }
 
     contentItem: ColumnLayout {

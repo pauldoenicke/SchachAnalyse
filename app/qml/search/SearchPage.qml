@@ -11,12 +11,12 @@ ColumnLayout {
     id: root
 
     property bool stacked: false
-    property real coveredTop: 0
-    property real coveredBottom: 0
+    // Height that the keyboard on the screen takes away
+    property real covered: 0
     readonly property bool filterOpen: sheet.visible
     // Not enough height for permanent areas above and below the list, so they scroll with it.
     // The keyboard on the screen does not count, otherwise it would take the text field away.
-    readonly property bool cramped: height + coveredBottom < Theme.px(420)
+    readonly property bool cramped: height + covered < Theme.px(420)
     // Row that was opened last
     property int openedRow: -1
 
@@ -55,8 +55,6 @@ ColumnLayout {
         id: sheet
 
         atBottom: root.stacked
-        coveredTop: root.coveredTop
-        coveredBottom: root.coveredBottom
         onClosed: {
             if (root.visible)
                 list.takeFocus();

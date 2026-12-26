@@ -167,12 +167,21 @@ flowchart LR
 - **Name:** Both only lend a file. `GameFile::name` holds the name that the other app states, cleaned by `receivedFileName()`. It is shown and suggested when saving, but there is nothing to write back to.
 - **Lock and questions:** Everything goes through `GameLoader`, so during a game against a friend nothing is loaded, and not even read. Texts from a friend are recognized as always.
 
+#### The whole display
+
+- **Window:** On phones, `Main.qml` sets `Qt.ExpandedClientAreaHint`. Without it, Qt makes the window smaller, and empty strips stay beside the camera and the bars of the system. `Qt.NoTitleBarBackgroundHint` has no effect on phones.
+- **Contents stay inside:** The padding of `ApplicationWindow` follows `SafeArea.margins`, at the bottom also the keyboard. Everything in the window is placed inside of it. Popups lie above the window, so they are derived from `WindowPopup` and only use its `space`.
+- **Colors reach the edges:** `Backdrop`, the surface of `NavigationBar` and the sheet of the filter are larger than their contents. Dimming covers the whole window anyway.
+- **Status bar:** `Appearance` passes its mode to `QStyleHints::setColorScheme()`. Then the system chooses light or dark symbols. The window of a theme is light in the light mode and dark in the dark one, `tst_themes` checks that. On Android, Qt does not reset the symbols when the mode of the system applies again, so `Appearance` asks for the present scheme once. `OwlMateActivity` switches off the strip that Android lays behind its three buttons.
+- **Start:** The margins arrive after the window. Until then, only the background is visible, at most 0.3 seconds, so nothing jumps.
+- **Tests:** `tst_edges` simulates the margins with `SafeArea.additionalMargins`.
+
 #### Going back
 
 `topLayer` in `Main.qml` names the one thing that a way back closes now: preview board, question, filter, choice of a piece, choice of a game, page, overview, drawing mode. `goBack()` closes exactly that. The gesture of Android, the swipe on the iPhone, Escape and the buttons of the pages all use it. A new layer needs a name there, its place in the order, a case in `goBack()` and a row in `tst_back`.
 
 - **Android:** Apps for Android 16 and newer no longer get the back key. With `enableOnBackInvokedCallback` in the manifest, Qt registers a callback for the gesture and turns it into the key again. It closes the keyboard first. If nobody uses the key, Qt puts the app into the background without closing it. So with nothing left, the gesture leaves the app and nothing ends. During a game against a friend, the app asks first.
-- **iPhone:** `EdgeSwipe` watches the touches of the window. A finger that begins at the left edge and clearly moves to the right belongs to it from then on, and everything else is cancelled, so no button is clicked. Drags that begin on an item with the property `ownsSideDrags`, the board and the graph, never count, unless a question lies over them. Every page, sheet and question has a button for going back as well.
+- **iPhone:** `EdgeSwipe` watches the touches of the window. A finger that begins at the left edge of the display, not of the contents, and clearly moves to the right belongs to it from then on, and everything else is cancelled, so no button is clicked. Drags that begin on an item with the property `ownsSideDrags`, the board and the graph, never count, unless a question lies over them. Every page, sheet and question has a button for going back as well.
 
 #### Background and return
 

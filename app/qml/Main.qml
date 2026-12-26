@@ -167,7 +167,17 @@ ApplicationWindow {
     visible: true
     color: Theme.window
 
-    bottomPadding: Math.max(SafeArea.margins.bottom, keyboardHeight)
+    // On a phone, the colors reach to every edge of the display, also below the camera and the bars of the system.
+    // Without the hint, Qt makes the window smaller instead. The padding of the window keeps the contents out of there.
+    flags: phone ? Qt.Window | Qt.ExpandedClientAreaHint : Qt.Window
+    // By the system or the keyboard on the screen
+    readonly property real coveredBottom: Math.max(SafeArea.margins.bottom, keyboardHeight)
+    bottomPadding: coveredBottom
+    // The system tells about these areas only after the window is there. Until then, nothing but the background is
+    // shown, otherwise everything would jump. A phone without any never tells.
+    property bool arranged: !phone
+    SafeArea.onMarginsChanged: arranged = true
+    contentItem.opacity: arranged ? 1 : 0
 
     palette {
         window: Theme.panel
@@ -518,10 +528,16 @@ ApplicationWindow {
         onSaveAsChosen: dialogs.saveAs()
     }
 
+    Timer {
+        interval: 300
+        running: root.visible && !root.arranged
+        onTriggered: root.arranged = true
+    }
     Backdrop {
-        x: root.stacked ? 0 : navigation.width
-        width: parent.width - x
-        height: parent.height
+        x: root.stacked ? -root.SafeArea.margins.left : navigation.width
+        y: -root.SafeArea.margins.top
+        width: parent.width + root.SafeArea.margins.right - x
+        height: parent.height + root.SafeArea.margins.top + root.coveredBottom
         surfaces: Appearance.surfaces
         // On a phone the board fills the screen.
         motif: root.stacked || root.lyingPhone ? "" : Appearance.theme.motif
@@ -531,6 +547,11 @@ ApplicationWindow {
 
         x: 0
         y: root.stacked ? parent.height - height : 0
+        showsButtons: !(root.lyingPhone && root.keyboardHeight > 0)
+        beyondLeft: root.SafeArea.margins.left
+        beyondTop: root.stacked ? 0 : root.SafeArea.margins.top
+        beyondRight: root.stacked ? root.SafeArea.margins.right : 0
+        beyondBottom: root.coveredBottom
         width: root.stacked ? parent.width : implicitWidth
         height: root.stacked ? implicitHeight : parent.height
         // Leaves the space to the text field.
@@ -639,8 +660,7 @@ ApplicationWindow {
                 canSave: dialogs.canSave
                 canGoBack: root.stacked || root.lyingPhone
                 stacked: root.stacked
-                coveredTop: root.SafeArea.margins.top
-                coveredBottom: Math.max(root.SafeArea.margins.bottom, root.keyboardHeight)
+                covered: Math.max(0, root.keyboardHeight - root.SafeArea.margins.bottom)
                 onBack: root.goBack()
             }
             FriendPage {

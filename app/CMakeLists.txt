@@ -49,6 +49,7 @@ set(qml_files
   qml/controls/ScrollPage.qml
   qml/controls/SectionHeading.qml
   qml/controls/SwitchRow.qml
+  qml/controls/WindowPopup.qml
   qml/friend/CheckTexts.qml
   qml/friend/ConnectPage.qml
   qml/friend/DirectSettings.qml

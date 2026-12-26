@@ -86,6 +86,13 @@ void TestThemes::entriesAreComplete()
                 QVERIFY2(area.isValid(), qPrintable(theme.id));
         }
     }
+    // Phones draw black symbols of the status bar over it in the light mode, and white ones in the dark mode.
+    for (const AppTheme &theme : themeCatalog()) {
+        for (const auto area : {&ThemeSurfaces::window, &ThemeSurfaces::windowEnd, &ThemeSurfaces::side}) {
+            QVERIFY2(contrast(Qt::black, theme.light.*area) >= 4.5, qPrintable(theme.id));
+            QVERIFY2(contrast(Qt::white, theme.dark.*area) >= 4.5, qPrintable(theme.id));
+        }
+    }
     QCOMPARE(ids.size(), themeCatalog().size());
     QCOMPARE(names.size(), themeCatalog().size());
     QCOMPARE(looks.size(), themeCatalog().size());

@@ -31,6 +31,9 @@ public class OwlMateActivity extends QtActivity
         if (!isStartForDevelopment(intent))
             setIntent(withoutContent());
         super.onCreate(savedInstanceState);
+        // Otherwise Android lays a strip of its own color over the navigation of the app, behind its three buttons.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            getWindow().setNavigationBarContrastEnforced(false);
     }
 
     @Override

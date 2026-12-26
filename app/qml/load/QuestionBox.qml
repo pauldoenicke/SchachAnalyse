@@ -5,7 +5,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // Question with one button per answer. The first one is the safest and gets the focus.
-Popup {
+WindowPopup {
     id: root
 
     property string title
@@ -21,12 +21,8 @@ Popup {
         answered(cancelIndex);
     }
 
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(Theme.px(420), parent.width - 24)
-    height: Math.min(implicitHeight, parent.height - 24)
-    modal: true
-    focus: true
+    width: Math.min(Theme.px(420), space.width - 24)
+    height: Math.min(implicitHeight, space.height - 24)
     padding: 20
     closePolicy: Popup.NoAutoClose
     onOpened: buttons.itemAt(0).forceActiveFocus(Qt.TabFocusReason)
