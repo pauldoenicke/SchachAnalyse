@@ -46,13 +46,13 @@ public:
     // Moves the file to a name of its own and returns that. Empty if it is still in its place. Of the older ones that
     // are certain to contain nothing unsaved, only a few stay.
     QString putAside() const;
-    // Every game of such a file that can be found in it, as text for the user to load. May be empty.
-    QByteArray gamesAside(const QString &name) const;
+    QStringList filesAside() const; // Oldest first
+    // Every game of such a file that can be found in it, as PGN for the user to load. May be empty.
+    QStringList gamesAside(const QString &name) const;
 
 private:
     QString file() const;
     QString startsFile() const;
-    QStringList filesAside() const; // Oldest first
 
     QString folder_;
 };

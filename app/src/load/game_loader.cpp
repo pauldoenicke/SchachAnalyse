@@ -199,6 +199,14 @@ void GameLoader::loadText(const QString &text)
     open(text);
 }
 
+void GameLoader::loadUnsaved(const QString &pgn)
+{
+    if (refuses())
+        return;
+    loadText(pgn);
+    file_.isSaved = false;
+}
+
 void GameLoader::open(const QString &text)
 {
     rowOpened_ = false;
@@ -329,7 +337,7 @@ void GameLoader::cancel()
 void GameLoader::choose(int row)
 {
     if (!refuses())
-        show(choices_.game(row), choicesFile_, {.notice = notice_});
+        show(choices_.game(row), choicesFile_, {.notice = notice_, .isSaved = choicesAreSaved_});
 }
 
 void GameLoader::dismissChoices()
@@ -375,6 +383,7 @@ void GameLoader::useResult(const LoadResult &result)
         emit fileRead(file.url);
     }
     file.name = file_.name;
+    const bool isSaved = file_.isSaved;
     file_ = {};
 
     if (result.games.size() > 1) {
@@ -386,12 +395,13 @@ void GameLoader::useResult(const LoadResult &result)
         session_->cancelReplacement();
         setMessages({}, notice);
         choicesFile_ = file;
+        choicesAreSaved_ = isSaved;
         choices_.setGames(std::move(games));
         emit inputNeeded();
         return;
     }
     const LoadedGame &loaded = result.games.constFirst();
-    NextGame next{.notice = notice, .fromSearch = rowOpened_};
+    NextGame next{.notice = notice, .fromSearch = rowOpened_, .isSaved = isSaved};
     // Without a name, a linked game does not tell which of the players is meant.
     const QString named = readInput(link_).link.username;
     if (loaded.summary && (rowOpened_ || usernameGiven_))
@@ -435,7 +445,7 @@ void GameLoader::show(core::Game game, GameFile file, NextGame next)
 {
     next_ = std::move(next);
     handsOver_ = true;
-    session_->setGame(std::move(game), std::move(file));
+    session_->setGame(std::move(game), std::move(file), next_.isSaved);
     handsOver_ = false;
 }
 

@@ -769,7 +769,7 @@ ApplicationWindow {
         visible: text && root.view === "analysis" && !GameAnalysis.locked
         text: SessionKeeper.notice
         action: SessionKeeper.canOpenLost ? qsTr("Partien öffnen") : ""
-        onActed: GameLoader.loadText(SessionKeeper.lostGames())
+        onActed: GameLoader.loadUnsaved(SessionKeeper.lostGames())
         onDismissed: SessionKeeper.dismissNotice()
     }
     DropTarget {

@@ -239,13 +239,15 @@ QString SessionStore::putAside() const
     return name;
 }
 
-QByteArray SessionStore::gamesAside(const QString &name) const
+QStringList SessionStore::gamesAside(const QString &name) const
 {
     // Also from a damaged file or one of a newer version. Whoever loads the text sees what is in it.
     const QByteArray checked = filesAside().contains(name) ? read(QDir(folder_).filePath(name)) : QByteArray();
     const QJsonArray games = QJsonDocument::fromJson(contentOf(checked)).object()[u"games"].toArray();
-    QByteArray text;
-    for (const auto &game : games)
-        text += game[u"pgn"].toString().toUtf8().trimmed() + "\n\n";
-    return text.trimmed();
+    QStringList found;
+    for (const auto &game : games) {
+        if (const QString pgn = game[u"pgn"].toString().trimmed(); !pgn.isEmpty())
+            found << pgn;
+    }
+    return found;
 }

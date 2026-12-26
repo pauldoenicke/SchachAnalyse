@@ -81,6 +81,8 @@ public:
     // Why this cannot be dropped on the window. Empty if it may contain a game
     Q_INVOKABLE QString dropProblem(const QList<QUrl> &addresses, const QString &text) const;
     Q_INVOKABLE void loadText(const QString &text);
+    // For games that are in no file of the user. Each one counts as unsaved until it is saved.
+    Q_INVOKABLE void loadUnsaved(const QString &pgn);
     Q_INVOKABLE void loadFile(const QUrl &url);
     Q_INVOKABLE void loadClipboard();
     Q_INVOKABLE void loadExample();
@@ -115,6 +117,7 @@ private:
         QString notice;
         BottomSide bottomSide = UnknownSide;
         bool fromSearch = false;
+        bool isSaved = true;
     };
 
     static QString refusal();
@@ -137,6 +140,7 @@ private:
     std::unique_ptr<GameSource> source_;
     GameChoiceModel choices_;
     GameFile choicesFile_;
+    bool choicesAreSaved_ = true;
     QTimer waitTimer_; // counts down the seconds in waitText
     QString error_;
     QString notice_;
@@ -153,6 +157,7 @@ private:
         QUrl url;
         QString name;
         QByteArray content;
+        bool isSaved = true; // or can at least be loaded again
     } file_;
     int awaited_ = 0; // number of the file that has not arrived yet
     int lastAwaited_ = 0;

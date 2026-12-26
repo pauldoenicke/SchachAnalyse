@@ -19,8 +19,9 @@ constexpr auto kDelay = 500ms;
 // Whatever makes the app crash does so before.
 constexpr auto kStartTakes = 5s;
 
-// Name of the file that the user has not been told about yet, or has not answered yet
-const auto kAsideKey = QStringLiteral("session/aside");
+// Names of the files that were put aside and that the user has dismissed the message about. The message depends on the
+// files themselves, so nothing gets lost in silence if the app ends in between.
+const auto kDismissedKey = QStringLiteral("session/dismissed");
 
 // A game that says nothing does not have to come back. The app starts with an empty board anyway.
 bool isEmpty(const KeptGame &kept)
@@ -62,7 +63,7 @@ void SessionKeeper::restore()
     // What could be restored is only in the file that is aside now.
     if (hasLosses_)
         store();
-    lostGames_ = store_->gamesAside(QSettings().value(kAsideKey).toString());
+    lookAside();
     started_.start();
 
     for (const auto signal : {&GameSession::positionChanged, &GameSession::modifiedChanged, &GameSession::fileChanged,
@@ -107,30 +108,44 @@ bool SessionKeeper::makeRoom()
 {
     if (!hasLosses_)
         return true;
-    const QString name = store_->putAside();
-    if (name.isEmpty())
+    if (store_->putAside().isEmpty())
         return false;
     hasLosses_ = false;
-    QSettings().setValue(kAsideKey, name);
-    lostGames_ = store_->gamesAside(name);
-    emit noticeChanged();
+    lookAside();
     return true;
+}
+
+void SessionKeeper::lookAside()
+{
+    const QStringList dismissed = QSettings().value(kDismissedKey).toStringList();
+    hasUnknownFiles_ = false;
+    lostGames_.clear();
+    for (const QString &name : store_->filesAside()) {
+        if (dismissed.contains(name))
+            continue;
+        hasUnknownFiles_ = true;
+        lostGames_ << store_->gamesAside(name);
+    }
+    lostGames_.removeDuplicates();
+    emit noticeChanged();
 }
 
 QString SessionKeeper::notice() const
 {
+    if (isDismissed_ || (!hasLosses_ && !hasUnknownFiles_))
+        return {};
     if (hasLosses_)
         return tr("Deine letzten Partien ließen sich nicht ganz wiederherstellen. Solange die App nichts speichern kann, bleibt die alte Datei, wie sie ist. Schaffe freien Speicher.");
-    if (!QSettings().contains(kAsideKey))
-        return {};
     return canOpenLost() ? tr("Deine letzten Partien ließen sich nicht ganz wiederherstellen. Sie sind aufgehoben, und du kannst versuchen, sie zu öffnen.")
                          : tr("Deine letzten Partien ließen sich nicht wiederherstellen, weil die Datei beschädigt ist. Sie bleibt aufgehoben.");
 }
 
 void SessionKeeper::dismissNotice()
 {
-    QSettings().remove(kAsideKey);
-    lostGames_.clear();
+    isDismissed_ = true;
+    // The message was not about the files that are aside.
+    if (store_ && !hasLosses_)
+        QSettings().setValue(kDismissedKey, store_->filesAside());
     emit noticeChanged();
 }
 

@@ -60,6 +60,10 @@ private slots:
     void fullDiskAtTheStart();
     void nothingIsStoredBeforeTheOldFileIsSafe();
     void filesAsideAreLimited();
+    void lostGamesAreUnsaved_data();
+    void lostGamesAreUnsaved();
+    void noticeDependsOnTheFiles();
+    void noticeWithoutAFileAside();
     void onlyTheAppCanRead();
     void quittingNeedsNoQuestion();
     void quittingAsksIfStoringFails();
@@ -625,6 +629,95 @@ void TestRestart::desktopStartsEmpty()
     QTRY_VERIFY(app_->itemWithText("Vor dem Beenden speichern?"));
     app_->click(app_->itemWithText("Abbrechen"));
     QTRY_VERIFY(!asks());
+}
+
+void TestRestart::lostGamesAreUnsaved_data()
+{
+    QTest::addColumn<QByteArray>("games");
+    QTest::newRow("one") << QByteArray(R"([{"pgn":"1. e4 e5 2. Nf3 *","unsaved":true}])");
+    QTest::newRow("several") << QByteArray(R"([{"pgn":"1. e4 e5 2. Nf3 *","unsaved":true},{"pgn":"1. c4 *","unsaved":true}])");
+}
+
+// Otherwise the next game would replace them without a question.
+void TestRestart::lostGamesAreUnsaved()
+{
+    QFETCH(QByteArray, games);
+    kill();
+    write(withChecksum(R"({"version":2,"view":"analysis","games":)" + games + "}"));
+    start();
+    QTRY_VERIFY(app_->itemWithText("Partien öffnen"));
+    app_->click(app_->itemWithText("Partien öffnen"));
+    app_->waitForLoader();
+    if (games.contains("c4")) {
+        QCOMPARE(app_->loader()->choices()->rowCount(), 2);
+        app_->loader()->choose(0);
+    }
+    QCOMPARE(app_->session()->game().mainLine().size(), 4);
+    QVERIFY(app_->session()->isModified());
+    app_->load("1. d4 *");
+    QTRY_VERIFY(asks());
+    app_->click(app_->itemWithText("Verwerfen"));
+    QTRY_COMPARE(app_->session()->game().mainLine().size(), 2);
+    // Only the lost ones are special.
+    QVERIFY(!app_->session()->isModified());
+    app_->load("1. d4 *\n\n1. a3 *");
+    app_->loader()->choose(0);
+    QVERIFY(!app_->session()->isModified());
+}
+
+// The app may end right after the file was put aside, before it could store anything else.
+void TestRestart::noticeDependsOnTheFiles()
+{
+    kill();
+    const SessionStore store(folder());
+    const auto putAside = [&store, this](const char *pgn) {
+        write(withChecksum(QByteArray(R"({"version":2,"games":[{"pgn":")") + pgn + R"(","unsaved":true}]})"));
+        QVERIFY(!store.putAside().isEmpty());
+    };
+    putAside("1. e4 *");
+    start();
+    QVERIFY(!notice().isEmpty());
+    kill();
+    putAside("1. d4 *");
+    start();
+    // The second one does not hide the first one.
+    auto *keeper = app_->singleton<SessionKeeper>("SessionKeeper");
+    QVERIFY(keeper->lostGames().contains("e4") && keeper->lostGames().contains("d4"));
+    keeper->dismissNotice();
+    QCOMPARE(notice(), "");
+    restart();
+    QCOMPARE(notice(), "");
+    kill();
+    putAside("1. c4 *");
+    start();
+    keeper = app_->singleton<SessionKeeper>("SessionKeeper");
+    QVERIFY(!notice().isEmpty());
+    QCOMPARE(keeper->lostGames(), "1. c4 *");
+}
+
+void TestRestart::noticeWithoutAFileAside()
+{
+#ifdef Q_OS_UNIX
+    kill();
+    const QByteArray before = withChecksum(R"({"version":2,"games":[{"pgn":"1. e4 *","unsaved":true}]})");
+    write(before);
+    QVERIFY(QFile::setPermissions(folder(), QFile::ReadOwner | QFile::ExeOwner));
+    const auto restore = qScopeGuard([] { QFile::setPermissions(folder(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner); });
+    if (QFileInfo(folder()).isWritable())
+        QSKIP("An administrator may write everywhere.");
+    start();
+    QTRY_VERIFY(app_->itemWithText("Meldung schließen"));
+    app_->click(app_->itemWithText("Meldung schließen"));
+    QCOMPARE(notice(), "");
+    // Only the message is gone, not the protection.
+    QVERIFY(!app_->singleton<SessionKeeper>("SessionKeeper")->store());
+    QVERIFY(stored() == before);
+    kill();
+    start();
+    QVERIFY(!notice().isEmpty());
+#else
+    QSKIP("Needs the rights of folders");
+#endif
 }
 
 int main(int argc, char **argv)
