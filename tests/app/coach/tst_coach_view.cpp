@@ -1020,15 +1020,23 @@ void TestCoachView::secondFingerEndsTheChoice()
     end();
     if (QTest::currentTestFailed())
         return; // Another position is on the board now, without these moves.
-    // Before that
-    QSignalSpy rested(lineMoves()[0], SIGNAL(pressAndHold()));
-    touch().press(0, first);
-    touch().stationary(0).press(1, second);
-    // Not a fixed time, because a slow computer may process the end of this wait before the timer of the button.
-    QVERIFY(!rested.isEmpty() || rested.wait());
-    end();
-    if (QTest::currentTestFailed())
-        return;
+    // Before that. Both moves wait for a finger that rests, and either can notice it first: Windows does not keep the
+    // order of timers that end at almost the same time.
+    const int usual = QGuiApplication::styleHints()->mousePressAndHoldInterval();
+    const auto restore = qScopeGuard([usual] { QGuiApplication::styleHints()->setMousePressAndHoldInterval(usual); });
+    for (const int secondInterval : {usual, usual / 4}) {
+        QSignalSpy firstRested(lineMoves()[0], SIGNAL(pressAndHold()));
+        QSignalSpy secondRested(lineMoves()[1], SIGNAL(pressAndHold()));
+        touch().press(0, first);
+        QGuiApplication::styleHints()->setMousePressAndHoldInterval(secondInterval);
+        touch().stationary(0).press(1, second);
+        QGuiApplication::styleHints()->setMousePressAndHoldInterval(usual);
+        // Not a fixed time, because a slow computer may process the end of this wait before the timer of the button.
+        QTRY_VERIFY(!firstRested.isEmpty() || !secondRested.isEmpty());
+        end();
+        if (QTest::currentTestFailed())
+            return;
+    }
     // The next touch is an ordinary one again.
     const QString expected = after(pathOf(lineMoves()[1]));
     touch().press(0, second);
