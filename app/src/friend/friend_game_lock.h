@@ -38,8 +38,10 @@ public:
     // The game that a crash has interrupted. Empty while its window is still there
     std::optional<StoredSeat> leftSeat() const;
 
-    // Only during a game in this window
-    void storeSeat(const StoredSeat &seat) const { store_.save(seat); }
+    // Without the seat, the app would not be locked any more after a crash.
+    bool canStoreSeat() const { return store_.canSave(); }
+    // Only during a game in this window. Returns false if that was not possible.
+    bool storeSeat(const StoredSeat &seat) const { return store_.save(seat); }
 
     // Looks at the other windows now. Otherwise that happens every second.
     void refresh();

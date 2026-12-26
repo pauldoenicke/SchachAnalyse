@@ -413,6 +413,8 @@ bool FriendGame::begin(std::unique_ptr<RoomWay> way, bool isHost)
     if (!lock_->isUsable())
         problem_ = tr("Die App darf in ihrem Datenordner nichts speichern, deshalb kann sie andere Fenster während der Partie nicht sperren. Prüfe die Rechte und den freien Speicher von „%1“.")
                        .arg(lock_->folder());
+    else if (!lock_->canStoreSeat())
+        problem_ = seatProblem();
     else if (!lock_->takeRoom())
         problem_ = tr("In einem anderen Fenster ist schon ein Raum offen. Spiele dort oder schließe den Raum zuerst.");
     if (!problem_.isEmpty()) {
@@ -536,6 +538,12 @@ void FriendGame::join()
     // Only possible with a game in another window, which would have to end first
     if (analysis_->isLocked()) {
         problem_ = presentProblem();
+        emit changed();
+        return;
+    }
+    // The invitation may be open for a long time already.
+    if (!isPresentationRoom() && !lock_->canStoreSeat()) {
+        problem_ = seatProblem();
         emit changed();
         return;
     }
@@ -677,8 +685,11 @@ void FriendGame::update()
             restored_.reset();
         StoredSeat seat{participant_->access(), isHost_, ownColor(), shownGame(), resigns_};
         if (!saved_ || saved_->access.token != seat.access.token || saved_->resigns != resigns_ || !isSameGame(saved_->game, seat.game)) {
-            lock_->storeSeat(seat);
-            saved_ = std::move(seat);
+            if (lock_->storeSeat(seat))
+                saved_ = std::move(seat);
+            else if (!saved_ && !restored_ && game() && room::movesPlayed(game()->game()) == 0)
+                // Not while the participant tells about it. Later in a game, its end would be worse.
+                QMetaObject::invokeMethod(this, &FriendGame::giveUpUnstoredGame, Qt::QueuedConnection);
         }
     }
     if (const std::optional<room::PlayerState> state = friendState())
@@ -706,6 +717,21 @@ void FriendGame::update()
         handleEnd();
     updateTimes();
     updateSteps();
+    emit changed();
+}
+
+QString FriendGame::seatProblem() const
+{
+    return tr("Die App kann gerade nichts speichern. Nach einem Absturz mitten in der Partie wäre sie deshalb nicht mehr gesperrt. Schaffe freien Speicher und prüfe die Rechte von „%1“.")
+        .arg(lock_->folder());
+}
+
+void FriendGame::giveUpUnstoredGame()
+{
+    if (saved_ || !isPlaying() || !game() || room::movesPlayed(game()->game()) > 0)
+        return;
+    leave();
+    endText_ = seatProblem();
     emit changed();
 }
 

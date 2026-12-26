@@ -94,6 +94,10 @@ private slots:
     void invitationDuringALostGame();
     void unwritableFolder_data();
     void unwritableFolder();
+    void noGameWithoutAStoredSeat();
+    void fullDiskWhenAGameBegins_data();
+    void fullDiskWhenAGameBegins();
+    void fullDiskDuringAGame();
     void seatGoesBeforeTheMark();
     void damagedSeatLocksNothing_data();
     void damagedSeatLocksNothing();
@@ -797,6 +801,76 @@ void TestFriendLock::unwritableFolder()
     app->game()->enter(anna().game()->outgoing());
     pass();
     QCOMPARE(app->game()->state(), FriendGame::Lobby);
+}
+
+// After a crash, the app would not be locked any more. A folder in place of the file, because the rights of files do
+// not stop an administrator.
+void TestFriendLock::noGameWithoutAStoredSeat()
+{
+    const DataFolder folder;
+    QVERIFY(QDir().mkpath(folder.seatFile()));
+    const auto app = FriendWindow::create(folder, friends_->rooms.ways(), engines_->provider());
+    QVERIFY(app->open());
+    app->game()->setName("Clara");
+    app->window()->setProperty("view", "friend");
+    app->game()->createRoom(0, 0, FriendGame::White, true);
+    QCOMPARE(app->game()->state(), FriendGame::Lobby);
+    QVERIFY(app->game()->problem().startsWith("Die App kann gerade nichts speichern."));
+    QVERIFY(app->shows(app->game()->problem()));
+    friends_->createRoom();
+    app->game()->enter(anna().game()->outgoing());
+    pass();
+    QCOMPARE(app->game()->state(), FriendGame::Lobby);
+    // As soon as there is space, it works.
+    QVERIFY(QDir().rmdir(folder.seatFile()));
+    app->game()->enter(anna().game()->outgoing());
+    pass();
+    QVERIFY(app->game()->state() != FriendGame::Lobby);
+}
+
+void TestFriendLock::fullDiskWhenAGameBegins_data()
+{
+    QTest::addColumn<bool>("isHost");
+    QTest::newRow("host") << true;
+    QTest::newRow("guest") << false;
+}
+
+// The invitation was made when there was still space.
+void TestFriendLock::fullDiskWhenAGameBegins()
+{
+    QFETCH(bool, isHost);
+    friends_->createRoom();
+    friends_->invite();
+    QCOMPARE(ben().game()->state(), FriendGame::Invited);
+    QVERIFY(QDir().mkpath((isHost ? friends_->annasFolder : friends_->bensFolder).seatFile()));
+    ben().game()->join();
+    if (!isHost) {
+        QCOMPARE(ben().game()->state(), FriendGame::Invited);
+        QVERIFY(ben().game()->problem().startsWith("Die App kann gerade nichts speichern."));
+        return;
+    }
+    pass();
+    QTRY_VERIFY(!anna().game()->isPlaying());
+    QVERIFY(anna().game()->endText().startsWith("Die App kann gerade nichts speichern."));
+    QVERIFY(!anna().analysis()->isLocked());
+    pass();
+    QVERIFY(!ben().game()->isPlaying());
+}
+
+void TestFriendLock::fullDiskDuringAGame()
+{
+    friends_->begin();
+    const QString file = friends_->bensFolder.seatFile();
+    QVERIFY(QFile::remove(file));
+    QVERIFY(QDir().mkpath(file));
+    friends_->play({{"e2", "e4"}, {"e7", "e5"}});
+    pass(1s);
+    QCOMPARE(ben().game()->state(), FriendGame::Playing);
+    QCOMPARE(anna().moves(), 2);
+    // It is stored again as soon as that is possible.
+    QVERIFY(QDir().rmdir(file));
+    friends_->play({{"g1", "f3"}});
+    QVERIFY(QFileInfo(file).isFile());
 }
 
 // Otherwise another window could take a game that has just ended for one that a crash has interrupted.

@@ -28,7 +28,10 @@ public:
 
     // Whatever is incomplete or damaged counts as nothing and is removed.
     std::optional<StoredSeat> load() const;
-    void save(const StoredSeat &seat) const;
+    // Returns false if the old content is still there.
+    bool save(const StoredSeat &seat) const;
+    // Tries whether there is space for a long game, without touching the seat.
+    bool canSave() const;
     void remove() const;
 
 private:

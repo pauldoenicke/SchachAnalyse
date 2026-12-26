@@ -278,6 +278,9 @@ private:
     void useSecret(const QByteArray &secret);
     void update();
     void sendResignation();
+    // Without a stored seat, the app would not be locked any more after a crash.
+    QString seatProblem() const;
+    void giveUpUnstoredGame();
     void handleEnd();
     void keepGame();
     // The user has saved the game that is on the board, wherever that was.
