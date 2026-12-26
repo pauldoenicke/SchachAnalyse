@@ -270,7 +270,9 @@ private:
     void resume();
     // The app is in front again after the system had stopped it.
     void wakeUp();
-    bool begin(std::unique_ptr<RoomWay> way, bool isHost);
+    // Opens the way unless something speaks against it. Then nothing changes, and problem_ tells why.
+    bool begin(std::unique_ptr<RoomWay> way, bool isHost, bool storesSeat);
+    void useWay(std::unique_ptr<RoomWay> way, bool isHost);
     void enterAnotherRoom(const QString &text);
     // Asks once whether the app keeps the games. Returns true if it has to wait for the answer.
     bool asksFirst(std::function<void()> next);

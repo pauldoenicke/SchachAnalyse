@@ -62,6 +62,10 @@ ScrollPage {
         }
     }
     HintText {
+        warns: true
+        text: FriendGame.problem
+    }
+    HintText {
         text: root.presentation ? qsTr("Die Partie kommt danach auf dein Brett, mit der Analyse deines Freundes. Niemand spielt, und nichts wird gesperrt.")
                                 : qsTr("Die Partie beginnt sofort. Bis zu ihrem Ende sind Analyse, Coach und andere Partien in allen Fenstern gesperrt.")
     }

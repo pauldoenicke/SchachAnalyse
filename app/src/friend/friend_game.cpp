@@ -127,7 +127,8 @@ void FriendGame::resume()
     session_->beginLive([](const core::Move &) { });
     session_->showLive(restored_->game, std::nullopt);
     if (!isHost_) {
-        begin(ways_.join(restored_->access.secret, *ways_.time), false);
+        // Nothing may speak against it any more: the seat is stored, this window has the room, and the lock is set.
+        useWay(ways_.join(restored_->access.secret, *ways_.time), false);
         way_->start();
         createParticipant(restored_->access);
     }
@@ -361,7 +362,7 @@ void FriendGame::createRoom(int seconds, int increment, Color color, bool fairPl
         terms.firstColor = color == White ? room::ColorChoice::White : room::ColorChoice::Black;
     if (asksFirst([=, this] { createRoom(seconds, increment, color, fairPlayChecks); }))
         return;
-    if (!begin(ways_.create(terms, *ways_.time), true))
+    if (!begin(ways_.create(terms, *ways_.time), true, true))
         return;
     terms_ = terms;
     way_->start();
@@ -372,7 +373,7 @@ void FriendGame::present()
     problem_ = presentProblem();
     if (problem_.isEmpty() && nameProblem().isEmpty()) {
         const room::RoomTerms terms{.fairPlayChecks = false, .presentedGame = *room::writePresentedGame(session_->game())};
-        if (begin(ways_.create(terms, *ways_.time), true)) {
+        if (begin(ways_.create(terms, *ways_.time), true, false)) {
             terms_ = terms;
             way_->start();
         }
@@ -405,7 +406,7 @@ void FriendGame::cancelDecision()
     emit changed();
 }
 
-bool FriendGame::begin(std::unique_ptr<RoomWay> way, bool isHost)
+bool FriendGame::begin(std::unique_ptr<RoomWay> way, bool isHost, bool storesSeat)
 {
     problem_.clear();
     textProblem_.clear();
@@ -413,7 +414,7 @@ bool FriendGame::begin(std::unique_ptr<RoomWay> way, bool isHost)
     if (!lock_->isUsable())
         problem_ = tr("Die App darf in ihrem Datenordner nichts speichern, deshalb kann sie andere Fenster während der Partie nicht sperren. Prüfe die Rechte und den freien Speicher von „%1“.")
                        .arg(lock_->folder());
-    else if (!lock_->canStoreSeat())
+    else if (storesSeat && !lock_->canStoreSeat())
         problem_ = seatProblem();
     else if (!lock_->takeRoom())
         problem_ = tr("In einem anderen Fenster ist schon ein Raum offen. Spiele dort oder schließe den Raum zuerst.");
@@ -421,6 +422,12 @@ bool FriendGame::begin(std::unique_ptr<RoomWay> way, bool isHost)
         emit changed();
         return false;
     }
+    useWay(std::move(way), isHost);
+    return true;
+}
+
+void FriendGame::useWay(std::unique_ptr<RoomWay> way, bool isHost)
+{
     way_ = std::move(way);
     isHost_ = isHost;
     answered_ = false;
@@ -436,7 +443,6 @@ bool FriendGame::begin(std::unique_ptr<RoomWay> way, bool isHost)
         update();
     });
     clock_.start();
-    return true;
 }
 
 void FriendGame::useSecret(const QByteArray &secret)
@@ -507,7 +513,8 @@ void FriendGame::enterAnotherRoom(const QString &text)
         return;
     if (state() != Lobby)
         leave();
-    begin(std::move(way), false);
+    // Only the room tells whether it is for a game, so join() asks for the space for a seat.
+    begin(std::move(way), false, false);
 }
 
 void FriendGame::enterClipboard()

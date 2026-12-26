@@ -22,6 +22,11 @@
 
 #include <atomic>
 
+#ifdef Q_OS_LINUX
+#include <csignal>
+#include <sys/resource.h>
+#endif
+
 using namespace std::chrono_literals;
 
 namespace {
@@ -98,6 +103,9 @@ private slots:
     void fullDiskWhenAGameBegins_data();
     void fullDiskWhenAGameBegins();
     void fullDiskDuringAGame();
+    void fullDiskAfterARestart_data();
+    void fullDiskAfterARestart();
+    void presentationNeedsNoSeat();
     void seatGoesBeforeTheMark();
     void damagedSeatLocksNothing_data();
     void damagedSeatLocksNothing();
@@ -820,12 +828,17 @@ void TestFriendLock::noGameWithoutAStoredSeat()
     friends_->createRoom();
     app->game()->enter(anna().game()->outgoing());
     pass();
-    QCOMPARE(app->game()->state(), FriendGame::Lobby);
+    // Now the guest knows that it is a game and no presentation.
+    QCOMPARE(app->game()->state(), FriendGame::Invited);
+    app->game()->join();
+    QCOMPARE(app->game()->state(), FriendGame::Invited);
+    app->window()->grabWindow();
+    QVERIFY(app->shows(app->game()->problem()));
     // As soon as there is space, it works.
     QVERIFY(QDir().rmdir(folder.seatFile()));
-    app->game()->enter(anna().game()->outgoing());
+    app->game()->join();
     pass();
-    QVERIFY(app->game()->state() != FriendGame::Lobby);
+    QCOMPARE(app->game()->state(), FriendGame::Playing);
 }
 
 void TestFriendLock::fullDiskWhenAGameBegins_data()
@@ -871,6 +884,60 @@ void TestFriendLock::fullDiskDuringAGame()
     QVERIFY(QDir().rmdir(file));
     friends_->play({{"g1", "f3"}});
     QVERIFY(QFileInfo(file).isFile());
+}
+
+void TestFriendLock::fullDiskAfterARestart_data()
+{
+    QTest::addColumn<int>("space");
+    QTest::newRow("less than for a new game") << 32 * 1024;
+    QTest::newRow("none") << 0;
+}
+
+// The seat is there already, so the player comes back, and nothing is unlocked in any case.
+void TestFriendLock::fullDiskAfterARestart()
+{
+#ifdef Q_OS_LINUX
+    QFETCH(int, space);
+    friends_->begin();
+    friends_->play({{"e2", "e4"}});
+    std::signal(SIGXFSZ, SIG_IGN);
+    rlimit usual{};
+    getrlimit(RLIMIT_FSIZE, &usual);
+    const auto restore = qScopeGuard([&usual] { setrlimit(RLIMIT_FSIZE, &usual); });
+    rlimit little = usual;
+    little.rlim_cur = static_cast<rlim_t>(space);
+    setrlimit(RLIMIT_FSIZE, &little);
+    restartBen(true);
+    QVERIFY(ben().analysis()->isLocked());
+    pass(1s);
+    QVERIFY(ben().analysis()->isLocked());
+    if (space > 0)
+        QCOMPARE(ben().game()->state(), FriendGame::Returning);
+    // With space again, at the latest the next look brings the game back.
+    setrlimit(RLIMIT_FSIZE, &usual);
+    ben().game()->refreshLock();
+    QCOMPARE(ben().game()->state(), FriendGame::Returning);
+    QVERIFY(ben().analysis()->isLocked());
+#else
+    QSKIP("Needs a limit for the size of files");
+#endif
+}
+
+void TestFriendLock::presentationNeedsNoSeat()
+{
+    QVERIFY(QDir().mkpath(friends_->annasFolder.seatFile()));
+    QVERIFY(QDir().mkpath(friends_->bensFolder.seatFile()));
+    anna().session()->setGame(core::readPgn("1. f3 e5 2. g4 Qh4# 0-1").games.at(0));
+    anna().game()->setName("Anna");
+    anna().game()->present();
+    QCOMPARE(anna().game()->problem(), "");
+    pass();
+    friends_->invite();
+    QCOMPARE(ben().game()->state(), FriendGame::Invited);
+    ben().game()->join();
+    QCOMPARE(ben().game()->problem(), "");
+    pass();
+    QVERIFY(ben().game()->isConnected());
 }
 
 // Otherwise another window could take a game that has just ended for one that a crash has interrupted.
