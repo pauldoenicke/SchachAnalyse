@@ -91,6 +91,11 @@ void NativeLink::wakeUp()
 {
     if (m_isOpen || (!m_peer && !m_retry.isActive()))
         return;
+    if (!m_isDescribed) {
+        // The time for gathering may be over already, but it was spent asleep. So the whole beginning counts again.
+        start();
+        return;
+    }
     endAttempt();
     retryLater();
 }

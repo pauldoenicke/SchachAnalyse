@@ -711,7 +711,7 @@ flowchart LR
 
 - An interruption of up to about 25 seconds is bridged. The messages arrive afterwards.
 - After that, the connection is lost, and `Participant` calls `dial()` again. Two things then happen at the same time. Both apps try the data that they already have, because certificate, password and port stay the same during a pairing. And the host hands a new offer to the exchange, in case that its address has changed. Both wait for at most 15 minutes, longer than any game can.
-- **After sleep,** `wakeUp()` begins the search again, because iOS may have closed the sockets without a word. Two minutes in the background on either side then cost about a second, without a new exchange (`tst_sleep` with `SLEEP_SECONDS=120`).
+- **After sleep,** `wakeUp()` begins the search again, because iOS may have closed the sockets without a word. Two minutes in the background on either side then cost about a second, without a new exchange (`tst_sleep` with `SLEEP_SECONDS=120`). If the own description is not ready yet, the preparation begins anew, with its full time.
 - **The room gives up a connection** with `discard()` after 60 seconds of silence. The pairing notices that by the destroyed object and makes a new one.
 - **One room only:** After the first invitation, a `GuestPairing` ignores those of other rooms, and `TextProblem::OtherRoom` says so. Otherwise a guest who pastes the wrong text during an interruption would lose the seat and send its token to a stranger. For another room, the app creates a new pairing. After a restart, it passes the secret of the stored `Access` to `start()`.
 

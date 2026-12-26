@@ -5,6 +5,7 @@
 #include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QTest>
+#include <QThread>
 #include <QUdpSocket>
 
 using namespace connections;
@@ -89,6 +90,38 @@ private slots:
         // Every link has its own identity, but keeps it.
         QCOMPARE(host.describe(), own);
         QVERIFY(End(Side::Host).describe().fingerprint != own.fingerprint);
+    }
+
+    void wakesUpWhileDescribing_data()
+    {
+        QTest::addColumn<bool>("isHost");
+        QTest::newRow("host") << true;
+        QTest::newRow("guest") << false;
+    }
+
+    // Whoever creates a room switches to the messenger at once.
+    void wakesUpWhileDescribing()
+    {
+        QFETCH(bool, isHost);
+        End host(Side::Host);
+        WebRtcSettings settings = localSettings();
+        settings.gathering = 300ms;
+        const std::unique_ptr<Link> link = createWebRtcLink(isHost ? Side::Host : Side::Guest, settings);
+        if (!isHost)
+            link->setRemote(host.describe());
+        QSignalSpy described(link.get(), &Link::described);
+        QSignalSpy failed(link.get(), &Link::failed);
+        link->start();
+        QThread::sleep(400ms); // The app is stopped for longer than the gathering may take.
+        link->wakeUp();
+        QTRY_VERIFY_WITH_TIMEOUT(!described.isEmpty() || !failed.isEmpty(), 10s);
+        QCOMPARE(failed.size(), 0);
+        QVERIFY(isValid(described[0][0].value<PeerDescription>()));
+        // The description that is out stays valid, and there is no second one.
+        link->wakeUp();
+        QTest::qWait(600);
+        QCOMPARE(described.size(), 1);
+        QCOMPARE(failed.size(), 0);
     }
 
     void occupiedPortIsReplaced()
