@@ -11,12 +11,12 @@ For a new session that does not know the previous chat. Personal notes are in `h
 ## Open topics, in this order
 
 1. **Set up (per clone):** `git config core.hooksPath .githooks` and set the noreply address as `git config user.email`.
-2. **Try work package 13 on an iPhone:** after a package build from `main`. See "Phones" below for what only a device can show.
-3. **App:** the next work package is 22 (updates of the app), see the order in the plan, one agent per work package to implement and a second one without prior knowledge to review. Ask the user before every merge.
-4. **Windows:** Release 0.1.0 has no installer, because 8 tests failed. In the run 51925657127, 90 of 91 passed on real Windows. The last one, `secondFingerEndsTheChoice` in `app.coach.coach_view`, relied on the order of two timers and is corrected since. Confirm that with "Build packages" for Windows, then release without `skip_windows`. The log now shows the output of QtTest. `docs/building.md` describes the tests with Wine.
-5. **Small follow-up, wanted by the user:** an entry in "Partie laden" for games that were put aside, see "Stored session on phones" below. In the same pull request: with the metrics of Segoe UI at 200 % text size, the notice on `PlayPage.qml` reaches beyond the page (offer of a draw, friend away, interrupted). `app.friend_view` shows it on Linux with the font Selawik.
-6. **Devices:** try the packages for Mac with an Apple chip and browser. On the Mac, check that settings survive a restart and an open file dialog.
-7. **Layout loop:** going from 200 % text size to 100 % makes Qt report "recursive rearrange" for `CoachButtons` in `AnalysisPage.qml`. Find out whether users see it, then fix it. Since `tst_themes` starts with clean settings, no test shows it.
+2. **App:** the next work package is 22 (updates of the app), see the order in the plan, one agent per work package to implement and a second one without prior knowledge to review. Ask the user before every merge.
+3. **Windows:** Release 0.1.0 has no installer, because 8 tests failed. In the run 51925657127, 90 of 91 passed on real Windows. The last one, `secondFingerEndsTheChoice` in `app.coach.coach_view`, relied on the order of two timers and is corrected since. Confirm that with "Build packages" for Windows, then release without `skip_windows`. The log now shows the output of QtTest. `docs/building.md` describes the tests with Wine.
+4. **Small follow-up, wanted by the user:** an entry in "Partie laden" for games that were put aside, see "Stored session on phones" below. In the same pull request: with the metrics of Segoe UI at 200 % text size, the notice on `PlayPage.qml` reaches beyond the page (offer of a draw, friend away, interrupted). `app.friend_view` shows it on Linux with the font Selawik.
+5. **Layout loop:** going from 200 % text size to 100 % makes Qt report "recursive rearrange" for `CoachButtons` in `AnalysisPage.qml`. Find out whether users see it, then fix it. Since `tst_themes` starts with clean settings, no test shows it.
+
+Tests by hand on real devices are collected in work package 26, which always comes last. Do not ask the user for them in between, add them to that list.
 
 Done: CI for pull requests, public repo with secret scanning, push protection, private reporting and the ruleset for `main`, repo settings (squash merge only, commit text from the PR title, delete branches after the merge).
 

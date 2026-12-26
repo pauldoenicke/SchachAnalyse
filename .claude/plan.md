@@ -202,7 +202,7 @@ One subagent and one feature branch per work package.
 | 10 | Presentation mode, also for loaded finished games | 6, 9 | Desktop, phone and browser in the same room | implemented, open on devices and between two networks |
 | 11 | Desktop integration: menus, keyboard shortcuts, files, window state | 4, 5 | UI rules D1 to D5 on three systems | implemented, open on Windows and macOS |
 | 12 | Packages with icons and licenses, web output | 1–11, 13 | Installation on a clean system, Android phone and iPhone, update over the previous version | open |
-| 13 | Phone integration: share and open, back gesture, background, restore, instructions for installing the `.ipa` | 4, 5, 6, 9 | UI rules H1 to H7 on an Android phone and an iPhone | implemented, checked in the Android emulator, open on devices |
+| 13 | Phone integration: share and open, back gesture, background, restore, instructions for installing the `.ipa` | 4, 5, 6, 9 | UI rules H1 to H7 on an Android phone and an iPhone | implemented, checked in the Android emulator, devices in work package 26 |
 | 20 | Profile pictures from Chess.com beside the players | 4, 5 | With and without a picture, offline, damaged image, foreign host, private mode of the setting, all window sizes | open |
 | 16 | App languages: switch between German and English in the settings, further languages by adding a translation file | 4–11, 13 | Every view in every language without cut off text, switch without restart, no missing translations | open |
 | 14 | Finish the documentation: README with images, `docs/building.md`, `docs/architecture.md` and `docs/code.md` complete, all in English | 1–13 | An agent without prior knowledge sets up, builds and tests the project alone from the docs | open |
@@ -215,8 +215,9 @@ One subagent and one feature branch per work package.
 | 23 | Puzzles with several modes: rated, against the clock, three mistakes, puzzle of the day, themes, duel against a friend | 2, 4, 7, duel also 9 | Every mode played through on desktop, phone and in the browser, rating against known values, wrong and alternative solutions, offline, damaged puzzle file, time running out | open |
 | 24 | Games against the computer: opponents of several strengths and styles | 3, 4, 6, 7 | Whole games on every strength on desktop, phone and in the browser, no illegal move, measured order of the strengths, restart during a game, analysis locked until the end unless the user asks for help | open |
 | 25 | Tactics trainer: teaches motifs step by step | 7, 23 | Every lesson played through on desktop, phone and in the browser, every example checked with the engine, wrong moves explained correctly, progress survives a restart | open |
+| 26 | Tests by hand on real devices, always the last work package | all others | Every point of the list below is tried on the device it names, every error found is fixed and has an automatic test where possible | open |
 
-After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. The order from here on (decision of the user on 2026-12-25): work package 13, then 22 as the next one, then 12, 23, 20, 16, 14, 15, 17, 18, 19, 21, and at the end 24 and 25 (added by the user on 2026-12-26). The puzzles come before the languages and the documentation, so that both include them. Work packages 24 and 25 come after these, so each of them brings its own translations and its part of the documentation.
+After work package 1, work packages 2 and 3 can run in parallel, after work package 2 then 4 and 5. The order from here on (decision of the user on 2026-12-25): work package 13, then 22 as the next one, then 12, 23, 20, 16, 14, 15, 17, 18, 19, 21, and at the end 24 and 25 (added by the user on 2026-12-26). Work package 26, the tests on real devices, always stays the last one: whatever adds features comes before it (decision of the user on 2026-12-26). The puzzles come before the languages and the documentation, so that both include them. Work packages 24 and 25 come after these, so each of them brings its own translations and its part of the documentation.
 
 **Profile pictures (work package 20)**
 
@@ -306,6 +307,21 @@ After work package 1, work packages 2 and 3 can run in parallel, after work pack
 - **Fairness:** locked during a game against a friend, like puzzles.
 - **Structure:** lessons as data files and not as code, so that a new one needs no change of the program. The logic beside `puzzles/`, the views under `app/qml/trainer/`.
 - [ ] Decision of the user: which motifs belong to the first version, after a proposal with one finished lesson as a sample.
+
+**Tests by hand on real devices (work package 26)**
+
+Collects what automatic tests and the emulator cannot show. New work packages add their points here instead of asking the user in between. The user tries them, one session prepares the packages, explains every step and fixes what is found.
+
+| Device | Points |
+|---|---|
+| iPhone | Swipe from the left edge closes a view and never takes a piece along. A PGN file from Files or Mail opens, and no copy stays. Tried moves, place and view are back after the app was closed. Status bar in light and dark, landscape on both sides, keyboard. Room with a friend after a real sleep of two minutes. Dragging pieces. Analysis: speed, heat, battery. Refreshing with SideStore keeps games and settings |
+| Android phone | Analysis with Stockfish, which does not run in the emulator. Time until the board appears. "Open with" and "Share" from usual apps. Back gesture and three buttons. Room after a real sleep. A line of 2 pixels at the lower edge in the emulator. A device with 16 KB memory pages, if there is one |
+| Two devices in different networks | Invitation, game, interruption, rematch and presentation, also phone with desktop and with the browser |
+| Mac | Start of the unsigned app, also with an Apple chip. Settings after a restart and with an open file dialog. Menu, file types, update of Stockfish |
+| Windows | Installer, update over the previous version, file types, drag and drop, update of Stockfish, large text |
+| Browser | Safari, Firefox, Chrome and Safari on the iPhone: start, analysis, files, room |
+
+Done: the iPhone 16 Pro Max fills its display (2026-12-26).
 
 **App languages (work package 16)**
 
