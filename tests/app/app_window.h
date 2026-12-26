@@ -17,6 +17,7 @@
 #include <QQuickWindow>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -160,6 +161,12 @@ public:
         return board->mapToScene({(column + 0.5) * size, (row + 0.5) * size}).toPoint();
     }
 
+    // A question only takes a click after a moment.
+    void waitForQuestion()
+    {
+        if (!waitUntil([this] { return !find(window_->contentItem(), [](QQuickItem *item) { return item->objectName() == u"answerGuard"; }); }))
+            qFatal("The question takes no answer.");
+    }
     void click(const char *name, Qt::MouseButton button = Qt::LeftButton, Qt::KeyboardModifiers modifiers = {})
     {
         QTest::mouseClick(window_, button, modifiers, square(name));
@@ -168,6 +175,7 @@ public:
     {
         // Layouts settle when drawing. Something that has just opened may still move.
         window_->grabWindow();
+        waitForQuestion();
         QTest::mouseClick(window_, Qt::LeftButton, {}, center(item));
     }
 
@@ -229,6 +237,8 @@ int runAppTest(int argc, char **argv)
     isolateFromDesktop(home);
     QGuiApplication app(argc, argv);
     setApplicationInfo();
+    // Questions wait that long before they take a click.
+    QGuiApplication::styleHints()->setMouseDoubleClickInterval(20);
 #ifndef Q_OS_LINUX
     // The folder for tests stays. Results that an earlier run has left there would arrive all at once.
     QFile::remove(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/analysis.cache"));

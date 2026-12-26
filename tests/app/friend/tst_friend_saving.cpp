@@ -9,6 +9,7 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QRegularExpression>
+#include <QScopeGuard>
 
 using namespace std::chrono_literals;
 
@@ -674,6 +675,10 @@ void TestFriendSaving::fileChangesDuringTheQuestions()
 // Two questions follow each other at the same place.
 void TestFriendSaving::doubleClickAnswersOneQuestion()
 {
+    // As for people
+    QStyleHints *hints = QGuiApplication::styleHints();
+    const auto restore = qScopeGuard([hints, usual = hints->mouseDoubleClickInterval()] { hints->setMouseDoubleClickInterval(usual); });
+    hints->setMouseDoubleClickInterval(400);
     keepGames(false);
     ben().load("1. d4 d5 *");
     ben().session()->goToEnd();
@@ -682,6 +687,7 @@ void TestFriendSaving::doubleClickAnswersOneQuestion()
     friends_->play({{"e2", "e4"}, {"e7", "e5"}});
     ben().window()->close();
     QTRY_VERIFY(ben().shows("Aufgeben und schließen"));
+    ben().waitForQuestion();
     // The question about saving has another answer where this button is.
     QQuickItem *button = FriendWindow::findButton(ben().window()->contentItem(), "Aufgeben und schließen");
     const QPoint first = AppWindow::center(button);
@@ -692,6 +698,7 @@ void TestFriendSaving::doubleClickAnswersOneQuestion()
     QVERIFY(!ben().shows("Verwerfen"));
     QTRY_VERIFY(ben().shows("Verwerfen"));
     const QPoint discard = AppWindow::center(FriendWindow::findButton(ben().window()->contentItem(), "Verwerfen"));
+    ben().waitForQuestion();
     QTest::mouseClick(ben().window(), Qt::LeftButton, {}, discard);
     ben().window()->grabWindow();
     QTest::mouseClick(ben().window(), Qt::LeftButton, {}, discard);

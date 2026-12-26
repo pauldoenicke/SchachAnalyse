@@ -25,7 +25,15 @@ WindowPopup {
     height: Math.min(implicitHeight, space.height - 24)
     padding: 20
     closePolicy: Popup.NoAutoClose
+    onAboutToShow: pause.restart()
     onOpened: buttons.itemAt(0).forceActiveFocus(Qt.TabFocusReason)
+
+    // The second tap of a double tap would answer a question that nobody has read yet.
+    Timer {
+        id: pause
+
+        interval: Application.styleHints.mouseDoubleClickInterval
+    }
 
     background: Rectangle {
         color: Theme.panel
@@ -74,8 +82,16 @@ WindowPopup {
                     primary: index === 0
                     text: modelData
                     onClicked: root.answered(index)
+                    // A key that is still held from before the question is no answer.
+                    Keys.onPressed: event => event.accepted = event.isAutoRepeat && ![Qt.Key_Tab, Qt.Key_Backtab].includes(event.key)
                 }
             }
+        }
+        // Takes every tap and click until then.
+        MouseArea {
+            objectName: "answerGuard"
+            anchors.fill: column
+            visible: pause.running
         }
     }
 }
