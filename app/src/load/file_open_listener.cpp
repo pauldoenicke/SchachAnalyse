@@ -23,8 +23,9 @@ FileOpenListener::FileOpenListener(GameLoader *loader, const QStringList &inboxe
 QStringList FileOpenListener::systemInboxes()
 {
 #ifdef Q_OS_IOS
+    // The second one begins with the identifier of the app. Whoever installs it without the App Store may get another one.
     return {QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QStringLiteral("/Inbox"),
-            QDir::tempPath() + u'/' + QStringLiteral(APP_ID) + QStringLiteral("-Inbox")};
+            QDir::tempPath() + QStringLiteral("/*-Inbox")};
 #else
     return {};
 #endif
@@ -51,16 +52,19 @@ bool FileOpenListener::eventFilter(QObject *watched, QEvent *event)
 
 void FileOpenListener::open(const QUrl &file)
 {
-    const QString folder = QFileInfo(file.toLocalFile()).canonicalPath();
+    const QFileInfo folder(QFileInfo(file.toLocalFile()).canonicalPath());
     const bool isCopy = file.isLocalFile() && std::ranges::any_of(inboxes_, [&folder](const QString &inbox) {
-        return !folder.isEmpty() && folder == QFileInfo(inbox).canonicalFilePath();
+        const QFileInfo expected(inbox);
+        return QDir::match(expected.fileName(), folder.fileName()) && folder.path() == expected.dir().canonicalPath();
     });
     if (!isCopy) {
         loader_->loadFile(file);
         return;
     }
-    // The game must not count as saved in a file that is just being deleted, so only the name stays.
-    const std::optional<QByteArray> content = readFile(file);
+    // The game must not count as saved in a file that is just being deleted, so only the name stays. During a game
+    // against a friend, the copy is deleted without anybody reading it.
+    const int number = loader_->awaitFile();
+    const std::optional<QByteArray> content = number ? readFile(file) : std::nullopt;
     QFile::remove(file.toLocalFile());
-    loader_->loadContent(file.fileName(), content);
+    loader_->finishFile(number, file.fileName(), content);
 }

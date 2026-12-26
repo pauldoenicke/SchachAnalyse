@@ -49,6 +49,7 @@ private slots:
     void names_data();
     void names();
     void inboxOfIos();
+    void inboxWithTheIdentifier();
     void waitsForTheWindow();
 
 private:
@@ -372,7 +373,12 @@ void TestIncoming::inboxOfIos()
     QVERIFY(!app_->loader()->error().isEmpty());
     auto *analysis = app_->singleton<GameAnalysis>("GameAnalysis");
     analysis->setLocked(true);
+    // The lock comes first: when the app refuses, the copy is still there, and nobody has read it.
+    bool wasThere = false;
+    const auto refused = connect(app_->loader(), &GameLoader::refused, this, [&] { wasThere = QFile::exists(inbox + "/b.pgn"); });
     QVERIFY(!open(inbox + "/b.pgn", "1. d4 *"));
+    disconnect(refused);
+    QVERIFY(wasThere);
     QCOMPARE(moveCount(), 2);
     analysis->setLocked(false);
     // Everything else belongs to the user.
@@ -381,6 +387,32 @@ void TestIncoming::inboxOfIos()
     QVERIFY(app_->session()->hasFile());
     QVERIFY(QDir().mkpath(inbox + "/deeper"));
     QVERIFY(open(inbox + "/deeper/x.pgn", "1. d4 *"));
+}
+
+// The other inbox has the identifier of the app in its name, and tools for installing without the App Store change it.
+void TestIncoming::inboxWithTheIdentifier()
+{
+    const QTemporaryDir temporary;
+    FileOpenListener listener(app_->loader(), {temporary.filePath("*-Inbox")});
+    listener.start();
+    const auto stays = [&](const QString &name) {
+        const QString path = temporary.filePath(name);
+        QFile file(path);
+        if (!QDir().mkpath(QFileInfo(path).path()) || !file.open(QIODevice::WriteOnly) || file.write("1. c4 *") < 0)
+            qFatal("Cannot write %s", qPrintable(path));
+        file.close();
+        QFileOpenEvent event(QUrl::fromLocalFile(path));
+        QCoreApplication::sendEvent(QCoreApplication::instance(), &event);
+        app_->waitForLoader();
+        return QFile::exists(path);
+    };
+    for (const char *name : {"io.github.pauldoenicke.owlmate-Inbox/a.pgn", "io.github.pauldoenicke.owlmate.A1B2C3D4E5-Inbox/a.pgn"}) {
+        QVERIFY2(!stays(name), name);
+        QCOMPARE(moveCount(), 1);
+        QVERIFY(!app_->session()->hasFile());
+    }
+    for (const char *name : {"a.pgn", "Inbox/a.pgn", "deeper/x-Inbox/a.pgn", "x-Inbox/deeper/a.pgn"})
+        QVERIFY2(stays(name), name);
 }
 
 void TestIncoming::waitsForTheWindow()

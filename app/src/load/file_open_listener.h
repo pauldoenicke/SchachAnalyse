@@ -19,6 +19,7 @@ public:
     void start();
 
     // Folders in which iOS puts a copy of the file for the app. Nobody else ever deletes it. Empty on other systems
+    // The last part of a path may contain *.
     static QStringList systemInboxes();
 
     bool eventFilter(QObject *watched, QEvent *event) override;
